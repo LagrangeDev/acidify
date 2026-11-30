@@ -48,9 +48,7 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
 
       - name: Install dependencies
-        run: |
-          pnpm setup
-          pnpm install --frozen-lockfile --filter @acidify/core...    
+        run: pnpm install --frozen-lockfile --filter @acidify/core...
 
       - name: Compile acidify-core
         run: ./gradlew :acidify-core:build
