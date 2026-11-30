@@ -15,7 +15,7 @@ plugins {
 }
 
 group = "org.ntqqrev"
-version = "1.7.0"
+version = "1.7.1"
 
 kotlin {
     js {
