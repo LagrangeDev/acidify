@@ -8,21 +8,21 @@ internal object Ecdh {
     /**
      * Convenience references for commonly used curves
      */
-    val Secp192K1: EllipticCurve = EllipticCurve.secp192k1()
-    val Prime256V1: EllipticCurve = EllipticCurve.prime256v1()
+    val Secp192K1: EcdhCurve = EcdhCurve.Secp192K1
+    val Prime256V1: EcdhCurve = EcdhCurve.Prime256V1
 
     /**
      * Create a new ECDH key pair for the specified curve
      */
-    fun generateKeyPair(curve: EllipticCurve = Prime256V1): EcdhProvider {
-        return EcdhProvider(curve)
+    fun generateKeyPair(curve: EcdhCurve = Prime256V1): EcdhProvider {
+        return createEcdhProvider(curve)
     }
 
     /**
      * Load an ECDH key pair from an existing secret
      */
-    fun fromSecret(curve: EllipticCurve, secret: ByteArray): EcdhProvider {
-        return EcdhProvider(curve, secret)
+    fun fromSecret(curve: EcdhCurve, secret: ByteArray): EcdhProvider {
+        return createEcdhProvider(curve, secret)
     }
 
     /**
