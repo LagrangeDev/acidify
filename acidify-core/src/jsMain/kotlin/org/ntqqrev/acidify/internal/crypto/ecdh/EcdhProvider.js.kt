@@ -13,11 +13,46 @@ internal external interface NodeEcdh {
     fun computeSecret(otherPublicKey: ArrayBufferView): Uint8Array
 }
 
-internal actual fun createEcdhProvider(curve: EcdhCurve): EcdhProvider =
-    NodeEcdhProvider(curve)
+private val nodeCurveSupported = BooleanArray(EcdhCurve.entries.size) { true }
 
-internal actual fun createEcdhProvider(curve: EcdhCurve, secret: ByteArray): EcdhProvider =
-    NodeEcdhProvider(curve, secret)
+private fun tryCreateNodeEcdh(curve: EcdhCurve): NodeEcdh? {
+    if (!nodeCurveSupported[curve.ordinal]) return null
+    return try {
+        createECDH(curve.curveName)
+    } catch (_: Throwable) {
+        nodeCurveSupported[curve.ordinal] = false
+        null
+    }
+}
+
+private fun unpackRawSecret(secret: ByteArray): ByteArray {
+    require(secret.size >= 4) { "Invalid secret key format" }
+    val length = secret[3].toInt() and 0xFF
+    require(secret.size - 4 == length) { "Length does not match" }
+    return secret.copyOfRange(4, secret.size)
+}
+
+internal actual fun createEcdhProvider(curve: EcdhCurve): EcdhProvider {
+    val ecdh = tryCreateNodeEcdh(curve) ?: return PureEcdhProvider(curve.toEllipticCurve())
+    return try {
+        ecdh.generateKeys()
+        NodeEcdhProvider(curve, ecdh)
+    } catch (_: Throwable) {
+        nodeCurveSupported[curve.ordinal] = false
+        PureEcdhProvider(curve.toEllipticCurve())
+    }
+}
+
+internal actual fun createEcdhProvider(curve: EcdhCurve, secret: ByteArray): EcdhProvider {
+    val rawSecret = unpackRawSecret(secret)
+    val ecdh = tryCreateNodeEcdh(curve) ?: return PureEcdhProvider(curve.toEllipticCurve(), secret)
+    return try {
+        ecdh.setPrivateKey(rawSecret.asInt8Array())
+        NodeEcdhProvider(curve, ecdh)
+    } catch (_: Throwable) {
+        PureEcdhProvider(curve.toEllipticCurve(), secret)
+    }
+}
 
 private fun ByteArray.asInt8Array(): Int8Array = unsafeCast<Int8Array>()
 
@@ -27,28 +62,10 @@ private fun Uint8Array.toByteArray(): ByteArray =
 /**
  * Node.js `node:crypto`-backed ECDH key exchange provider
  */
-internal class NodeEcdhProvider private constructor(
+internal class NodeEcdhProvider internal constructor(
     private val curve: EcdhCurve,
     private val ecdh: NodeEcdh,
 ) : EcdhProvider {
-
-    constructor(curve: EcdhCurve) : this(
-        curve = curve,
-        ecdh = createECDH(curve.curveName).apply {
-            generateKeys()
-        }
-    )
-
-    constructor(curve: EcdhCurve, secret: ByteArray) : this(
-        curve = curve,
-        ecdh = createECDH(curve.curveName).apply {
-            require(secret.size >= 4) { "Invalid secret key format" }
-            val length = secret[3].toInt() and 0xFF
-            require(secret.size - 4 == length) { "Length does not match" }
-            val rawSecret = secret.copyOfRange(4, secret.size)
-            setPrivateKey(rawSecret.asInt8Array())
-        }
-    )
 
     override fun keyExchange(ecPub: ByteArray, isHash: Boolean): ByteArray {
         val shared = ecdh.computeSecret(ecPub.asInt8Array()).toByteArray()
