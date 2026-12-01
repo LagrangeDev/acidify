@@ -65,6 +65,7 @@ internal class FetchGroupsReq(
         internal class Config3(
             @ProtoNumber(5) val field5: Boolean = false,
             @ProtoNumber(6) val field6: Boolean = false,
+            @ProtoNumber(7) val msgMask: Boolean = false,
         )
     }
 }
@@ -100,6 +101,7 @@ internal class FetchGroupsResp(
         @Serializable
         internal class CustomInfo(
             @ProtoNumber(3) val remark: String = "",
+            @ProtoNumber(7) val msgMask: Int = 0,
         )
     }
 }

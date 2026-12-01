@@ -5,6 +5,7 @@ import org.ntqqrev.acidify.entity.internal.BotEntityCache
 import org.ntqqrev.acidify.fetchGroupMembers
 import org.ntqqrev.acidify.struct.BotGroupData
 import org.ntqqrev.acidify.struct.GroupMemberRole
+import org.ntqqrev.acidify.struct.GroupMsgMask
 import kotlin.js.JsExport
 
 /**
@@ -78,6 +79,12 @@ class BotGroup internal constructor(
      */
     val announcementPreview: String
         get() = data.announcementPreview
+
+    /**
+     * 群消息屏蔽设置
+     */
+    val msgMask: GroupMsgMask
+        get() = data.msgMask
 
     /**
      * 群主

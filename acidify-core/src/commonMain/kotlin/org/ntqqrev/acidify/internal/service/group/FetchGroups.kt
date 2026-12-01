@@ -7,6 +7,7 @@ import org.ntqqrev.acidify.internal.service.NoInputOidbService
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.pbEncode
 import org.ntqqrev.acidify.struct.BotGroupData
+import org.ntqqrev.acidify.struct.GroupMsgMask
 
 internal object FetchGroups : NoInputOidbService<List<BotGroupData>>(0xfe5, 2) {
     override fun buildOidb(client: AbstractClient, payload: Unit): ByteArray = FetchGroupsReq(
@@ -58,6 +59,7 @@ internal object FetchGroups : NoInputOidbService<List<BotGroupData>>(0xfe5, 2) {
             config3 = FetchGroupsReq.Config.Config3(
                 field5 = true,
                 field6 = true,
+                msgMask = true,
             )
         )
     ).pbEncode()
@@ -76,6 +78,7 @@ internal object FetchGroups : NoInputOidbService<List<BotGroupData>>(0xfe5, 2) {
                 description = group.info.description,
                 question = group.info.question,
                 announcementPreview = group.info.announcement,
+                msgMask = GroupMsgMask.from(group.customInfo.msgMask),
             )
         }
     }

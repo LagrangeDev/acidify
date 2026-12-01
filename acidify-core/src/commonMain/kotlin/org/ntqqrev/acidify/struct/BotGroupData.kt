@@ -13,6 +13,7 @@ import kotlin.js.JsExport
  * @property description 群介绍
  * @property question 入群问题
  * @property announcementPreview 群公告预览
+ * @property msgMask 群消息屏蔽设置
  */
 @JsExport
 data class BotGroupData internal constructor(
@@ -25,4 +26,5 @@ data class BotGroupData internal constructor(
     val description: String,
     val question: String,
     val announcementPreview: String,
+    val msgMask: GroupMsgMask,
 )
