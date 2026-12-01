@@ -8,6 +8,15 @@ internal class MessageParsingContext(
     val scene: MessageScene,
     val elems: List<Elem>,
     val bot: AbstractBot,
+    /**
+     * 解析合并转发消息体时，最外层转发包对应的真实 resId。
+     * 当内层嵌套转发卡片缺少独立 resid 时，结合 [forwardAvailableFileNames] 合成复合 resId。
+     */
+    val forwardOuterResId: String? = null,
+    /**
+     * 当前合并转发包（`PbMultiMsgTransmit.items`）中所有可用的 `fileName` 集合。
+     */
+    val forwardAvailableFileNames: Set<String> = emptySet(),
 ) {
     var currentIndex = 0
 

@@ -12,8 +12,8 @@ internal data class ForwardXmlPayload(
     @SerialName("serviceID") val serviceId: String,
     @SerialName("templateID") val templateId: String,
     val action: String,
-    @SerialName("m_fileName") val fileName: String,
-    @SerialName("m_resid") val resId: String,
+    @SerialName("m_fileName") val fileName: String = "",
+    @SerialName("m_resid") val resId: String = "",
     val tSum: String,
     val items: List<Item>,
 ) {

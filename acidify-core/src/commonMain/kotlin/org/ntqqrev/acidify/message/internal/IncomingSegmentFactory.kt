@@ -3,6 +3,8 @@ package org.ntqqrev.acidify.message.internal
 import dev.karmakrafts.kompress.Inflater
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.ntqqrev.acidify.internal.json.message.ForwardJsonPayload
@@ -12,6 +14,7 @@ import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 import org.ntqqrev.acidify.internal.proto.message.elem.SourceMsg
 import org.ntqqrev.acidify.internal.proto.message.extra.*
 import org.ntqqrev.acidify.internal.proto.message.media.MsgInfo
+import org.ntqqrev.acidify.internal.service.message.RecvLongMsg
 import org.ntqqrev.acidify.internal.util.BinaryReader
 import org.ntqqrev.acidify.internal.util.Prefix
 import org.ntqqrev.acidify.internal.util.pbDecode
@@ -258,6 +261,45 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
     }
 
     object Forward : IncomingSegmentFactory<BotIncomingSegment.Forward> {
+        /**
+         * 解析最终暴露给调用方的 `resId`：
+         * - 若卡片本身自带非空 `rawResId`，直接沿用；
+         * - 若为嵌套合并转发（`rawResId` 为空，没有独立的远程 resId），
+         *   则从候选 `fileName`（JSON 的 `extra.filename` / `meta.detail.uniseq`，或 XML 的 `m_fileName`）
+         *   中匹配当前 `PbMultiMsgTransmit.items` 里的条目，并编码为 `"<outerResId>:<fileName>"`，
+         *   供后续 `getForwardedMessages` 无状态定位到对应的内层 item。
+         */
+        private fun resolveForwardResId(
+            ctx: MessageParsingContext,
+            rawResId: String,
+            vararg candidateFileNames: String?,
+        ): String {
+            if (rawResId.isNotEmpty()) return rawResId
+            val outerResId = ctx.forwardOuterResId ?: return rawResId
+            val matchedFileName = candidateFileNames
+                .firstOrNull { !it.isNullOrEmpty() && it in ctx.forwardAvailableFileNames }
+                ?: return rawResId
+            return RecvLongMsg.encodeNestedResId(outerResId, matchedFileName)
+        }
+
+        /**
+         * 从 `ForwardJsonPayload.extra` 提取 `filename` 字段。
+         * QQ 协议中 `extra` 通常是转义后的 JSON 字符串（如 `"{\"filename\":\"...\",\"tsum\":2}\n"`），
+         * 也兼容部分客户端直接传 JSON 对象的情况。
+         */
+        private fun extractExtraFileName(payload: ForwardJsonPayload): String? {
+            val extraObj = when (val extra = payload.extra) {
+                is JsonObject -> extra
+                is JsonPrimitive -> if (extra.isString && extra.content.isNotBlank()) {
+                    runCatching { Json.parseToJsonElement(extra.content) as? JsonObject }.getOrNull()
+                } else {
+                    null
+                }
+                else -> null
+            }
+            return (extraObj?.get("filename") as? JsonPrimitive)?.content?.takeIf { it.isNotEmpty() }
+        }
+
         override fun tryParse(ctx: MessageParsingContext): BotIncomingSegment.Forward? {
             ctx.tryPeekType { richMsg }?.let { forward ->
                 ctx.consume()
@@ -269,7 +311,7 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
                 val body = ForwardXmlPayload.xmlModule.decodeFromString<ForwardXmlPayload>(xml)
                 val titles = body.items[0].titles
                 return BotIncomingSegment.Forward(
-                    resId = body.resId,
+                    resId = resolveForwardResId(ctx, body.resId, body.fileName),
                     title = titles[0].text,
                     preview = titles.drop(1).map { it.text },
                     summary = body.items[0].summaries[0].text,
@@ -292,8 +334,9 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
 
                 val forwardPayload = lightAppJsonModule.decodeFromString<ForwardJsonPayload>(json)
                 val detail = forwardPayload.meta.detail
+                val extraFileName = extractExtraFileName(forwardPayload)
                 return BotIncomingSegment.Forward(
-                    resId = detail.resid,
+                    resId = resolveForwardResId(ctx, detail.resid, extraFileName, detail.uniseq),
                     title = detail.source,
                     preview = detail.news.map { it.text },
                     summary = detail.summary,

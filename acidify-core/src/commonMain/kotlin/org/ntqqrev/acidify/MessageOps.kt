@@ -265,12 +265,22 @@ suspend fun AbstractBot.getDownloadUrl(resourceId: String): String {
 
 /**
  * 获取合并转发消息内容
- * @param resId 合并转发消息的 resId
+ * @param resId 合并转发消息的 resId（支持由嵌套转发生成的 `"<outerResId>:<fileName>"` 复合 resId）
  * @return 转发消息列表
  */
 suspend fun AbstractBot.getForwardedMessages(resId: String): List<BotForwardedMessage> {
-    return client.callService(RecvLongMsg, RecvLongMsg.Req(resId))
-        .mapNotNull { parseForwardedMessage(it) }
+    // 拆分可能存在的复合 resId：外层转发默认取 "MultiMsg"，内层嵌套转发则定位到同包内的对应 fileName
+    val (outerResId, targetFileName) = RecvLongMsg.decodeResId(resId)
+    val items = client.callService(RecvLongMsg, RecvLongMsg.Req(outerResId))
+    val targetMessages = items[targetFileName] ?: return emptyList()
+    return targetMessages.mapNotNull {
+        // 始终透传最外层的 outerResId，确保多层嵌套时也能直接定位到同包内的深层 fileName
+        parseForwardedMessage(
+            raw = it,
+            forwardOuterResId = outerResId,
+            forwardAvailableFileNames = items.keys,
+        )
+    }
 }
 
 /**

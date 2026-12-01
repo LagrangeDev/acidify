@@ -87,10 +87,18 @@ private fun AbstractBot.buildDraftMessage(raw: CommonMessage, pushMsgType: PushM
 internal inline fun AbstractBot.buildSegments(
     elems: List<Elem>,
     scene: MessageScene,
+    forwardOuterResId: String? = null,
+    forwardAvailableFileNames: Set<String> = emptySet(),
     onExtraInfo: ((ExtraInfo) -> Unit) = {}
 ): List<BotIncomingSegment> {
     val segments = mutableListOf<BotIncomingSegment>()
-    val ctx = MessageParsingContext(scene, elems, this)
+    val ctx = MessageParsingContext(
+        scene = scene,
+        elems = elems,
+        bot = this,
+        forwardOuterResId = forwardOuterResId,
+        forwardAvailableFileNames = forwardAvailableFileNames,
+    )
 
     var extraInfoNick: String? = null
     var extraInfoGroupCard: String? = null
@@ -143,7 +151,11 @@ internal inline fun AbstractBot.buildSegments(
     return segments
 }
 
-internal fun AbstractBot.parseForwardedMessage(raw: CommonMessage): BotForwardedMessage? {
+internal fun AbstractBot.parseForwardedMessage(
+    raw: CommonMessage,
+    forwardOuterResId: String? = null,
+    forwardAvailableFileNames: Set<String> = emptySet(),
+): BotForwardedMessage? {
     val routingHead = raw.routingHead
     val contentHead = raw.contentHead
     val senderName = routingHead.commonC2C.name.takeIf { it.isNotEmpty() }
@@ -159,7 +171,9 @@ internal fun AbstractBot.parseForwardedMessage(raw: CommonMessage): BotForwarded
     )
     val segments = buildSegments(
         elems = raw.messageBody.richText.elems,
-        scene = MessageScene.FRIEND
+        scene = MessageScene.FRIEND,
+        forwardOuterResId = forwardOuterResId,
+        forwardAvailableFileNames = forwardAvailableFileNames,
     )
     if (segments.isEmpty()) {
         return null
