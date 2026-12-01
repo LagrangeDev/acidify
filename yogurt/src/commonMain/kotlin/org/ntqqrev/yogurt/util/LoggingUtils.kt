@@ -310,6 +310,17 @@ fun Application.configureEventLogging() = launch {
                 logger.d { b.toString() }
             }
 
+            is GroupSpecialTitleGrantEvent -> {
+                val b = StringBuilder()
+                val group = bot.getGroup(it.groupUin) ?: return@collect
+                val user = group.getMember(it.userUin) ?: return@collect
+
+                b.append("[${group.displayString}] ")
+                b.append("恭喜 ${user.displayString} 获得专属头衔 ${it.specialTitle}")
+
+                logger.d { b.toString() }
+            }
+
             is GroupNameChangeEvent -> {
                 val b = StringBuilder()
                 val group = bot.getGroup(it.groupUin) ?: return@collect

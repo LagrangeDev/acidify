@@ -484,6 +484,9 @@ abstract class JsAbstractBot internal constructor(
     fun onGroupNudge(callback: (GroupNudgeEvent) -> Unit) = subscribeTracking(callback)
     fun offGroupNudge(callback: (GroupNudgeEvent) -> Unit) = tryUnsubscribe(callback)
 
+    fun onGroupSpecialTitleGrant(callback: (GroupSpecialTitleGrantEvent) -> Unit) = subscribeTracking(callback)
+    fun offGroupSpecialTitleGrant(callback: (GroupSpecialTitleGrantEvent) -> Unit) = tryUnsubscribe(callback)
+
     fun onGroupWholeMute(callback: (GroupWholeMuteEvent) -> Unit) = subscribeTracking(callback)
     fun offGroupWholeMute(callback: (GroupWholeMuteEvent) -> Unit) = tryUnsubscribe(callback)
 

@@ -2,9 +2,7 @@ package org.ntqqrev.acidify.event.internal
 
 import io.ktor.http.*
 import kotlinx.coroutines.*
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.*
 import org.ntqqrev.acidify.*
 import org.ntqqrev.acidify.event.*
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
@@ -571,10 +569,41 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
         val wrapper = GroupGeneral0x2DC(msgContent)
         val body = wrapper.body
         return when (body.field13) {
+            6 -> parseGroupSpecialTitleGrant(bot, wrapper, body)
             35 -> parseGroupReaction(bot, wrapper, body)
             12 -> parseGroupNameChange(bot, wrapper, body)
             else -> emptyList()
         }
+    }
+
+    private suspend fun parseGroupSpecialTitleGrant(
+        bot: AbstractBot,
+        wrapper: GroupGeneral0x2DC,
+        body: GroupGeneral0x2DC.Body
+    ): List<AcidifyEvent> {
+        val grant = body.eventParam?.pbDecode<GroupSpecialTitleGrant>() ?: return emptyList()
+        if (grant.userUin <= 0) return emptyList()
+
+        val title = GroupSpecialTitleGrant.noticeTag.findAll(grant.notice).firstNotNullOfOrNull { match ->
+            val tag =
+                grant.runCatching { Json.parseToJsonElement(match.groupValues[1]) }.getOrNull() as? JsonObject
+                    ?: return@firstNotNullOfOrNull null
+            if ((tag["cmd"] as? JsonPrimitive)?.intOrNull != 1) return@firstNotNullOfOrNull null
+            (tag["text"] as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotEmpty() }?.content
+        } ?: return emptyList()
+
+        val groupUin = wrapper.groupUin
+        bot.updateGroupMemberBinding(groupUin, grant.userUin) {
+            it.copy(specialTitle = title)
+        }
+
+        return listOf(
+            GroupSpecialTitleGrantEvent(
+                groupUin = groupUin,
+                userUin = grant.userUin,
+                specialTitle = title,
+            )
+        )
     }
 
     private suspend fun parseGroupReaction(
