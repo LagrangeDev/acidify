@@ -45,6 +45,7 @@ internal class IncPullResp(
         @ProtoNumber(2) val categoryId: Int = 0,
         @ProtoNumber(3) val uin: Long = 0L,
         @ProtoNumber(10001) val subBizMap: List<SubBizEntry> = emptyList(),
+        @ProtoNumber(10002) val extSnsFlagMap: List<ExtSnsFlagEntry> = emptyList(),
     ) {
         @Serializable
         internal class SubBizEntry(
@@ -56,6 +57,12 @@ internal class IncPullResp(
         internal class SubBiz(
             @ProtoNumber(1) val numberProps: Map<Int, Int> = emptyMap(),
             @ProtoNumber(2) val stringProps: Map<Int, String> = emptyMap(),
+        )
+
+        @Serializable
+        internal class ExtSnsFlagEntry(
+            @ProtoNumber(1) val key: Int = 0,
+            @ProtoNumber(2) val value: ByteArray = byteArrayOf(),
         )
     }
 

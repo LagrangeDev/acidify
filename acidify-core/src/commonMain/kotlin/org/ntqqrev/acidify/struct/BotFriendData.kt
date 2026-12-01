@@ -14,6 +14,7 @@ import kotlin.js.JsExport
  * @property gender 好友的性别
  * @property categoryId 好友所在的分组 ID
  * @property categoryName 好友所在的分组名称
+ * @property isDoNotDisturb 是否开启消息免打扰
  */
 @JsExport
 data class BotFriendData internal constructor(
@@ -27,4 +28,5 @@ data class BotFriendData internal constructor(
     val gender: UserInfoGender,
     val categoryId: Int,
     val categoryName: String,
+    val isDoNotDisturb: Boolean,
 )

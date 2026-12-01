@@ -43,7 +43,8 @@ internal object FetchFriends : OidbService<FetchFriends.Req, FetchFriends.Resp>(
                     extBusi = listOf(100, 101, 102)
                 )
             )
-        )
+        ),
+        extSnsFlagKey = listOf(13579),
     ).pbEncode()
 
     override fun parseOidb(client: AbstractClient, payload: ByteArray): Resp {
@@ -61,6 +62,11 @@ internal object FetchFriends : OidbService<FetchFriends.Req, FetchFriends.Resp>(
                 val subBiz = friend.subBizMap
                     .find { it.key == 1 }!!
                     .value
+                val doNotDisturbRaw = friend.extSnsFlagMap
+                    .lastOrNull { it.key == 13579 }
+                    ?.value
+                val isDoNotDisturb = doNotDisturbRaw != null &&
+                    (4 until doNotDisturbRaw.size).any { doNotDisturbRaw[it] == 0xff.toByte() }
                 BotFriendData(
                     uin = friend.uin,
                     uid = friend.uid,
@@ -72,7 +78,8 @@ internal object FetchFriends : OidbService<FetchFriends.Req, FetchFriends.Resp>(
                     gender = subBiz.numberProps[UserInfoKey.GENDER.number]?.let { UserInfoGender.from(it) }
                         ?: UserInfoGender.UNKNOWN,
                     categoryId = friend.categoryId,
-                    categoryName = categories[friend.categoryId] ?: ""
+                    categoryName = categories[friend.categoryId] ?: "",
+                    isDoNotDisturb = isDoNotDisturb,
                 )
             },
             categories = categories,

@@ -74,6 +74,12 @@ class BotFriend internal constructor(
     val categoryName: String
         get() = data.categoryName
 
+    /**
+     * 是否开启消息免打扰
+     */
+    val isDoNotDisturb: Boolean
+        get() = data.isDoNotDisturb
+
     override fun toString(): String {
         return "${remark.ifEmpty { nickname }} ($uin)"
     }
