@@ -16,6 +16,7 @@ internal object FetchFriends : OidbService<FetchFriends.Req, FetchFriends.Resp>(
     class Resp(
         val nextUin: Long?,
         val friendDataList: List<BotFriendData>,
+        val categories: Map<Int, String>,
     )
 
     override fun buildOidb(client: AbstractClient, payload: Req): ByteArray = IncPull(
@@ -47,7 +48,13 @@ internal object FetchFriends : OidbService<FetchFriends.Req, FetchFriends.Resp>(
 
     override fun parseOidb(client: AbstractClient, payload: ByteArray): Resp {
         val resp = payload.pbDecode<IncPullResp>()
-        val categories = resp.category.associate { it.categoryId to it.categoryName }
+        val categories = buildMap {
+            resp.category.forEach {
+                if (it.categoryName.isNotEmpty() || it.categoryId !in this) {
+                    put(it.categoryId, it.categoryName)
+                }
+            }
+        }
         return Resp(
             nextUin = resp.cookie?.nextUin,
             friendDataList = resp.friendList.map { friend ->
@@ -68,6 +75,7 @@ internal object FetchFriends : OidbService<FetchFriends.Req, FetchFriends.Resp>(
                     categoryName = categories[friend.categoryId] ?: ""
                 )
             },
+            categories = categories,
         )
     }
 }

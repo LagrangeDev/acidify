@@ -116,12 +116,26 @@ suspend fun AbstractBot.fetchUserInfoByUid(uid: String): BotUserInfo {
  */
 suspend fun AbstractBot.fetchFriends(): List<BotFriendData> {
     var nextUin: Long? = null
-    val friendDataResult = mutableListOf<BotFriendData>()
+    val rawFriendDataList = mutableListOf<BotFriendData>()
+    val categories = mutableMapOf<Int, String>()
     do {
         val resp = client.callService(FetchFriends, FetchFriends.Req(nextUin))
         nextUin = resp.nextUin
-        friendDataResult.addAll(resp.friendDataList)
+        rawFriendDataList.addAll(resp.friendDataList)
+        resp.categories.forEach { (id, name) ->
+            if (name.isNotEmpty() || id !in categories) {
+                categories[id] = name
+            }
+        }
     } while (nextUin != null)
+    val friendDataResult = rawFriendDataList.map { data ->
+        val resolvedCategoryName = categories[data.categoryId]
+        if (resolvedCategoryName != null && resolvedCategoryName != data.categoryName) {
+            data.copy(categoryName = resolvedCategoryName)
+        } else {
+            data
+        }
+    }
     idMapQueryMutex.withLock {
         friendDataResult.forEach { data ->
             uin2uidMap[data.uin] = data.uid
