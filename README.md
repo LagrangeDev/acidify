@@ -36,7 +36,6 @@
 - [Saltify](https://saltify.ntqqrev.org/) - 跨平台、可扩展的 Kotlin QQ Bot 框架 & Milky SDK
 - [Fraq](https://fraq.ntqqrev.org/) - 面向 Milky 协议的 TypeScript 聊天机器人框架
 - [yogurt-docker](https://github.com/shoucandanghehe/yogurt-docker) - 社区提供的 Yogurt Docker 部署方案
-- DeepWiki - [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/LagrangeDev/acidify)
 
 ## Special Thanks
 
