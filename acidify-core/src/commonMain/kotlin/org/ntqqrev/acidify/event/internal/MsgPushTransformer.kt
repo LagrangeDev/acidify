@@ -10,6 +10,7 @@ import org.ntqqrev.acidify.internal.proto.message.PushMsg
 import org.ntqqrev.acidify.internal.proto.message.PushMsgType
 import org.ntqqrev.acidify.internal.proto.message.RoutingHead
 import org.ntqqrev.acidify.internal.proto.message.extra.*
+import org.ntqqrev.acidify.internal.service.group.FetchGroupExtraInfo
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.message.BotIncomingSegment
 import org.ntqqrev.acidify.message.MessageScene
@@ -568,15 +569,25 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
     ): List<AcidifyEvent> {
         val wrapper = GroupGeneral0x2DC(msgContent)
         val body = wrapper.body
-        return when (body.field13) {
-            6 -> parseGroupSpecialTitleGrant(bot, wrapper, body)
-            35 -> parseGroupReaction(bot, wrapper, body)
-            12 -> parseGroupNameChange(bot, wrapper, body)
+        return when (body.type) {
+            1 -> when (body.field13) {
+                6 -> parseGroupSpecialTitleGrant(bot, wrapper, body)
+                12 -> parseGroupNameChange(bot, wrapper, body)
+                else -> emptyList()
+            }
+
+            17 -> parseGroupMsgMaskChange(bot, wrapper, body)
+
+            36 -> when (body.field13) {
+                35 -> parseGroupReaction(bot, wrapper, body)
+                else -> emptyList()
+            }
+
             else -> emptyList()
         }
     }
 
-    private suspend fun parseGroupSpecialTitleGrant(
+    private fun parseGroupSpecialTitleGrant(
         bot: AbstractBot,
         wrapper: GroupGeneral0x2DC,
         body: GroupGeneral0x2DC.Body
@@ -660,12 +671,36 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
         )
     }
 
-    private suspend inline fun AbstractBot.updateGroupMemberBinding(
+    private suspend fun parseGroupMsgMaskChange(
+        bot: AbstractBot,
+        wrapper: GroupGeneral0x2DC,
+        body: GroupGeneral0x2DC.Body
+    ): List<AcidifyEvent> {
+        val groupUin = if (body.groupUin != 0L) body.groupUin else wrapper.groupUin
+        if (groupUin == 0L) return emptyList()
+        val msgMask = bot.client.callService(FetchGroupExtraInfo, groupUin).msgMask
+        val cachedGroup = bot.groupCache.getCached(groupUin)
+        if (cachedGroup != null) {
+            if (cachedGroup.msgMask == msgMask) {
+                return emptyList()
+            }
+            cachedGroup.updateBinding(cachedGroup.data.copy(msgMask = msgMask))
+        }
+        return listOf(
+            GroupMsgMaskChangeEvent(
+                groupUin = groupUin,
+                msgMask = msgMask,
+            )
+        )
+    }
+
+    private inline fun AbstractBot.updateGroupMemberBinding(
         groupUin: Long,
         memberUin: Long,
         updater: (BotGroupMemberData) -> BotGroupMemberData
     ) {
-        val member = getGroup(groupUin)?.getMember(memberUin) ?: return
+        val member = groupCache.getCached(groupUin)
+            ?.memberCache?.getCached(memberUin) ?: return
         member.updateBinding(updater(member.data))
     }
 }

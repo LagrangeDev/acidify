@@ -16,7 +16,7 @@ class BotGroup internal constructor(
     bot: AbstractBot,
     data: BotGroupData,
 ) : BotEntity<BotGroupData>(bot, data) {
-    private val memberCache = BotEntityCache(
+    internal val memberCache = BotEntityCache(
         bot = bot,
         updateCache = { bot -> bot.fetchGroupMembers(uin).associateBy { it.uin } },
         entityFactory = { bot, data ->

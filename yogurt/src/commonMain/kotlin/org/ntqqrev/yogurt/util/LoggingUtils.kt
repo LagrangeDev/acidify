@@ -20,6 +20,7 @@ import org.ntqqrev.acidify.logging.LogHandler
 import org.ntqqrev.acidify.logging.LogLevel
 import org.ntqqrev.acidify.logging.shortenPackageName
 import org.ntqqrev.acidify.message.MessageScene
+import org.ntqqrev.acidify.struct.GroupMsgMask
 import org.ntqqrev.yogurt.YogurtApp
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -329,6 +330,24 @@ fun Application.configureEventLogging() = launch {
                 b.append("[${group.displayString}] ")
                 b.append("[${operator.displayString}] ")
                 b.append("将群名称修改为：${it.newGroupName}")
+
+                logger.d { b.toString() }
+            }
+
+            is GroupMsgMaskChangeEvent -> {
+                val b = StringBuilder()
+                val group = bot.getGroup(it.groupUin) ?: return@collect
+
+                b.append("[${group.displayString}] ")
+                b.append("群消息屏蔽状态变更为：")
+                b.append(
+                    when (it.msgMask) {
+                        GroupMsgMask.NOTIFY -> "接收并提醒"
+                        GroupMsgMask.ASSISTANT -> "收进群助手且不提醒"
+                        GroupMsgMask.SHIELD -> "屏蔽群消息"
+                        GroupMsgMask.RECEIVE -> "接收消息但不提醒"
+                    }
+                )
 
                 logger.d { b.toString() }
             }

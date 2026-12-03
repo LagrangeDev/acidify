@@ -478,6 +478,9 @@ abstract class JsAbstractBot internal constructor(
     fun onGroupMessageReaction(callback: (GroupMessageReactionEvent) -> Unit) = subscribeTracking(callback)
     fun offGroupMessageReaction(callback: (GroupMessageReactionEvent) -> Unit) = tryUnsubscribe(callback)
 
+    fun onGroupMsgMaskChange(callback: (GroupMsgMaskChangeEvent) -> Unit) = subscribeTracking(callback)
+    fun offGroupMsgMaskChange(callback: (GroupMsgMaskChangeEvent) -> Unit) = tryUnsubscribe(callback)
+
     fun onGroupMute(callback: (GroupMuteEvent) -> Unit) = subscribeTracking(callback)
     fun offGroupMute(callback: (GroupMuteEvent) -> Unit) = tryUnsubscribe(callback)
 

@@ -19,6 +19,8 @@ internal class BotEntityCache<K, V : BotEntity<D>, D>(
     private var updating by atomic(false)
     private val logger = bot.createLogger(this)
 
+    fun getCached(key: K): V? = map[key]
+
     suspend fun get(key: K, forceUpdate: Boolean = false): V? {
         if (!map.containsKey(key) || forceUpdate) {
             logger.v { "缓存中 $key 不存在，请求刷新" }
