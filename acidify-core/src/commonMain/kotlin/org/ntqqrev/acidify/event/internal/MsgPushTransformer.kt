@@ -57,7 +57,7 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
                 35 -> parseFriendRequest(routingHead, msgContent)
                 290 -> parseFriendNudge(bot, routingHead, msgContent)
                 138, 139 -> parseFriendRecall(bot, contentHead.subType, msgContent)
-                39 -> parseFriendDeleteOrPinChanged(bot, msgContent)
+                39 -> parseExtSnsFlagChange(bot, msgContent)
                 else -> emptyList()
             }
 
@@ -427,37 +427,67 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
         )
     }
 
-    private suspend fun parseFriendDeleteOrPinChanged(
+    private suspend fun parseExtSnsFlagChange(
         bot: AbstractBot,
         msgContent: ByteArray
     ): List<AcidifyEvent> {
-        val content = msgContent.pbDecode<FriendDeleteOrPinChanged>()
+        val content = msgContent.pbDecode<ExtSnsFlagChange>()
         val body = content.body
-        val pinChanged = body.pinChanged ?: return emptyList()
-        val pinBody = pinChanged.body
-        val uid = pinBody.uid
-        val groupUin = pinBody.groupUin
-        val isPin = pinBody.info.timestamp.isNotEmpty()
-        val (scene, targetUin) = if (groupUin != null) {
-            MessageScene.GROUP to groupUin
-        } else {
-            val uin = runCatching {
-                bot.getUinByUid(uid)
-            }.onFailure {
-                if (it is CancellationException) {
-                    currentCoroutineContext().ensureActive()
-                }
-            }.getOrNull() ?: return emptyList()
-            MessageScene.FRIEND to uin
-        }
+        val configuration = body.configuration ?: return emptyList()
+        val configBody = configuration.body
+        val uid = configBody.uid
+        val groupUin = configBody.groupUin
+        val isTrue = configBody.info.timestamp.isNotEmpty()
 
-        return listOf(
-            PinChangedEvent(
-                scene = scene,
-                peerUin = targetUin,
-                isPinned = isPin
-            )
-        )
+        return when (configBody.info.extSnsFlagKey) {
+            13569 if groupUin != null -> {
+                listOf(
+                    PinChangedEvent(
+                        scene = MessageScene.GROUP,
+                        peerUin = groupUin,
+                        isPinned = isTrue
+                    )
+                )
+            }
+
+            13578 if uid.isNotEmpty() -> {
+                val uin = runCatching { bot.getUinByUid(uid) }.onFailure {
+                    if (it is CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                    }
+                }.getOrNull() ?: return emptyList()
+
+                listOf(
+                    PinChangedEvent(
+                        scene = MessageScene.FRIEND,
+                        peerUin = uin,
+                        isPinned = isTrue
+                    )
+                )
+            }
+
+            13579 if uid.isNotEmpty() -> {
+                val uin = runCatching { bot.getUinByUid(uid) }.onFailure {
+                    if (it is CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                    }
+                }.getOrNull() ?: return emptyList()
+
+                bot.friendCache.getCached(uin)?.let {
+                    it.updateBinding(it.data.copy(isDoNotDisturb = isTrue))
+                }
+
+                listOf(
+                    FriendDoNotDisturbChangeEvent(
+                        userUin = uin,
+                        userUid = uid,
+                        isDoNotDisturb = isTrue
+                    )
+                )
+            }
+
+            else -> emptyList()
+        }
     }
 
     private suspend fun parseGroupMute(bot: AbstractBot, msgContent: ByteArray): List<AcidifyEvent> {

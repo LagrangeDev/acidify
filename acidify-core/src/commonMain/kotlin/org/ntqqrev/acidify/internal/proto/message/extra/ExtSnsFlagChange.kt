@@ -4,29 +4,30 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
 @Serializable
-internal class FriendDeleteOrPinChanged(
+internal class ExtSnsFlagChange(
     @ProtoNumber(1) val body: Body = Body(),
 ) {
     @Serializable
     internal class Body(
         @ProtoNumber(2) val type: Int = 0,
-        @ProtoNumber(20) val pinChanged: PinChanged? = null,
+        @ProtoNumber(20) val configuration: Configuration? = null,
     )
 
     @Serializable
-    internal class PinChanged(
-        @ProtoNumber(1) val body: PinChangedBody = PinChangedBody(),
+    internal class Configuration(
+        @ProtoNumber(1) val body: ConfigurationBody = ConfigurationBody(),
     ) {
         @Serializable
-        internal class PinChangedBody(
+        internal class ConfigurationBody(
             @ProtoNumber(1) val uid: String = "",
             @ProtoNumber(2) val groupUin: Long? = null,
-            @ProtoNumber(400) val info: PinChangedInfo = PinChangedInfo(),
+            @ProtoNumber(400) val info: ConfigurationInfo = ConfigurationInfo(),
         )
     }
 
     @Serializable
-    internal class PinChangedInfo(
+    internal class ConfigurationInfo(
+        @ProtoNumber(1) val extSnsFlagKey: Int = 0,
         @ProtoNumber(2) val timestamp: ByteArray = byteArrayOf(),
     )
 }

@@ -442,6 +442,9 @@ abstract class JsAbstractBot internal constructor(
     fun onBotOffline(callback: (BotOfflineEvent) -> Unit) = subscribeTracking(callback)
     fun offBotOffline(callback: (BotOfflineEvent) -> Unit) = tryUnsubscribe(callback)
 
+    fun onFriendDoNotDisturbChange(callback: (FriendDoNotDisturbChangeEvent) -> Unit) = subscribeTracking(callback)
+    fun offFriendDoNotDisturbChange(callback: (FriendDoNotDisturbChangeEvent) -> Unit) = tryUnsubscribe(callback)
+
     fun onFriendFileUpload(callback: (FriendFileUploadEvent) -> Unit) = subscribeTracking(callback)
     fun offFriendFileUpload(callback: (FriendFileUploadEvent) -> Unit) = tryUnsubscribe(callback)
 
