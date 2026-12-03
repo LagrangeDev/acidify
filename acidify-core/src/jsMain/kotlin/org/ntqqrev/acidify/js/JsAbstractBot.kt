@@ -25,6 +25,7 @@ abstract class JsAbstractBot internal constructor(
     val uin: Long get() = bot.uin
     val uid: String get() = bot.uid
     val isLoggedIn: Boolean get() = bot.isLoggedIn
+    val faceDetailMap: Map<String, BotFaceDetail> get() = bot.faceDetailMap
 
     private inline fun <reified T : AcidifyEvent> subscribeTracking(noinline callback: (T) -> Unit): ((T) -> Unit) {
         val key = T::class to callback
@@ -103,6 +104,8 @@ abstract class JsAbstractBot internal constructor(
     fun getUidByUin(uin: Long, mayComeFromGroupUin: Long? = null): Promise<String> = promise {
         bot.getUidByUin(uin, mayComeFromGroupUin)
     }
+
+    fun refreshFaceDetailsMap() = promise { bot.refreshFaceDetailsMap() }
 
     fun getCustomFaceUrl(): Promise<Array<String>> = promise { bot.getCustomFaceUrl().toTypedArray() }
 
