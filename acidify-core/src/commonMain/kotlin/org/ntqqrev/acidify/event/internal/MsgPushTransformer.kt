@@ -23,6 +23,13 @@ import kotlin.time.Clock
 
 @Suppress("duplicatedCode")
 internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPushService.MsgPush") {
+    private val messageTypes = setOf(
+        PushMsgType.FriendMessage,
+        PushMsgType.FriendRecordMessage,
+        PushMsgType.FriendFileMessage,
+        PushMsgType.GroupMessage,
+    )
+
     override suspend fun parse(bot: AbstractBot, payload: ByteArray): List<AcidifyEvent> {
         val commonMsg = payload.pbDecode<PushMsg>().message
         val contentHead = commonMsg.contentHead
@@ -31,15 +38,8 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
         val msgContent = msgBody.msgContent
         val pushMsgType = PushMsgType.from(contentHead.type)
 
-        when (pushMsgType) {
-            PushMsgType.FriendMessage,
-            PushMsgType.FriendRecordMessage,
-            PushMsgType.FriendFileMessage,
-            PushMsgType.GroupMessage -> {
-                return parseMessage(bot, commonMsg)
-            }
-
-            else -> {}
+        if (pushMsgType in messageTypes) {
+            return parseMessage(bot, commonMsg)
         }
 
         if (msgContent.isEmpty()) {
@@ -52,8 +52,43 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
             PushMsgType.GroupAdminChange -> parseGroupAdminChange(bot, msgContent)
             PushMsgType.GroupMemberIncrease -> parseGroupMemberIncrease(bot, msgContent)
             PushMsgType.GroupMemberDecrease -> parseGroupMemberDecrease(bot, msgContent)
-            PushMsgType.Event0x210 -> parseEvent0x210(bot, routingHead, contentHead.subType, msgContent)
-            PushMsgType.Event0x2DC -> parseEvent0x2DC(bot, contentHead.subType, msgContent)
+
+            PushMsgType.Event0x210 -> when (contentHead.subType) {
+                35 -> parseFriendRequest(routingHead, msgContent)
+                290 -> parseFriendNudge(bot, routingHead, msgContent)
+                138, 139 -> parseFriendRecall(bot, contentHead.subType, msgContent)
+                39 -> parseFriendDeleteOrPinChanged(bot, msgContent)
+                else -> emptyList()
+            }
+
+            PushMsgType.Event0x2DC -> when (contentHead.subType) {
+                12 -> parseGroupMute(bot, msgContent)
+                20 -> parseGroupGrayTip(bot, msgContent)
+                21 -> parseGroupEssenceMessageChange(msgContent)
+                17 -> parseGroupRecall(bot, msgContent)
+                16 -> {
+                    val wrapper = GroupGeneral0x2DC(msgContent)
+                    val body = wrapper.body
+                    when (body.type) {
+                        1 -> when (body.field13) {
+                            6 -> parseGroupSpecialTitleGrant(bot, wrapper, body)
+                            12 -> parseGroupNameChange(bot, wrapper, body)
+                            else -> emptyList()
+                        }
+
+                        17 -> parseGroupMsgMaskChange(bot, wrapper, body)
+
+                        36 -> when (body.field13) {
+                            35 -> parseGroupReaction(bot, wrapper, body)
+                            else -> emptyList()
+                        }
+
+                        else -> emptyList()
+                    }
+                }
+
+                else -> emptyList()
+            }
 
             else -> emptyList()
         }
@@ -336,19 +371,6 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
         )
     }
 
-    private suspend fun parseEvent0x210(
-        bot: AbstractBot,
-        routingHead: RoutingHead,
-        subType: Int,
-        msgContent: ByteArray
-    ): List<AcidifyEvent> = when (subType) {
-        35 -> parseFriendRequest(routingHead, msgContent)
-        290 -> parseFriendNudge(bot, routingHead, msgContent)
-        138, 139 -> parseFriendRecall(bot, subType, msgContent)
-        39 -> parseFriendDeleteOrPinChanged(bot, msgContent)
-        else -> emptyList()
-    }
-
     private suspend fun parseFriendNudge(
         bot: AbstractBot,
         routingHead: RoutingHead,
@@ -436,19 +458,6 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
                 isPinned = isPin
             )
         )
-    }
-
-    private suspend fun parseEvent0x2DC(
-        bot: AbstractBot,
-        subType: Int,
-        msgContent: ByteArray
-    ): List<AcidifyEvent> = when (subType) {
-        12 -> parseGroupMute(bot, msgContent)
-        20 -> parseGroupGrayTip(bot, msgContent)
-        21 -> parseGroupEssenceMessageChange(msgContent)
-        17 -> parseGroupRecall(bot, msgContent)
-        16 -> parseGroupSubType16(bot, msgContent)
-        else -> emptyList()
     }
 
     private suspend fun parseGroupMute(bot: AbstractBot, msgContent: ByteArray): List<AcidifyEvent> {
@@ -561,30 +570,6 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
                 )
             }
         }.awaitAll()
-    }
-
-    private suspend fun parseGroupSubType16(
-        bot: AbstractBot,
-        msgContent: ByteArray
-    ): List<AcidifyEvent> {
-        val wrapper = GroupGeneral0x2DC(msgContent)
-        val body = wrapper.body
-        return when (body.type) {
-            1 -> when (body.field13) {
-                6 -> parseGroupSpecialTitleGrant(bot, wrapper, body)
-                12 -> parseGroupNameChange(bot, wrapper, body)
-                else -> emptyList()
-            }
-
-            17 -> parseGroupMsgMaskChange(bot, wrapper, body)
-
-            36 -> when (body.field13) {
-                35 -> parseGroupReaction(bot, wrapper, body)
-                else -> emptyList()
-            }
-
-            else -> emptyList()
-        }
     }
 
     private fun parseGroupSpecialTitleGrant(
