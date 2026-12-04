@@ -36,6 +36,9 @@ internal class GroupAnnounceFeed(
 
 @Serializable
 internal class GroupAnnounceResponse(
+    @SerialName("ec") val errorCode: Int = 0,
+    @SerialName("em") val errorMessage: String = "",
+    @SerialName("next_index") val nextIndex: Int = 0,
     @SerialName("feeds") val feeds: List<GroupAnnounceFeed> = emptyList(),
     @SerialName("inst") val inst: List<GroupAnnounceFeed> = emptyList()
 )

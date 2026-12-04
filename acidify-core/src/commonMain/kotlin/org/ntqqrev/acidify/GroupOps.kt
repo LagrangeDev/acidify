@@ -182,42 +182,76 @@ suspend fun AbstractBot.kickGroupMember(
  * @return 群公告列表
  */
 suspend fun AbstractBot.getGroupAnnouncements(groupUin: Long): List<BotGroupAnnouncement> {
-    val response = httpClient.get("https://web.qun.qq.com/cgi-bin/announce/get_t_list") {
-        withBkn()
-        parameter("qid", groupUin)
-        parameter("ft", 23)
-        parameter("ni", 1)
-        parameter("n", 1)
-        parameter("i", 1)
-        parameter("log_read", 1)
-        parameter("platform", 1)
-        parameter("s", -1)
-        parameter("n", 20)
-        withCookies("qun.qq.com")
+    val allFeeds = mutableListOf<GroupAnnounceFeed>()
+    var instFeeds: List<GroupAnnounceFeed>? = null
+    val visitedCursors = mutableSetOf<Int>()
+    var startIndex = -1
+
+    while (visitedCursors.add(startIndex)) {
+        val response = httpClient.post("https://web.qun.qq.com/cgi-bin/announce/list_announce") {
+            withBkn()
+            withCookies("qun.qq.com")
+            setBody(
+                FormDataContent(
+                    Parameters.build {
+                        append("qid", groupUin.toString())
+                        append("ft", "23")
+                        append("s", startIndex.toString())
+                        append("n", "20")
+                        append("ni", if (instFeeds == null) "1" else "0")
+                        append("i", "1")
+                    }
+                )
+            )
+        }
+
+        if (!response.status.isSuccess()) {
+            throw WebApiException("获取群公告失败", response.status.value)
+        }
+
+        val announceResp = response.body<GroupAnnounceResponse>()
+        if (announceResp.errorCode != 0) {
+            throw WebApiException(
+                announceResp.errorMessage.ifEmpty { "获取群公告失败" },
+                announceResp.errorCode
+            )
+        }
+
+        if (instFeeds == null) {
+            instFeeds = announceResp.inst
+        }
+        allFeeds += announceResp.feeds
+
+        val nextIndex = announceResp.nextIndex
+        if (nextIndex <= 0 || announceResp.feeds.isEmpty()) {
+            break
+        }
+        startIndex = nextIndex
     }
 
-    if (!response.status.isSuccess()) {
-        throw WebApiException("获取群公告失败", response.status.value)
-    }
-
-    val announceResp = response.body<GroupAnnounceResponse>()
-    return (announceResp.feeds + announceResp.inst).map { feed ->
-        BotGroupAnnouncement(
-            groupUin = groupUin,
-            announcementId = feed.noticeId,
-            senderId = feed.senderId,
-            time = feed.publishTime,
-            content = feed.message.text.unescapeHttp(),
-            imageUrl = feed.message.images.firstOrNull()?.let {
-                "https://gdynamic.qpic.cn/gdynamic/${it.id}/0"
-            },
-            showEditCard = feed.settings.showEditCard == 1,
-            showTipWindow = feed.settings.tipWindowType == 1,
-            confirmRequired = feed.settings.confirmRequired == 1,
-            isPinned = feed.pinned == 1,
-            showToNewMember = feed.type == 20,
+    return (allFeeds + (instFeeds ?: emptyList()))
+        .distinctBy { it.noticeId }
+        .sortedWith(
+            compareByDescending<GroupAnnounceFeed> { it.pinned != 0 }
+                .thenByDescending { it.publishTime }
         )
-    }
+        .map { feed ->
+            BotGroupAnnouncement(
+                groupUin = groupUin,
+                announcementId = feed.noticeId,
+                senderId = feed.senderId,
+                time = feed.publishTime,
+                content = feed.message.text.unescapeHttp(),
+                imageUrl = feed.message.images.firstOrNull()?.let {
+                    "https://gdynamic.qpic.cn/gdynamic/${it.id}/0"
+                },
+                showEditCard = feed.settings.showEditCard == 1,
+                showTipWindow = feed.settings.tipWindowType == 1,
+                confirmRequired = feed.settings.confirmRequired == 1,
+                isPinned = feed.pinned != 0,
+                showToNewMember = feed.type == 20,
+            )
+        }
 }
 
 /**
