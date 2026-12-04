@@ -22,6 +22,7 @@ import kotlin.js.JsExport
  * @property messageUid 消息的全局唯一 ID
  * @property segments 消息内容
  * @property extraInfo 群消息的附加信息，可用于刷新群昵称、群头衔等
+ * @property reactions 消息的表情回应统计，主要在拉取群历史消息时由服务端附带
  */
 @JsExport
 data class BotIncomingMessage internal constructor(
@@ -37,6 +38,7 @@ data class BotIncomingMessage internal constructor(
     val messageUid: Long,
     val segments: List<BotIncomingSegment>,
     val extraInfo: ExtraInfo? = null,
+    val reactions: List<Reaction> = emptyList(),
 ) {
     internal lateinit var raw: CommonMessage
 
@@ -51,5 +53,19 @@ data class BotIncomingMessage internal constructor(
         val role: GroupMemberRole,
         val specialTitle: String,
         val level: Int,
+    )
+
+    /**
+     * 消息的表情回应统计
+     * @property faceId 表情 ID（QQ 表情 ID 或系统 Emoji 码点字符串）
+     * @property type 表情的类型，分为 `1`（QQ 表情）和 `2`（系统 Emoji）两种
+     * @property count 添加该回应的人数
+     * @property isAdded 当前账号是否已添加该回应
+     */
+    data class Reaction internal constructor(
+        val faceId: String,
+        val type: Int,
+        val count: Int,
+        val isAdded: Boolean,
     )
 }

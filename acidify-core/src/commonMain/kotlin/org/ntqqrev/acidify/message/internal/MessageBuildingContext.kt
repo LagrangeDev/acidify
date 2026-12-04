@@ -128,8 +128,10 @@ internal class MessageBuildingContext(
                 senderUin = replied.senderUin,
                 time = replied.timestamp,
                 flag = 0,
-                // 不嵌入原消息中的引用，避免连续回复导致引用链逐轮增长
-                elems = replied.raw.messageBody.richText.elems.filterNot { it.srcMsg != null },
+                // 不嵌入原消息中的引用及表情回应统计，避免连续回复导致引用链逐轮增长或带入无关元数据
+                elems = replied.raw.messageBody.richText.elems.filterNot {
+                    it.srcMsg != null || it.commonElem?.serviceType == 38
+                },
                 pbReserve = SourceMsgResvAttr(
                     oriMsgType = 2,
                     sourceMsgId = replied.messageUid,

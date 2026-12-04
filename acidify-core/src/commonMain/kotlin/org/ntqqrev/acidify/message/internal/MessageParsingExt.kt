@@ -7,30 +7,38 @@ import org.ntqqrev.acidify.internal.json.GroupEssenceMsgItem
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 import org.ntqqrev.acidify.internal.proto.message.Elem
 import org.ntqqrev.acidify.internal.proto.message.PushMsgType
+import org.ntqqrev.acidify.internal.proto.message.extra.GroupReactionExtra
 import org.ntqqrev.acidify.internal.proto.message.extra.PrivateFileExtra
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.message.*
 import org.ntqqrev.acidify.message.BotIncomingMessage.ExtraInfo
+import org.ntqqrev.acidify.message.BotIncomingMessage.Reaction
 import org.ntqqrev.acidify.struct.GroupMemberRole
 
 internal fun AbstractBot.parseMessage(raw: CommonMessage): BotIncomingMessage? {
     val contentHead = raw.contentHead
     val pushMsgType = PushMsgType.from(contentHead.type) ?: return null
     val draftMsg = buildDraftMessage(raw, pushMsgType) ?: return null
-    var extraInfo: ExtraInfo? = null
-    val segments = if (pushMsgType != PushMsgType.FriendFileMessage) {
-        buildSegments(raw.messageBody.richText.elems, draftMsg.scene) {
-            extraInfo = it
-        }
+    val elems = raw.messageBody.richText.elems
+    val (segments, extraInfo, reactions) = if (pushMsgType != PushMsgType.FriendFileMessage) {
+        Triple(
+            buildSegments(elems, draftMsg.scene),
+            extractExtraInfo(elems),
+            extractReactions(elems),
+        )
     } else {
         val notOnlineFile = raw.messageBody.msgContent.pbDecode<PrivateFileExtra>().notOnlineFile
-        listOf(
-            BotIncomingSegment.File(
-                fileId = notOnlineFile.fileUuid,
-                fileName = notOnlineFile.fileName,
-                fileSize = notOnlineFile.fileSize,
-                fileHash = notOnlineFile.fileIdCrcMedia
-            )
+        Triple(
+            listOf(
+                BotIncomingSegment.File(
+                    fileId = notOnlineFile.fileUuid,
+                    fileName = notOnlineFile.fileName,
+                    fileSize = notOnlineFile.fileSize,
+                    fileHash = notOnlineFile.fileIdCrcMedia
+                )
+            ),
+            null,
+            emptyList(),
         )
     }
     if (segments.isEmpty()) {
@@ -38,7 +46,8 @@ internal fun AbstractBot.parseMessage(raw: CommonMessage): BotIncomingMessage? {
     }
     return draftMsg.copy(
         segments = segments,
-        extraInfo = extraInfo
+        extraInfo = extraInfo,
+        reactions = reactions,
     ).apply { this.raw = raw }
 }
 
@@ -84,12 +93,11 @@ private fun AbstractBot.buildDraftMessage(raw: CommonMessage, pushMsgType: PushM
     }
 }
 
-internal inline fun AbstractBot.buildSegments(
+internal fun AbstractBot.buildSegments(
     elems: List<Elem>,
     scene: MessageScene,
     forwardOuterResId: String? = null,
     forwardAvailableFileNames: Set<String> = emptySet(),
-    onExtraInfo: ((ExtraInfo) -> Unit) = {}
 ): List<BotIncomingSegment> {
     val segments = mutableListOf<BotIncomingSegment>()
     val ctx = MessageParsingContext(
@@ -99,23 +107,6 @@ internal inline fun AbstractBot.buildSegments(
         forwardOuterResId = forwardOuterResId,
         forwardAvailableFileNames = forwardAvailableFileNames,
     )
-
-    var extraInfoNick: String? = null
-    var extraInfoGroupCard: String? = null
-    var extraInfoRole: GroupMemberRole? = null
-    var extraInfoSpecialTitle: String? = null
-    elems.firstNotNullOfOrNull { it.extraInfo }?.let {
-        extraInfoNick = it.nick
-        extraInfoGroupCard = it.groupCard
-        extraInfoRole = when {
-            it.flags and 0b01000 > 0 -> GroupMemberRole.OWNER
-            it.flags and 0b10000 > 0 -> GroupMemberRole.ADMIN
-            else -> GroupMemberRole.MEMBER
-        }
-        extraInfoSpecialTitle = it.senderTitle
-    }
-
-    val extraInfoLevel: Int = elems.firstNotNullOfOrNull { it.generalFlags }?.pbReserve?.levelInfo?.level ?: 0
 
     while (ctx.hasNext()) {
         var matched = false
@@ -130,25 +121,45 @@ internal inline fun AbstractBot.buildSegments(
         }
     }
 
-    if (
-        extraInfoNick != null
-        && extraInfoGroupCard != null
-        && extraInfoRole != null
-        && extraInfoSpecialTitle != null
-        // && extraInfoLevel != null
-    ) {
-        onExtraInfo(
-            ExtraInfo(
-                extraInfoNick,
-                extraInfoGroupCard,
-                extraInfoRole,
-                extraInfoSpecialTitle,
-                extraInfoLevel
-            )
-        )
-    }
-
     return segments
+}
+
+private fun extractExtraInfo(elems: List<Elem>): ExtraInfo? {
+    val extra = elems.firstNotNullOfOrNull { it.extraInfo } ?: return null
+    val role = when {
+        extra.flags and 0b01000 > 0 -> GroupMemberRole.OWNER
+        extra.flags and 0b10000 > 0 -> GroupMemberRole.ADMIN
+        else -> GroupMemberRole.MEMBER
+    }
+    val level = elems.firstNotNullOfOrNull { it.generalFlags }?.pbReserve?.levelInfo?.level ?: 0
+    return ExtraInfo(
+        nick = extra.nick,
+        groupCard = extra.groupCard,
+        role = role,
+        specialTitle = extra.senderTitle,
+        level = level,
+    )
+}
+
+private fun extractReactions(elems: List<Elem>): List<Reaction> {
+    return elems.mapNotNull { it.commonElem }
+        .filter { it.serviceType == 38 && it.pbElem.isNotEmpty() }
+        .flatMap { common ->
+            runCatching { common.pbElem.pbDecode<GroupReactionExtra>() }
+                .getOrNull()
+                ?.body
+                ?.faceInfos
+                .orEmpty()
+        }
+        .mapNotNull { info ->
+            if (info.faceId.isEmpty() || info.count <= 0) return@mapNotNull null
+            Reaction(
+                faceId = info.faceId,
+                type = info.type,
+                count = info.count,
+                isAdded = info.isAdded != 0,
+            )
+        }
 }
 
 internal fun AbstractBot.parseForwardedMessage(
