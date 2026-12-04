@@ -332,6 +332,15 @@ abstract class JsAbstractBot internal constructor(
 
     fun quitGroup(groupUin: Long) = promise { bot.quitGroup(groupUin) }
 
+    fun getGroupMessageReactionUsers(
+        groupUin: Long,
+        sequence: Long,
+        code: String,
+        type: Int = 1,
+    ): Promise<Array<BotGroupMessageReactionUser>> = promise {
+        bot.getGroupMessageReactionUsers(groupUin, sequence, code, type).toTypedArray()
+    }
+
     fun setGroupMessageReaction(
         groupUin: Long,
         sequence: Long,

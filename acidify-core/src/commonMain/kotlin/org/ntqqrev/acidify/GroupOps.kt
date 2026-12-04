@@ -20,6 +20,7 @@ import org.ntqqrev.acidify.message.BotEssenceMessageResult
 import org.ntqqrev.acidify.message.ImageFormat
 import org.ntqqrev.acidify.message.internal.toBotEssenceMessage
 import org.ntqqrev.acidify.struct.BotGroupAnnouncement
+import org.ntqqrev.acidify.struct.BotGroupMessageReactionUser
 import org.ntqqrev.acidify.struct.BotGroupNotification
 import org.ntqqrev.acidify.struct.internal.parseNotification
 
@@ -465,6 +466,49 @@ suspend fun AbstractBot.quitGroup(groupUin: Long) = client.callService(
     QuitGroup,
     QuitGroup.Req(groupUin)
 )
+
+/**
+ * 获取群消息中某个表情回应的用户列表
+ * @param groupUin 群号
+ * @param sequence 消息序列号
+ * @param code 表情代码（QQ 表情 ID 或系统 Emoji 码点字符串）
+ * @param type 表情的类型，分为 `1`（QQ 表情）和 `2`（系统 Emoji）两种
+ * @return 添加该表情回应的用户列表
+ */
+suspend fun AbstractBot.getGroupMessageReactionUsers(
+    groupUin: Long,
+    sequence: Long,
+    code: String,
+    type: Int = 1,
+): List<BotGroupMessageReactionUser> {
+    require(code.isNotEmpty()) { "code 不能为空" }
+    var cookie: String? = null
+    val users = mutableListOf<BotGroupMessageReactionUser>()
+    val seenUins = mutableSetOf<Long>()
+    while (true) {
+        val resp = client.callService(
+            FetchGroupMessageReactionUsers,
+            FetchGroupMessageReactionUsers.Req(
+                groupUin = groupUin,
+                sequence = sequence,
+                code = code,
+                type = type,
+                cookie = cookie,
+            )
+        )
+        for (user in resp.users) {
+            if (seenUins.add(user.uin)) {
+                users.add(user)
+            }
+        }
+        val nextCookie = resp.cookie
+        if (resp.isEnd || nextCookie == null || nextCookie == cookie) {
+            break
+        }
+        cookie = nextCookie
+    }
+    return users
+}
 
 /**
  * 发送群消息表情回应
