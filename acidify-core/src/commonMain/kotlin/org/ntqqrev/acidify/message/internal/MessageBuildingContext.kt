@@ -70,9 +70,9 @@ internal class MessageBuildingContext(
     fun BotOutgoingSegment.Face.build() = addAsync {
         val faceDetail = bot.faceDetailMap[faceId.toString()]
 
-        if (faceId >= 260) {
-            requireNotNull(faceDetail) { "要发送的表情 ID 不存在: $faceId" }
-            if (isLarge) {
+        when {
+            isLarge && (faceId == 5 || faceId >= 260) -> {
+                requireNotNull(faceDetail) { "要发送的表情 ID 不存在: $faceId" }
                 Elem(
                     commonElem = CommonElem(
                         serviceType = 37,
@@ -89,7 +89,10 @@ internal class MessageBuildingContext(
                         businessType = faceDetail.aniStickerType,
                     )
                 )
-            } else {
+            }
+
+            faceId >= 260 -> {
+                requireNotNull(faceDetail) { "要发送的表情 ID 不存在: $faceId" }
                 Elem(
                     commonElem = CommonElem(
                         serviceType = 33,
@@ -102,8 +105,8 @@ internal class MessageBuildingContext(
                     )
                 )
             }
-        } else {
-            Elem(face = Face(index = faceId))
+
+            else -> Elem(face = Face(index = faceId))
         }
     }
 
