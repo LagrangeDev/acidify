@@ -82,7 +82,10 @@ sealed class AbstractBot(
 
     internal val httpClient = HttpClient {
         install(ContentNegotiation) {
-            json(Json { ignoreUnknownKeys = true })
+            json(Json {
+                ignoreUnknownKeys = true
+                coerceInputValues = true
+            })
         }
     }
 
