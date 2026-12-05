@@ -44,6 +44,7 @@ fun Application.initializePC(): Bot = withFs {
                 else -> throw IllegalStateException()
             }
         }_NQ_${appInfo.currentVersion.replace('-', '_')}_GW_B",
+        httpProxy = config.protocol.signApiHttpProxy.ifBlank { null },
     )
 
     t.println("使用协议 ${appInfo.os} ${appInfo.currentVersion} (AppId: ${appInfo.subAppId})")
@@ -83,7 +84,10 @@ fun Application.initializeAndroid(): AndroidBot = withFs {
         androidSessionStorePath.writeText(it.toJson())
     }
     val signProvider: AndroidSignProvider = if (!config.protocol.androidUseLegacySign) {
-        AndroidUrlSignProvider(config.protocol.signApiUrl)
+        AndroidUrlSignProvider(
+            url = config.protocol.signApiUrl,
+            httpProxy = config.protocol.signApiHttpProxy.ifBlank { null },
+        )
     } else {
         val (fullVersion, fekitVersion) = bundledAndroidLegacyAppInfo[config.protocol.version]
             ?: throw IllegalStateException(
@@ -95,6 +99,7 @@ fun Application.initializeAndroid(): AndroidBot = withFs {
             fekitVersion = fekitVersion,
             androidId = sessionStore.androidId,
             qimei36 = sessionStore.qimei,
+            httpProxy = config.protocol.signApiHttpProxy.ifBlank { null },
         )
     }
     val appInfo: AndroidAppInfo = when (config.protocol.version) {

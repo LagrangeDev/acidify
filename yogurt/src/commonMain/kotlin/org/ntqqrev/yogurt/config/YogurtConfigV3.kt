@@ -20,6 +20,7 @@ data class YogurtConfigV3(
         val os: String = "Linux",
         val version: String = "fetched",
         val signApiUrl: String = "",
+        val signApiHttpProxy: String = "",
         val pcLagrangeSignToken: String = "",
         val androidUseLegacySign: Boolean = false,
         val autoRenewSession: Boolean = true,
