@@ -10,6 +10,7 @@ import org.ntqqrev.acidify.event.QRCodeGeneratedEvent
 import org.ntqqrev.acidify.event.QRCodeStateQueryEvent
 import org.ntqqrev.acidify.event.SessionStoreUpdatedEvent
 import org.ntqqrev.acidify.exception.SessionRenewalException
+import org.ntqqrev.acidify.exception.UnexpectedUinException
 import org.ntqqrev.acidify.exception.WtLoginException
 import org.ntqqrev.acidify.internal.crypto.pow.POW
 import org.ntqqrev.acidify.internal.crypto.tea.TEA
@@ -27,22 +28,26 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * 发起二维码登录请求。过程中会触发事件：
  * - [QRCodeGeneratedEvent]：当二维码生成时触发，包含二维码链接和 PNG 图片数据
- * - [QRCodeStateQueryEvent]：每次查询二维码状态时触发，包含当前二维码状态（例如未扫码、已扫码未确认、已确认等）
+ * - [QRCodeStateQueryEvent]：每次查询二维码状态时触发，包含当前二维码状态（例如未扫码、已扫码未确认、已确认等）及已识别的扫码用户 QQ 号
  * @param queryInterval 查询间隔（单位 ms），不能小于 `1000`
  * @param preloadContacts 是否在登录成功后预加载好友和群信息以初始化内存缓存
+ * @param expectedUin 预期登录的 QQ 号；若非空，在检测到扫码用户或确认用户与该值不匹配时会直接中止登录，不会覆写 Session 或上线
  * @throws org.ntqqrev.acidify.exception.WtLoginException 当二维码扫描成功，但后续登录失败时抛出
+ * @throws UnexpectedUinException 当指定了 [expectedUin] 且扫码或确认登录的用户不匹配时抛出
  * @throws IllegalStateException 当二维码过期或用户取消登录时抛出
  * @see QRCodeState
  */
 suspend fun Bot.qrCodeLogin(
     queryInterval: Long = 3000L,
     preloadContacts: Boolean = false,
+    expectedUin: Long? = null,
     unusualSig: ByteArray? = null // undocumented, for internal use only
-) = loginMutex.withLock { qrCodeLoginInternal(queryInterval, preloadContacts, unusualSig) }
+) = loginMutex.withLock { qrCodeLoginInternal(queryInterval, preloadContacts, expectedUin, unusualSig) }
 
 private suspend fun Bot.qrCodeLoginInternal(
     queryInterval: Long,
     preloadContacts: Boolean,
+    expectedUin: Long? = null,
     unusualSig: ByteArray? = null,
 ) {
     require(queryInterval >= 1000L) { "查询间隔不能小于 1000 毫秒" }
@@ -57,13 +62,59 @@ private suspend fun Bot.qrCodeLoginInternal(
     sharedEventFlow.emit(QRCodeGeneratedEvent(qrCode.qrCodeUrl, qrCode.qrCodePng))
 
     // Step 2: poll QR code state until confirmed / error
+    var scannedUin: Long? = null
+    var loggedWaiting = false
+    var loggedScannedUin = false
     while (true) {
         val result = client.callService(WtLogin.TransEmp.QueryQRCodeState)
         val state = result.state
-        logger.d { "二维码状态：${state.name} (${state.value})" }
-        sharedEventFlow.emit(QRCodeStateQueryEvent(state))
+        val eventUin = when (result) {
+            is WtLogin.TransEmp.QueryQRCodeState.Result.Success -> result.uin
+            is WtLogin.TransEmp.QueryQRCodeState.Result.Other -> {
+                if (state == QRCodeState.WAITING_FOR_CONFIRMATION) {
+                    if (scannedUin == null) {
+                        try {
+                            val resp = httpClient.post("https://ntlogin.qq.com/qr/getFace") {
+                                contentType(ContentType.Application.Json)
+                                setBody(
+                                    NTLoginGetFaceRequest(
+                                        appId = client.appInfo.appId,
+                                        faceUpdateTime = 0,
+                                        qrSig = qrCode.qrCodeString
+                                    )
+                                )
+                            }.body<NTLoginGetFaceResponse>()
+                            if (resp.retCode == 0 && resp.uin != 0L) {
+                                scannedUin = resp.uin
+                            } else {
+                                logger.w { "获取扫码用户信息返回异常：retCode=${resp.retCode}, errMsg=${resp.errMsg}" }
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            logger.w(e) { "获取扫码用户信息失败" }
+                        }
+                    }
+                    scannedUin
+                } else {
+                    null
+                }
+            }
+        }
+        logger.d {
+            if (eventUin != null) {
+                "二维码状态：${state.name} (${state.value})，用户：$eventUin"
+            } else {
+                "二维码状态：${state.name} (${state.value})"
+            }
+        }
+        sharedEventFlow.emit(QRCodeStateQueryEvent(state, eventUin))
         when (result) {
             is WtLogin.TransEmp.QueryQRCodeState.Result.Success -> {
+                if (expectedUin != null && result.uin != expectedUin) {
+                    logger.w { "确认登录用户 ${result.uin} 与预期用户 $expectedUin 不匹配，已中止登录" }
+                    throw UnexpectedUinException(expectedUin, result.uin)
+                }
                 logger.i { "二维码已确认，登录用户：${result.uin}" }
                 client.sessionStore.apply {
                     uin = result.uin
@@ -81,18 +132,18 @@ private suspend fun Bot.qrCodeLoginInternal(
                     QRCodeState.UNKNOWN -> throw IllegalStateException("未知的二维码状态")
 
                     QRCodeState.WAITING_FOR_CONFIRMATION -> {
-                        val resp = httpClient.post("https://ntlogin.qq.com/qr/getFace") {
-                            contentType(ContentType.Application.Json)
-                            setBody(
-                                NTLoginGetFaceRequest(
-                                    appId = client.appInfo.appId,
-                                    faceUpdateTime = 0,
-                                    qrSig = qrCode.qrCodeString
-                                )
-                            )
+                        if (eventUin != null && expectedUin != null && eventUin != expectedUin) {
+                            logger.w { "扫码用户 $eventUin 与预期用户 $expectedUin 不匹配，已中止登录" }
+                            throw UnexpectedUinException(expectedUin, eventUin)
                         }
-                        val uin = resp.body<NTLoginGetFaceResponse>().uin
-                        logger.i { "二维码等待用户确认，登录用户：$uin" }
+                        if (eventUin != null && !loggedScannedUin) {
+                            logger.i { "二维码已扫描，等待用户 $eventUin 确认" }
+                            loggedScannedUin = true
+                            loggedWaiting = true
+                        } else if (!loggedWaiting) {
+                            logger.i { "二维码已扫描，等待用户确认" }
+                            loggedWaiting = true
+                        }
                     }
 
                     else -> {} // pass
@@ -174,9 +225,26 @@ private suspend fun Bot.renewSessionInternal(preloadContacts: Boolean = false) {
  * 无可用凭据或 NTLogin 失败时回退到 [qrCodeLogin]。
  * @param queryInterval 查询间隔（单位 ms），不能小于 `1000`
  * @param preloadContacts 是否预加载好友和群信息以初始化内存缓存
+ * @param expectedUin 预期登录的 QQ 号；若非空，当现有 Session 与之不匹配时会忽略现有凭据并改用二维码登录，且扫码登录时会校验账号是否匹配
+ * @throws UnexpectedUinException 当指定了 [expectedUin] 且扫码或确认登录的用户不匹配时抛出
  */
-suspend fun Bot.login(queryInterval: Long = 3000L, preloadContacts: Boolean = false) = loginMutex.withLock {
+suspend fun Bot.login(
+    queryInterval: Long = 3000L,
+    preloadContacts: Boolean = false,
+    expectedUin: Long? = null,
+) = loginMutex.withLock {
     require(queryInterval >= 1000L) { "查询间隔不能小于 1000 毫秒" }
+
+    if (expectedUin != null && sessionStore.uin != expectedUin) {
+        if (sessionStore.uin != 0L || sessionStore.a2.isNotEmpty() || sessionStore.encryptedA1.isNotEmpty()) {
+            logger.w { "现有 Session 用户（${sessionStore.uin}）与预期用户 $expectedUin 不匹配，清除现有凭据并改用二维码登录" }
+            sessionStore.clear()
+            sessionStore.uin = 0L
+            sessionStore.uid = ""
+            qrCodeLoginInternal(queryInterval, preloadContacts, expectedUin)
+            return@withLock
+        }
+    }
 
     if (sessionStore.a2.isNotEmpty()) {
         try {
@@ -199,7 +267,7 @@ suspend fun Bot.login(queryInterval: Long = 3000L, preloadContacts: Boolean = fa
         } catch (e: SessionRenewalException) {
             if (e.unusualSig != null) {
                 logger.i { "EasyLogin 需要异常设备确认，开始二维码验证" }
-                qrCodeLoginInternal(queryInterval, preloadContacts, e.unusualSig)
+                qrCodeLoginInternal(queryInterval, preloadContacts, expectedUin, e.unusualSig)
                 return@withLock
             }
             logger.w(e) { "EasyLogin 被拒绝，回退到二维码登录" }
@@ -211,7 +279,7 @@ suspend fun Bot.login(queryInterval: Long = 3000L, preloadContacts: Boolean = fa
 
     logger.i { "无可用登录票据，尝试二维码登录" }
     sessionStore.clear()
-    qrCodeLoginInternal(queryInterval, preloadContacts)
+    qrCodeLoginInternal(queryInterval, preloadContacts, expectedUin)
 }
 
 /**

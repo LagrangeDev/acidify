@@ -15,12 +15,20 @@ import org.ntqqrev.acidify.renewSession
 @JsName("Bot")
 @AcidifyJsWrapper
 class JsBot internal constructor(override val bot: Bot) : JsAbstractBot(bot) {
-    fun login(queryInterval: Long = 3000L, preloadContacts: Boolean = false) = promise {
-        bot.login(queryInterval, preloadContacts)
+    fun login(
+        queryInterval: Long = 3000L,
+        preloadContacts: Boolean = false,
+        expectedUin: Long? = null,
+    ) = promise {
+        bot.login(queryInterval, preloadContacts, expectedUin)
     }
 
-    fun qrCodeLogin(queryInterval: Long = 3000L, preloadContacts: Boolean = false) = promise {
-        bot.qrCodeLogin(queryInterval, preloadContacts)
+    fun qrCodeLogin(
+        queryInterval: Long = 3000L,
+        preloadContacts: Boolean = false,
+        expectedUin: Long? = null,
+    ) = promise {
+        bot.qrCodeLogin(queryInterval, preloadContacts, expectedUin)
     }
 
     fun renewSession() = promise { bot.renewSession() }

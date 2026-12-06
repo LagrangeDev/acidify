@@ -5,8 +5,11 @@ import io.ktor.server.application.*
 import io.ktor.server.plugins.di.*
 import kotlinx.coroutines.runBlocking
 import org.ntqqrev.acidify.*
-import org.ntqqrev.acidify.common.*
+import org.ntqqrev.acidify.common.AppInfo
+import org.ntqqrev.acidify.common.LagrangeUrlSignProvider
+import org.ntqqrev.acidify.common.SessionStore
 import org.ntqqrev.acidify.common.android.*
+import org.ntqqrev.acidify.exception.UnexpectedUinException
 import org.ntqqrev.acidify.exception.UnstableNetworkException
 import org.ntqqrev.acidify.exception.WtLoginException
 import org.ntqqrev.ktfs.withFs
@@ -20,7 +23,12 @@ fun Application.initializePC(): Bot = withFs {
     }
 
     val sessionStore: SessionStore = if (sessionStorePath.exists) {
-        SessionStore.fromJson(sessionStorePath.readText())
+        SessionStore.fromJson(sessionStorePath.readText()).takeIf {
+            it.uin == 0L || it.uin == config.protocol.uin
+        } ?: run {
+            t.println("找到的 SessionStore 与配置的 uin 不匹配，正在创建新的 SessionStore...")
+            SessionStore.empty()
+        }
     } else SessionStore.empty()
     val appInfo: AppInfo = when (config.protocol.version) {
         "custom" -> if (customAppInfoPath.exists) {
@@ -28,6 +36,7 @@ fun Application.initializePC(): Bot = withFs {
         } else {
             throw IllegalStateException("未在 $customAppInfoPath 下找到自定义 AppInfo 文件")
         }
+
         else -> bundledPCAppInfo["${config.protocol.os}/${config.protocol.version}"]
             ?: throw IllegalStateException("未找到匹配的内置 AppInfo，请检查配置的 OS 和 Version 是否正确")
     }
@@ -132,7 +141,22 @@ fun Application.initializeAndroid(): AndroidBot = withFs {
 suspend fun Application.botLogin() {
     val bot = dependencies.resolve<AbstractBot>()
     when (bot) {
-        is Bot -> bot.login(preloadContacts = config.milky.preloadContacts)
+        is Bot -> {
+            try {
+                bot.login(
+                    preloadContacts = config.milky.preloadContacts,
+                    expectedUin = config.protocol.uin,
+                )
+            } catch (e: UnexpectedUinException) {
+                t.println(
+                    TextColors.red(
+                        "检测到登录用户 ${e.actualUin} 与配置文件中指定的 uin ${e.expectedUin} 不匹配，请检查配置文件或使用正确账号重新登录。"
+                    )
+                )
+                throw e
+            }
+        }
+
         is AndroidBot -> {
             fun onRequireCaptchaTicket(captchaUrl: String): String {
                 val queryParams = captchaUrl.split("?")[1].replace("uin=0", "uin=${bot.uin}")
@@ -166,6 +190,7 @@ suspend fun Application.botLogin() {
             }
         }
     }
+
     if (bot.uin != config.protocol.uin) {
         throw IllegalStateException(
             "实际登录的 uin ${bot.uin} 与配置文件中指定的 uin ${config.protocol.uin} 不匹配，请检查配置文件或重新登录。"

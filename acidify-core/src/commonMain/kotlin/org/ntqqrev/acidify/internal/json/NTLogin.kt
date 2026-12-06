@@ -13,9 +13,9 @@ internal class NTLoginGetFaceRequest(
 @Serializable
 internal class NTLoginGetFaceResponse(
     @SerialName("retCode") val retCode: Int,
-    @SerialName("errMsg") val errMsg: String,
-    @SerialName("qrSig") val qrSig: String,
-    @SerialName("uin") val uin: Long,
-    @SerialName("faceUrl") val faceUrl: String,
-    @SerialName("faceUpdateTime") val faceUpdateTime: Int,
+    @SerialName("errMsg") val errMsg: String = "",
+    @SerialName("qrSig") val qrSig: String = "",
+    @SerialName("uin") val uin: Long = 0L,
+    @SerialName("faceUrl") val faceUrl: String = "",
+    @SerialName("faceUpdateTime") val faceUpdateTime: Int = 0,
 )
