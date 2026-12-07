@@ -23,6 +23,7 @@ import kotlin.js.JsExport
  * @property segments 消息内容
  * @property extraInfo 群消息的附加信息，可用于刷新群昵称、群头衔等
  * @property reactions 消息的表情回应统计，主要在拉取群历史消息时由服务端附带
+ * @property inlineKeyboard 消息附带的 Inline Keyboard（交互按钮面板）
  */
 @JsExport
 data class BotIncomingMessage internal constructor(
@@ -39,6 +40,7 @@ data class BotIncomingMessage internal constructor(
     val segments: List<BotIncomingSegment>,
     val extraInfo: ExtraInfo? = null,
     val reactions: List<Reaction> = emptyList(),
+    val inlineKeyboard: BotInlineKeyboard? = null,
 ) {
     internal lateinit var raw: CommonMessage
 

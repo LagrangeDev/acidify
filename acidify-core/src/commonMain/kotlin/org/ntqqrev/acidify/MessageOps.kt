@@ -320,3 +320,53 @@ suspend fun AbstractBot.markGroupMessagesAsRead(
         time = 0L
     )
 )
+
+/**
+ * 点击好友消息中的 Inline Keyboard 服务端回调按钮
+ * @param sequence 消息序列号
+ * @param botAppId 机器人的 App ID（来自 [BotInlineKeyboard.botAppId]）
+ * @param buttonId 按钮 ID（来自 [BotInlineKeyboard.Button.id]）
+ * @param callbackData 回调负载（来自 [BotInlineKeyboard.Action.data]）
+ */
+suspend fun AbstractBot.clickFriendInlineKeyboardButton(
+    sequence: Long,
+    botAppId: Long,
+    buttonId: String,
+    callbackData: String,
+): BotInlineKeyboardClickResult = client.callService(
+    ClickInlineKeyboardButton,
+    ClickInlineKeyboardButton.Req(
+        chatType = 2,
+        groupUin = null,
+        sequence = sequence,
+        botAppId = botAppId,
+        buttonId = buttonId,
+        callbackData = callbackData,
+    )
+)
+
+/**
+ * 点击群聊消息中的 Inline Keyboard 服务端回调按钮
+ * @param groupUin 群号
+ * @param sequence 消息序列号
+ * @param botAppId 机器人的 App ID（来自 [BotInlineKeyboard.botAppId]）
+ * @param buttonId 按钮 ID（来自 [BotInlineKeyboard.Button.id]）
+ * @param callbackData 回调负载（来自 [BotInlineKeyboard.Action.data]）
+ */
+suspend fun AbstractBot.clickGroupInlineKeyboardButton(
+    groupUin: Long,
+    sequence: Long,
+    botAppId: Long,
+    buttonId: String,
+    callbackData: String,
+): BotInlineKeyboardClickResult = client.callService(
+    ClickInlineKeyboardButton,
+    ClickInlineKeyboardButton.Req(
+        chatType = 1,
+        groupUin = groupUin,
+        sequence = sequence,
+        botAppId = botAppId,
+        buttonId = buttonId,
+        callbackData = callbackData,
+    )
+)

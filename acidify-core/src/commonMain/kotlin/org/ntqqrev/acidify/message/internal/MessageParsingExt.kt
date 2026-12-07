@@ -7,6 +7,7 @@ import org.ntqqrev.acidify.internal.json.GroupEssenceMsgItem
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 import org.ntqqrev.acidify.internal.proto.message.Elem
 import org.ntqqrev.acidify.internal.proto.message.extra.GroupReactionExtra
+import org.ntqqrev.acidify.internal.proto.message.extra.InlineKeyboardExtra
 import org.ntqqrev.acidify.internal.proto.message.extra.PrivateFileExtra
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.message.*
@@ -39,13 +40,19 @@ internal fun AbstractBot.parseMessage(raw: CommonMessage): BotIncomingMessage? {
             emptyList(),
         )
     }
-    if (segments.isEmpty()) {
+    val inlineKeyboard = if (contentHead.type != 529) {
+        extractInlineKeyboard(elems)
+    } else {
+        null
+    }
+    if (segments.isEmpty() && inlineKeyboard == null) {
         return null
     }
     return draftMsg.copy(
         segments = segments,
         extraInfo = extraInfo,
         reactions = reactions,
+        inlineKeyboard = inlineKeyboard,
     ).apply { this.raw = raw }
 }
 
@@ -156,6 +163,58 @@ private fun extractReactions(elems: List<Elem>): List<Reaction> {
                 isAdded = info.isAdded != 0,
             )
         }
+}
+
+private fun extractInlineKeyboard(elems: List<Elem>): BotInlineKeyboard? {
+    val content = elems.mapNotNull { it.commonElem }
+        .filter { it.serviceType == 46 && it.pbElem.isNotEmpty() }
+        .firstNotNullOfOrNull { common ->
+            runCatching { common.pbElem.pbDecode<InlineKeyboardExtra>() }
+                .getOrNull()
+                ?.content
+        }
+        ?: return null
+    val rows = content.rows.mapNotNull { row ->
+        val buttons = row.buttons.map { button ->
+            val action = button.action
+            val modal = action.modal?.takeIf {
+                it.content.isNotEmpty() || it.confirmText.isNotEmpty() || it.cancelText.isNotEmpty()
+            }?.let {
+                BotInlineKeyboard.Modal(
+                    content = it.content,
+                    confirmText = it.confirmText,
+                    cancelText = it.cancelText,
+                )
+            }
+            BotInlineKeyboard.Button(
+                id = button.id,
+                label = button.renderData.label,
+                visitedLabel = button.renderData.visitedLabel,
+                style = button.renderData.style,
+                action = BotInlineKeyboard.Action(
+                    type = action.type,
+                    data = action.data,
+                    unsupportTips = action.unsupportTips,
+                    permission = BotInlineKeyboard.Permission(
+                        type = action.permission.type,
+                        specifyRoleIds = action.permission.specifyRoleIds,
+                        specifyUserIds = action.permission.specifyTinyIds,
+                    ),
+                    isReply = action.reply,
+                    enter = action.enter,
+                    anchor = action.anchor,
+                    clickLimit = action.clickLimit,
+                    modal = modal,
+                ),
+            )
+        }
+        if (buttons.isEmpty()) null else BotInlineKeyboard.Row(buttons = buttons)
+    }
+    if (rows.isEmpty()) return null
+    return BotInlineKeyboard(
+        botAppId = content.botAppId,
+        rows = rows,
+    )
 }
 
 internal fun AbstractBot.parseForwardedMessage(

@@ -235,6 +235,25 @@ abstract class JsAbstractBot internal constructor(
         bot.markGroupMessagesAsRead(groupUin, startSequence)
     }
 
+    fun clickFriendInlineKeyboardButton(
+        sequence: Long,
+        botAppId: Long,
+        buttonId: String,
+        callbackData: String,
+    ): Promise<BotInlineKeyboardClickResult> = promise {
+        bot.clickFriendInlineKeyboardButton(sequence, botAppId, buttonId, callbackData)
+    }
+
+    fun clickGroupInlineKeyboardButton(
+        groupUin: Long,
+        sequence: Long,
+        botAppId: Long,
+        buttonId: String,
+        callbackData: String,
+    ): Promise<BotInlineKeyboardClickResult> = promise {
+        bot.clickGroupInlineKeyboardButton(groupUin, sequence, botAppId, buttonId, callbackData)
+    }
+
     fun sendFriendNudge(friendUin: Long, isSelf: Boolean = false) = promise {
         bot.sendFriendNudge(friendUin, isSelf)
     }
@@ -322,7 +341,7 @@ abstract class JsAbstractBot internal constructor(
         groupUin: Long,
         pageIndex: Int,
         pageSize: Int
-    ): Promise<org.ntqqrev.acidify.message.BotEssenceMessageResult> = promise {
+    ): Promise<BotEssenceMessageResult> = promise {
         bot.getGroupEssenceMessages(groupUin, pageIndex, pageSize)
     }
 
