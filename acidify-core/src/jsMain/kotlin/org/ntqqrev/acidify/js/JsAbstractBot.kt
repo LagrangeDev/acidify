@@ -412,9 +412,10 @@ abstract class JsAbstractBot internal constructor(
     fun getGroupFileList(
         groupUin: Long,
         targetDirectory: String = "/",
-        startIndex: Int = 0
+        startIndex: Int = 0,
+        limit: Int = 100
     ): Promise<BotGroupFileSystemList> = promise {
-        bot.getGroupFileList(groupUin, targetDirectory, startIndex)
+        bot.getGroupFileList(groupUin, targetDirectory, startIndex, limit)
     }
 
     fun renameGroupFile(groupUin: Long, fileId: String, parentFolderId: String, newFileName: String) = promise {

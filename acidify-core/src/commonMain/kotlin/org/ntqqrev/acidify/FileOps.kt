@@ -4,9 +4,7 @@ import org.ntqqrev.acidify.common.MediaSource
 import org.ntqqrev.acidify.common.MediaSource.Companion.toMediaSource
 import org.ntqqrev.acidify.internal.service.file.*
 import org.ntqqrev.acidify.internal.util.MediaSourceMetadata
-import org.ntqqrev.acidify.struct.BotGroupFileEntry
 import org.ntqqrev.acidify.struct.BotGroupFileSystemList
-import org.ntqqrev.acidify.struct.BotGroupFolderEntry
 
 
 /**
@@ -202,36 +200,30 @@ suspend fun AbstractBot.getGroupFileDownloadUrl(
  * @param groupUin 群号
  * @param targetDirectory 目标目录路径，默认为根目录 "/"
  * @param startIndex 起始索引，用于分页，默认为 0
- * @return 文件系统列表，包含文件列表、文件夹列表和是否到达末尾的标志
+ * @param limit 单页获取的最大条目数（文件与文件夹合计），默认为 100
+ * @return 文件系统列表，包含当前页的文件列表、文件夹列表和是否到达末尾的标志
  */
 suspend fun AbstractBot.getGroupFileList(
     groupUin: Long,
     targetDirectory: String = "/",
-    startIndex: Int = 0
+    startIndex: Int = 0,
+    limit: Int = 100
 ): BotGroupFileSystemList {
-    var isEnd = false
-    var currentIndex = startIndex
-    val batchSize = 100
-    val allFiles = mutableListOf<BotGroupFileEntry>()
-    val allFolders = mutableListOf<BotGroupFolderEntry>()
-    while (!isEnd) {
-        val resp = client.callService(
-            GetGroupFileList,
-            GetGroupFileList.Req(
-                groupUin = groupUin,
-                targetDirectory = targetDirectory,
-                startIndex = currentIndex,
-                batchSize = batchSize
-            )
+    require(startIndex >= 0) { "startIndex 不能小于 0" }
+    require(limit > 0) { "limit 必须大于 0" }
+    val resp = client.callService(
+        GetGroupFileList,
+        GetGroupFileList.Req(
+            groupUin = groupUin,
+            targetDirectory = targetDirectory,
+            startIndex = startIndex,
+            batchSize = limit
         )
-        allFiles.addAll(resp.files)
-        allFolders.addAll(resp.folders)
-        isEnd = resp.isEnd
-        currentIndex += batchSize
-    }
+    )
     return BotGroupFileSystemList(
-        files = allFiles,
-        folders = allFolders
+        files = resp.files,
+        folders = resp.folders,
+        isEnd = resp.isEnd
     )
 }
 

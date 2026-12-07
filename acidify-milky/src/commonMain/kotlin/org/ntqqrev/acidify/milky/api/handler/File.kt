@@ -4,6 +4,8 @@ import org.ntqqrev.acidify.*
 import org.ntqqrev.acidify.milky.api.MilkyApiException
 import org.ntqqrev.acidify.milky.api.define
 import org.ntqqrev.acidify.milky.transform.toMilkyEntity
+import org.ntqqrev.acidify.struct.BotGroupFileEntry
+import org.ntqqrev.acidify.struct.BotGroupFolderEntry
 import org.ntqqrev.milky.*
 
 val UploadPrivateFile = ApiEndpoint.UploadPrivateFile.define {
@@ -37,10 +39,26 @@ val GetGroupFileDownloadUrl = ApiEndpoint.GetGroupFileDownloadUrl.define {
 }
 
 val GetGroupFiles = ApiEndpoint.GetGroupFiles.define {
-    val result = bot.getGroupFileList(it.groupId, it.parentFolderId, 0)
+    var isEnd = false
+    var currentIndex = 0
+    val batchSize = 100
+    val allFiles = mutableListOf<BotGroupFileEntry>()
+    val allFolders = mutableListOf<BotGroupFolderEntry>()
+    while (!isEnd) {
+        val resp = bot.getGroupFileList(
+            groupUin = it.groupId,
+            targetDirectory = it.parentFolderId,
+            startIndex = currentIndex,
+            limit = batchSize,
+        )
+        allFiles.addAll(resp.files)
+        allFolders.addAll(resp.folders)
+        isEnd = resp.isEnd || (resp.files.isEmpty() && resp.folders.isEmpty())
+        currentIndex += batchSize
+    }
     GetGroupFilesOutput(
-        files = result.files.map { file -> file.toMilkyEntity(it.groupId) },
-        folders = result.folders.map { folder -> folder.toMilkyEntity(it.groupId) }
+        files = allFiles.map { file -> file.toMilkyEntity(it.groupId) },
+        folders = allFolders.map { folder -> folder.toMilkyEntity(it.groupId) }
     )
 }
 
