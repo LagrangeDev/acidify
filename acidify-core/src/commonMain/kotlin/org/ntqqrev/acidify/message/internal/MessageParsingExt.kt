@@ -80,7 +80,7 @@ private fun AbstractBot.buildDraftMessage(raw: CommonMessage): BotIncomingMessag
 
         82 -> BotIncomingMessage(
             scene = MessageScene.GROUP,
-            peerUin = routingHead.group.groupCode,
+            peerUin = routingHead.group?.groupCode ?: 0L,
             peerUid = routingHead.toUid,
             sequence = contentHead.sequence,
             timestamp = contentHead.time,
@@ -224,8 +224,8 @@ internal fun AbstractBot.parseForwardedMessage(
 ): BotForwardedMessage? {
     val routingHead = raw.routingHead
     val contentHead = raw.contentHead
-    val senderName = routingHead.commonC2C.name.takeIf { it.isNotEmpty() }
-        ?: routingHead.group.groupCard.takeIf { it.isNotEmpty() }
+    val senderName = routingHead.commonC2C?.name?.takeIf { it.isNotEmpty() }
+        ?: routingHead.group?.groupCard?.takeIf { it.isNotEmpty() }
         ?: "QQ用户"
     val avatarUrl = contentHead.forwardExt.avatar
     val message = BotForwardedMessage(

@@ -11,8 +11,8 @@ internal class RoutingHead(
     @ProtoNumber(4) val fromInstId: Int = 0,
     @ProtoNumber(5) val toUin: Long = 0L,
     @ProtoNumber(6) val toUid: String = "",
-    @ProtoNumber(7) val commonC2C: CommonC2C = CommonC2C(),
-    @ProtoNumber(8) val group: CommonGroup = CommonGroup(),
+    @ProtoNumber(7) val commonC2C: CommonC2C? = null,
+    @ProtoNumber(8) val group: CommonGroup? = null,
 ) {
     @Serializable
     internal class CommonC2C(

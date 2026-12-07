@@ -30,7 +30,7 @@ sealed class BotOutgoingSegment {
         val uin: Long? = null,
         val name: String,
     ) : BotOutgoingSegment() {
-        override fun toString(): String = name // already prefixed with '@'
+        override fun toString(): String = if (name.startsWith("@")) name else "@$name"
     }
 
     /**

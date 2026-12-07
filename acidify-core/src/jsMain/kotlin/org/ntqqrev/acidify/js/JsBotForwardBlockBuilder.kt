@@ -9,6 +9,30 @@ import kotlin.time.Clock
 class JsBotForwardBlockBuilder internal constructor(
     val underlying: BotOutgoingMessageBuilder.Forward
 ) {
+    var title: String?
+        get() = underlying.title
+        set(value) {
+            underlying.title = value
+        }
+
+    var preview: Array<String>?
+        get() = underlying.preview?.toTypedArray()
+        set(value) {
+            underlying.preview = value?.toList()
+        }
+
+    var summary: String?
+        get() = underlying.summary
+        set(value) {
+            underlying.summary = value
+        }
+
+    var prompt: String?
+        get() = underlying.prompt
+        set(value) {
+            underlying.prompt = value
+        }
+
     fun node(
         senderUin: Long,
         senderName: String,

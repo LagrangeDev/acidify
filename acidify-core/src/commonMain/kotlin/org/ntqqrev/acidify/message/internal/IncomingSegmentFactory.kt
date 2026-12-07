@@ -164,7 +164,7 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
                 senderUin = reply.senderUin,
                 senderName = reply.srcMsg?.let {
                     val commonMsg = it.pbDecode<CommonMessage>()
-                    commonMsg.routingHead.group.groupCard
+                    commonMsg.routingHead.group?.groupCard
                 },
                 timestamp = reply.time,
                 segments = ctx.bot.buildSegments(

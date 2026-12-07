@@ -13,7 +13,7 @@ internal object RecvLongMsg :
     internal const val ROOT_FILE_NAME = "MultiMsg"
     private const val NESTED_RES_ID_SEPARATOR = ':'
 
-    class Req(val resId: String, val isGroup: Boolean = false)
+    class Req(val resId: String, val isGroup: Boolean = true)
 
     /**
      * 将外层真实 resId 与同包内层 [PbMultiMsgItem.fileName] 编码为无状态的复合 resId。
@@ -41,27 +41,9 @@ internal object RecvLongMsg :
             recvReq = LongMsgRecvReq(
                 peerInfo = LongMsgPeerInfo(peerUid = client.uid),
                 resId = payload.resId,
-                msgType = if (payload.isGroup) 1 else 3,
+                msgType = if (payload.isGroup) 3 else 1,
             ),
-            attr = LongMsgAttr(
-                subCmd = 2,
-                clientType = when (client.os) {
-                    "Windows", "Linux", "Mac" -> 1
-                    "AndroidPhone" -> 2
-                    // 3 for iOS, 4 for iPadOS
-                    "AndroidPad" -> 5
-                    else -> 0
-                },
-                platform = when (client.os) {
-                    "Windows" -> 3
-                    "Linux" -> 6
-                    "Mac" -> 7
-                    // 8 for iOS
-                    "AndroidPhone", "AndroidPad" -> 9
-                    else -> 0
-                },
-                proxyType = 0,
-            ),
+            attr = LongMsgAttr.fromClient(client, subCmd = 2),
         ).pbEncode()
     }
 

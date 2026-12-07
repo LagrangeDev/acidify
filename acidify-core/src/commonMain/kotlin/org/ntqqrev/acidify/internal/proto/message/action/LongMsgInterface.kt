@@ -2,6 +2,7 @@ package org.ntqqrev.acidify.internal.proto.message.action
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
+import org.ntqqrev.acidify.internal.AbstractClient
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 
 @Serializable
@@ -41,7 +42,29 @@ internal class LongMsgAttr(
     @ProtoNumber(2) val clientType: Int = 0,
     @ProtoNumber(3) val platform: Int = 0,
     @ProtoNumber(4) val proxyType: Int = 0,
-)
+) {
+    companion object {
+        fun fromClient(client: AbstractClient, subCmd: Int): LongMsgAttr = LongMsgAttr(
+            subCmd = subCmd,
+            clientType = when (client.os) {
+                "Windows", "Linux", "Mac" -> 1
+                "AndroidPhone" -> 2
+                // 3 for iOS, 4 for iPadOS
+                "AndroidPad" -> 5
+                else -> 0
+            },
+            platform = when (client.os) {
+                "Windows" -> 3
+                "Linux" -> 6
+                "Mac" -> 7
+                // 8 for iOS
+                "AndroidPhone", "AndroidPad" -> 9
+                else -> 0
+            },
+            proxyType = 0,
+        )
+    }
+}
 
 @Serializable
 internal class LongMsgPeerInfo(
@@ -59,7 +82,7 @@ internal class LongMsgRecvReq(
 internal class LongMsgSendReq(
     @ProtoNumber(1) val msgType: Int = 0,
     @ProtoNumber(2) val peerInfo: LongMsgPeerInfo? = null,
-    @ProtoNumber(3) val groupUin: Long = 0L,
+    @ProtoNumber(3) val groupUin: Long? = null,
     @ProtoNumber(4) val payload: ByteArray = byteArrayOf(),
 )
 

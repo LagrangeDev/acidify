@@ -43,22 +43,10 @@ internal object SendLongMsg :
             sendReq = LongMsgSendReq(
                 msgType = if (payload.scene == MessageScene.FRIEND) 1 else 3,
                 peerInfo = LongMsgPeerInfo(peerUid = payload.peerUid),
-                groupUin = if (payload.scene == MessageScene.GROUP) payload.peerUin else 0L,
+                groupUin = if (payload.scene == MessageScene.GROUP) payload.peerUin else null,
                 payload = compressedContent,
             ),
-            attr = LongMsgAttr(
-                subCmd = 4,
-                clientType = 1,
-                platform = when (client.os) {
-                    "Windows" -> 3
-                    "Linux" -> 6
-                    "Mac" -> 7
-                    // 8 for iOS
-                    "AndroidPhone", "AndroidPad" -> 9
-                    else -> 0
-                },
-                proxyType = 0,
-            ),
+            attr = LongMsgAttr.fromClient(client, subCmd = 4),
         )
 
         return longMsg.pbEncode()

@@ -1,9 +1,12 @@
 package org.ntqqrev.acidify.message.internal
 
 import dev.karmakrafts.kompress.Deflater
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.io.Buffer
 import kotlinx.io.readByteArray
 import kotlinx.serialization.json.Json
@@ -36,9 +39,25 @@ internal class MessageBuildingContext(
     val peerUin: Long,
     val peerUid: String,
     val segments: List<BotOutgoingSegment>,
-    private val nestedForwardTrace: MutableMap<String, List<CommonMessage>>? = null
+    private val nestedForwardCollector: NestedForwardCollector? = null
 ) {
+    internal class NestedForwardCollector {
+        private val mutex = Mutex()
+        private val items = linkedMapOf<String, List<CommonMessage>>()
+
+        suspend fun put(fileName: String, messages: List<CommonMessage>) {
+            mutex.withLock {
+                items[fileName] = messages
+            }
+        }
+
+        suspend fun snapshot(): Map<String, List<CommonMessage>> = mutex.withLock {
+            items.toMap()
+        }
+    }
+
     private val logger = bot.createLogger(this)
+
     // Deferred until build() so that the work is bound to the caller's coroutine.
     private val elemsList = mutableListOf<suspend () -> List<Elem>>()
 
@@ -418,27 +437,33 @@ internal class MessageBuildingContext(
 
     fun BotOutgoingSegment.Forward.build() = addAsync {
         val outerThis = this@MessageBuildingContext
-        val forwardCtx = Forward(outerThis, nodes)
+        val isRootForward = nestedForwardCollector == null
+        val collector = nestedForwardCollector ?: NestedForwardCollector()
+        val forwardCtx = Forward(outerThis, nodes, collector)
         val commonMessages = forwardCtx.build()
         val uuid = Random.nextBytes(16).let {
             "${it.sliceArray(0..3).toHexString()}-${it.sliceArray(4..5).toHexString()}-" +
                     "${it.sliceArray(6..7).toHexString()}-${it.sliceArray(8..9).toHexString()}-" +
                     it.sliceArray(10..15).toHexString()
         }
-        nestedForwardTrace?.set(uuid, commonMessages)
 
-        val resId = bot.client.callService(
-            SendLongMsg,
-            SendLongMsg.Req(
-                scene = scene,
-                peerUin = peerUin,
-                peerUid = peerUid,
-                messages = commonMessages,
-                nestedForwardTrace = if (nestedForwardTrace == null)
-                    forwardCtx.nestedForwardTrace
-                else mutableMapOf()
+        // 遵循新版 NTQQ 合并转发协议：整棵转发树打平存入同一份 PbMultiMsgTransmit.items，
+        // 仅最外层调用一次 SsoSendLongMsg 获取根 resId；内层转发卡片 resid 留空，通过 filename 同包索引。
+        val resId = if (isRootForward) {
+            bot.client.callService(
+                SendLongMsg,
+                SendLongMsg.Req(
+                    scene = scene,
+                    peerUin = peerUin,
+                    peerUid = peerUid,
+                    messages = commonMessages,
+                    nestedForwardTrace = collector.snapshot(),
+                )
             )
-        )
+        } else {
+            collector.put(uuid, commonMessages)
+            ""
+        }
 
         val lightApp = ForwardJsonPayload(
             config = buildJsonObject {
@@ -517,9 +542,9 @@ internal class MessageBuildingContext(
     internal class Forward(
         val ctx: MessageBuildingContext,
         val nodes: List<BotOutgoingSegment.Forward.Node>,
+        private val nestedForwardCollector: NestedForwardCollector,
     ) {
         private val commonMsgList = mutableListOf<suspend () -> CommonMessage>()
-        val nestedForwardTrace = mutableMapOf<String, List<CommonMessage>>()
 
         private fun addAsync(elem: suspend () -> CommonMessage) {
             commonMsgList.add(elem)
@@ -532,18 +557,29 @@ internal class MessageBuildingContext(
                 peerUin = ctx.peerUin,
                 peerUid = ctx.peerUid,
                 segments = segments,
-                nestedForwardTrace = ctx.nestedForwardTrace ?: nestedForwardTrace,
+                nestedForwardCollector = nestedForwardCollector,
             )
             val subElems = subCtx.build()
             val fakeSequence = Random.nextInt(1000000, 9999999).toLong()
+            val fromUid = try {
+                ctx.bot.getUidByUin(
+                    uin = senderUin,
+                    mayComeFromGroupUin = if (ctx.scene == MessageScene.GROUP) ctx.peerUin else null,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ""
+            }
             CommonMessage(
                 routingHead = RoutingHead(
                     fromUin = senderUin,
-                    toUid = ctx.bot.uid,
+                    fromUid = fromUid,
+                    toUid = if (ctx.scene == MessageScene.FRIEND) ctx.bot.uid else "",
                     commonC2C = if (ctx.scene == MessageScene.FRIEND) {
                         RoutingHead.CommonC2C(name = senderName)
                     } else {
-                        RoutingHead.CommonC2C()
+                        null
                     },
                     group = if (ctx.scene == MessageScene.GROUP) {
                         RoutingHead.CommonGroup(
@@ -552,7 +588,7 @@ internal class MessageBuildingContext(
                             groupCardType = 2,
                         )
                     } else {
-                        RoutingHead.CommonGroup()
+                        null
                     }
                 ),
                 contentHead = ContentHead(
@@ -561,9 +597,10 @@ internal class MessageBuildingContext(
                         MessageScene.GROUP -> 82
                         MessageScene.TEMP -> 141
                     },
-                    random = Random.nextInt(),
+                    random = Random.nextInt(1, Int.MAX_VALUE),
                     sequence = fakeSequence,
                     time = timestamp,
+                    pkgNum = 1,
                     clientSequence = fakeSequence,
                     msgUid = Random.nextLong(1000000000000, 9999999999999),
                     forwardExt = ContentHead.Forward(

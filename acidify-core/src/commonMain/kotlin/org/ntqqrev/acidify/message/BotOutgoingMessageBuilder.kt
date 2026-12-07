@@ -165,12 +165,26 @@ class BotOutgoingMessageBuilder {
     inline fun forward(block: Forward.() -> Unit) {
         val forwardBuilder = Forward()
         forwardBuilder.block()
-        segments.add(BotOutgoingSegment.Forward(forwardBuilder.nodes))
+        segments.add(
+            BotOutgoingSegment.Forward(
+                nodes = forwardBuilder.nodes,
+                title = forwardBuilder.title ?: "群聊的聊天记录",
+                preview = forwardBuilder.preview ?: forwardBuilder.nodes.take(4).map {
+                    it.senderName + ": " + it.segments.joinToString("")
+                },
+                summary = forwardBuilder.summary ?: "查看${forwardBuilder.nodes.size}条转发消息",
+                prompt = forwardBuilder.prompt ?: "[聊天记录]",
+            )
+        )
     }
 
     @AcidifyDsl
     class Forward {
         val nodes = mutableListOf<BotOutgoingSegment.Forward.Node>()
+        var title: String? = null
+        var preview: List<String>? = null
+        var summary: String? = null
+        var prompt: String? = null
 
         /**
          * 添加一个伪造合并转发消息
