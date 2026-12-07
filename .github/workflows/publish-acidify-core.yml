@@ -1,38 +1,293 @@
-name: Publish and Release acidify-core to Maven Central
-on:
-  workflow_dispatch:
+name: Publish acidify-core
 
-permissions:
-  contents: write
-  id-token: write
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'acidify-core/**'
+      - 'acidify-core-js/**'
+      - 'buildSrc/**'
+      - 'gradle/libs.versions.toml'
+      - 'gradle.properties'
+      - 'settings.gradle.kts'
+      - 'kotlin-js-store/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/publish-acidify-core.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Publish mode'
+        type: choice
+        required: true
+        default: 'release'
+        options:
+          - 'release'
+          - 'js-rc'
+          - 'maven-only'
+          - 'npm-only'
+          - 'release-only'
+
+permissions: {}
+
+concurrency:
+  group: >-
+    publish-acidify-core-${{
+      github.event_name == 'push' && 'js-rc' || inputs.mode
+    }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
-  publish:
-    name: Release build and publish
+  prepare:
+    name: Prepare release metadata
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.meta.outputs.mode }}
+      skip: ${{ steps.meta.outputs.skip }}
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      npm_version: ${{ steps.meta.outputs.npm_version }}
+      npm_tag: ${{ steps.meta.outputs.npm_tag }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Resolve publish mode and version
+        id: meta
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MODE: ${{ inputs.mode }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          python3 <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          event_name = os.environ["EVENT_NAME"]
+          mode = "js-rc" if event_name == "push" else os.environ["INPUT_MODE"]
+          commit_msg = os.environ.get("COMMIT_MSG", "")
+          run_number = os.environ["GITHUB_RUN_NUMBER"]
+
+          gradle_file = Path("acidify-core/build.gradle.kts")
+          match = re.search(
+              r'^\s*version\s*=\s*"([^"]+)"',
+              gradle_file.read_text(encoding="utf-8"),
+              re.MULTILINE,
+          )
+          if not match:
+              print("Cannot find version in acidify-core/build.gradle.kts", file=sys.stderr)
+              sys.exit(1)
+
+          base_version = match.group(1)
+          tag = f"v{base_version}"
+
+          def remote_tag_exists(tag_name: str) -> bool:
+              res = subprocess.run(
+                  ["git", "ls-remote", "--exit-code", "--tags", "origin", f"refs/tags/{tag_name}"],
+                  stdout=subprocess.DEVNULL,
+                  stderr=subprocess.DEVNULL,
+              )
+              return res.returncode == 0
+
+          def npm_version_exists(ver: str) -> bool:
+              url = f"https://registry.npmjs.org/@acidify/core/{ver}"
+              req = urllib.request.Request(url, method="HEAD")
+              try:
+                  with urllib.request.urlopen(req, timeout=10) as resp:
+                      return resp.status == 200
+              except urllib.error.HTTPError as e:
+                  if e.code == 404:
+                      return False
+                  return False
+              except Exception:
+                  return False
+
+          def is_pure_version_bump() -> bool:
+              changed = subprocess.check_output(
+                  ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "-m", "--first-parent", "HEAD"],
+                  text=True,
+              ).splitlines()
+              if changed != ["acidify-core/build.gradle.kts"]:
+                  return False
+              diff = subprocess.check_output(
+                  ["git", "show", "--format=", "HEAD", "--", "acidify-core/build.gradle.kts"],
+                  text=True,
+              )
+              changed_lines = [
+                  line for line in diff.splitlines()
+                  if line.startswith(("+", "-")) and not line.startswith(("+++", "---"))
+              ]
+              return bool(changed_lines) and all(
+                  re.match(r'^[+-]\s*version\s*=\s*"[^"]+"$', line) for line in changed_lines
+              )
+
+          skip = False
+          skip_reason = ""
+
+          if event_name == "push":
+              if "[skip js-rc]" in commit_msg:
+                  skip = True
+                  skip_reason = "Commit message contains `[skip js-rc]`."
+              elif is_pure_version_bump():
+                  skip = True
+                  skip_reason = "Commit only bumps `acidify-core` version (awaiting manual release)."
+
+          if skip:
+              npm_version = ""
+              npm_tag = "rc"
+          else:
+              tag_exists = remote_tag_exists(tag)
+              if mode == "release" and tag_exists:
+                  print(
+                      f"Tag {tag} already exists on origin. Bump version in acidify-core/build.gradle.kts first.",
+                      file=sys.stderr,
+                  )
+                  sys.exit(1)
+
+              if mode == "js-rc":
+                  semver_match = re.match(r"^(\d+)\.(\d+)\.(\d+)", base_version)
+                  if not semver_match:
+                      print(f"Unsupported version format: {base_version}", file=sys.stderr)
+                      sys.exit(1)
+                  major, minor, patch = map(int, semver_match.groups())
+                  already_released = tag_exists or npm_version_exists(base_version)
+                  if already_released:
+                      rc_base = f"{major}.{minor}.{patch + 1}"
+                  else:
+                      rc_base = f"{major}.{minor}.{patch}"
+                  npm_version = f"{rc_base}-rc.{run_number}"
+                  npm_tag = "rc"
+              else:
+                  npm_version = base_version
+                  npm_tag = "latest"
+
+          outputs = {
+              "mode": mode,
+              "skip": "true" if skip else "false",
+              "version": base_version,
+              "tag": tag,
+              "npm_version": npm_version,
+              "npm_tag": npm_tag,
+          }
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              for k, v in outputs.items():
+                  f.write(f"{k}={v}\n")
+
+          print(f"Resolved: {outputs}")
+          if skip:
+              summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+              if summary_path:
+                  with open(summary_path, "a", encoding="utf-8") as sf:
+                      sf.write(f"### Skipped automatic JS RC publish\n\n{skip_reason}\n")
+          PY
+
+  publish-maven:
+    name: Publish acidify-core to Maven Central
+    needs: [prepare]
+    if: >-
+      needs.prepare.outputs.skip != 'true' &&
+      (needs.prepare.outputs.mode == 'release' || needs.prepare.outputs.mode == 'maven-only')
     runs-on: macos-latest
+    permissions:
+      contents: read
     steps:
       - name: Check out code
         uses: actions/checkout@v7
 
-      - name: Extract release metadata
-        id: release
-        shell: bash
-        run: |
-          VERSION="$(sed -nE 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' acidify-core/build.gradle.kts | head -n1)"
-          if [[ -z "$VERSION" ]]; then
-            echo "Cannot find version in acidify-core/build.gradle.kts" >&2
-            exit 1
-          fi
-          TAG="v${VERSION}"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "Resolved release version: ${VERSION} (${TAG})"
+      - name: Cache Konan
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: ${{ runner.os }}-konan-core-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-konan-core-
 
-      - name: Set up JDK 21
+      - name: Set up JDK 25
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
+          cache: gradle
+
+      - name: Cache Kotlin/JS toolchains
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/nodejs
+            ~/.gradle/yarn
+          key: ${{ runner.os }}-kotlin-js-${{ hashFiles('gradle/libs.versions.toml', 'kotlin-js-store/yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-kotlin-js-
+
+      - name: Compile acidify-core
+        run: ./gradlew :acidify-core:build --no-daemon
+
+      - name: Publish to Maven Central
+        run: ./gradlew :acidify-core:publishAndReleaseToMavenCentral --no-daemon
+        env:
+          GITHUB_ACTIONS_BUILD_CORE_LIBRARY: 'true'
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_KEY_CONTENTS }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ''
+
+      - name: Write summary
+        run: |
+          {
+            echo "### Maven Central Published"
+            echo ""
+            echo "- Coordinate: \`org.ntqqrev:acidify-core:${{ needs.prepare.outputs.version }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-npm:
+    name: Publish @acidify/core to npm
+    needs: [prepare, publish-maven]
+    if: >-
+      !cancelled() &&
+      needs.prepare.result == 'success' &&
+      needs.prepare.outputs.skip != 'true' &&
+      (
+        needs.prepare.outputs.mode == 'js-rc' ||
+        needs.prepare.outputs.mode == 'npm-only' ||
+        (needs.prepare.outputs.mode == 'release' && needs.publish-maven.result == 'success')
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+
+      - name: Cache Kotlin/JS toolchains
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/nodejs
+            ~/.gradle/yarn
+          key: ${{ runner.os }}-kotlin-js-${{ hashFiles('gradle/libs.versions.toml', 'kotlin-js-store/yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-kotlin-js-
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6
@@ -50,27 +305,21 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --filter @acidify/core...
 
-      - name: Compile acidify-core
-        run: ./gradlew :acidify-core:build
-
-      - name: Publish to MavenCentral
-        run: ./gradlew :acidify-core:publishAndReleaseToMavenCentral
+      - name: Build acidify-core JS library
+        run: ./gradlew :acidify-core:jsNodeProductionLibraryDistribution --no-daemon
         env:
-          GITHUB_ACTIONS_BUILD_CORE_LIBRARY: 'true'
-          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_KEY_ID }}
-          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_KEY_CONTENTS }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ''
+          GITHUB_ACTIONS_BUILD_TARGET: jvm
 
       - name: Sync npm package version
+        env:
+          NPM_VERSION: ${{ needs.prepare.outputs.npm_version }}
         run: |
           python3 <<'PY'
           import json
+          import os
           from pathlib import Path
 
-          version = "${{ steps.release.outputs.version }}"
-
+          version = os.environ["NPM_VERSION"]
           package_json = Path("acidify-core-js/package.json")
           data = json.loads(package_json.read_text(encoding="utf-8"))
           data["version"] = version
@@ -79,15 +328,54 @@ jobs:
           PY
 
       - name: Publish @acidify/core to npm
+        env:
+          NPM_TAG: ${{ needs.prepare.outputs.npm_tag }}
         run: |
           cd acidify-core-js
-          npm publish --access public
+          npm publish --access public --tag "${NPM_TAG}"
+
+      - name: Write summary
+        run: |
+          {
+            echo "### npm Published"
+            echo ""
+            echo "- Package: \`@acidify/core@${{ needs.prepare.outputs.npm_version }}\`"
+            echo "- Dist-tag: \`${{ needs.prepare.outputs.npm_tag }}\`"
+            echo "- Install: \`pnpm add --save-exact @acidify/core@${{ needs.prepare.outputs.npm_version }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  create-release:
+    name: Tag and draft GitHub Release
+    needs: [prepare, publish-maven, publish-npm]
+    if: >-
+      !cancelled() &&
+      needs.prepare.result == 'success' &&
+      needs.prepare.outputs.skip != 'true' &&
+      (
+        (needs.prepare.outputs.mode == 'release' &&
+         needs.publish-maven.result == 'success' &&
+         needs.publish-npm.result == 'success') ||
+        needs.prepare.outputs.mode == 'release-only'
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
 
       - name: Create and push Git tag
         shell: bash
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          MODE: ${{ needs.prepare.outputs.mode }}
         run: |
-          TAG="${{ steps.release.outputs.tag }}"
+          set -euo pipefail
           if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            if [[ "${MODE}" == "release-only" ]]; then
+              echo "Tag ${TAG} already exists on remote; reusing it for release-only mode."
+              exit 0
+            fi
             echo "Tag ${TAG} already exists on remote." >&2
             exit 1
           fi
@@ -99,14 +387,14 @@ jobs:
       - name: Create GitHub release draft
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ steps.release.outputs.tag }}
-          name: acidify-core ${{ steps.release.outputs.version }}
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: acidify-core ${{ needs.prepare.outputs.version }}
           draft: true
           generate_release_notes: false
           body: |
-            Maven Central: `org.ntqqrev:acidify-core:${{ steps.release.outputs.version }}`
-            npm: `@acidify/core@${{ steps.release.outputs.version }}`
-            
+            Maven Central: `org.ntqqrev:acidify-core:${{ needs.prepare.outputs.version }}`
+            npm: `@acidify/core@${{ needs.prepare.outputs.version }}`
+
             (Release Notes Here)
-            
+
             > 在寻找 Yogurt？请查看 https://acidify.ntqqrev.org/yogurt/start
