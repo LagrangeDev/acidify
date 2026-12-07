@@ -18,6 +18,14 @@ internal class MessageParsingContext(
      */
     val forwardAvailableFileNames: Set<String> = emptySet(),
 ) {
+    /**
+     * 当前消息是否包含 Markdown 元素。
+     * QQ 为兼容不支持 Markdown 的旧版客户端，会在 Markdown 消息中附带纯文本与提及（`Elem.text`）作为降级回退，
+     * 存在 Markdown 元素时应统一忽略这些回退 `text` / `mention` 元素。
+     */
+    val hasMarkdown: Boolean =
+        elems.any { it.commonElem?.let { it.serviceType == 45 && it.businessType == 1 && it.pbElem.isNotEmpty() } == true }
+
     var currentIndex = 0
 
     val remainingCount: Int

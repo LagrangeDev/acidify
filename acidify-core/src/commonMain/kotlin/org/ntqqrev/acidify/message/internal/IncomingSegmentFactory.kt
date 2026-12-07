@@ -2,11 +2,7 @@ package org.ntqqrev.acidify.message.internal
 
 import dev.karmakrafts.kompress.Inflater
 import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.*
 import org.ntqqrev.acidify.internal.json.message.ForwardJsonPayload
 import org.ntqqrev.acidify.internal.json.message.ForwardXmlPayload
 import org.ntqqrev.acidify.internal.json.message.lightAppJsonModule
@@ -45,16 +41,11 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
 
     object Text : IncomingSegmentFactory<BotIncomingSegment.Text> {
         override fun tryParse(ctx: MessageParsingContext): BotIncomingSegment.Text? {
+            if (ctx.hasMarkdown) return null
             val text = ctx.tryPeekType { text }
                 ?.takeIf { it.pbReserve.isEmpty() }
                 ?: return null
             ctx.consume()
-
-            // Markdown message layout: text + commonElem(45,1)
-            if (ctx.hasNext()) {
-                val elem = ctx.tryPeekType { commonElem }
-                if (elem?.serviceType == 45 && elem.businessType == 1) return null
-            }
 
             return BotIncomingSegment.Text(
                 text = text.textMsg
@@ -64,6 +55,7 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
 
     object Mention : IncomingSegmentFactory<BotIncomingSegment.Mention> {
         override fun tryParse(ctx: MessageParsingContext): BotIncomingSegment.Mention? {
+            if (ctx.hasMarkdown) return null
             val at = ctx.tryPeekType { text }
                 ?.takeIf { it.attr6Buf.size >= 11 && it.pbReserve.isNotEmpty() }
                 ?: return null
@@ -295,6 +287,7 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
                 } else {
                     null
                 }
+
                 else -> null
             }
             return (extraObj?.get("filename") as? JsonPrimitive)?.content?.takeIf { it.isNotEmpty() }
@@ -392,7 +385,7 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
     object Markdown : IncomingSegmentFactory<BotIncomingSegment.Markdown> {
         override fun tryParse(ctx: MessageParsingContext): BotIncomingSegment.Markdown? {
             val elem = ctx.tryPeekType { commonElem } ?: return null
-            if (elem.serviceType != 45 || elem.businessType != 1) return null
+            if (!(elem.serviceType == 45 && elem.businessType == 1 && elem.pbElem.isNotEmpty())) return null
             ctx.consume()
             val markdown = elem.pbElem.pbDecode<MarkdownExtra>()
             return BotIncomingSegment.Markdown(

@@ -5,5 +5,5 @@ import kotlinx.serialization.protobuf.ProtoNumber
 
 @Serializable
 internal class MarkdownExtra(
-    @ProtoNumber(1) val content: String,
+    @ProtoNumber(1) val content: String = "",
 )
