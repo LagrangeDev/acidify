@@ -7,7 +7,6 @@ import org.ntqqrev.acidify.*
 import org.ntqqrev.acidify.event.*
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 import org.ntqqrev.acidify.internal.proto.message.PushMsg
-import org.ntqqrev.acidify.internal.proto.message.PushMsgType
 import org.ntqqrev.acidify.internal.proto.message.RoutingHead
 import org.ntqqrev.acidify.internal.proto.message.extra.*
 import org.ntqqrev.acidify.internal.service.group.FetchGroupExtraInfo
@@ -24,10 +23,10 @@ import kotlin.time.Clock
 @Suppress("duplicatedCode")
 internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPushService.MsgPush") {
     private val messageTypes = setOf(
-        PushMsgType.FriendMessage,
-        PushMsgType.FriendRecordMessage,
-        PushMsgType.FriendFileMessage,
-        PushMsgType.GroupMessage,
+        166, // FriendMessage
+        208, // FriendRecordMessage
+        529, // FriendFileMessage
+        82,  // GroupMessage
     )
 
     override suspend fun parse(bot: AbstractBot, payload: ByteArray): List<AcidifyEvent> {
@@ -36,9 +35,8 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
         val routingHead = commonMsg.routingHead
         val msgBody = commonMsg.messageBody
         val msgContent = msgBody.msgContent
-        val pushMsgType = PushMsgType.from(contentHead.type)
 
-        if (pushMsgType in messageTypes) {
+        if (contentHead.type in messageTypes) {
             return parseMessage(bot, commonMsg)
         }
 
@@ -46,14 +44,14 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
             return emptyList()
         }
 
-        return when (pushMsgType) {
-            PushMsgType.GroupJoinRequest -> parseGroupJoinRequest(bot, msgContent)
-            PushMsgType.GroupInvitedJoinRequest -> parseGroupInvitedJoinRequest(bot, msgContent)
-            PushMsgType.GroupAdminChange -> parseGroupAdminChange(bot, msgContent)
-            PushMsgType.GroupMemberIncrease -> parseGroupMemberIncrease(bot, msgContent)
-            PushMsgType.GroupMemberDecrease -> parseGroupMemberDecrease(bot, msgContent)
+        return when (contentHead.type) {
+            84 -> parseGroupJoinRequest(bot, msgContent)
+            525 -> parseGroupInvitedJoinRequest(bot, msgContent)
+            44 -> parseGroupAdminChange(bot, msgContent)
+            33 -> parseGroupMemberIncrease(bot, msgContent)
+            34 -> parseGroupMemberDecrease(bot, msgContent)
 
-            PushMsgType.Event0x210 -> when (contentHead.subType) {
+            0x210 -> when (contentHead.subType) {
                 35 -> parseFriendRequest(routingHead, msgContent)
                 290 -> parseFriendNudge(bot, routingHead, msgContent)
                 138, 139 -> parseFriendRecall(bot, contentHead.subType, msgContent)
@@ -61,7 +59,7 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
                 else -> emptyList()
             }
 
-            PushMsgType.Event0x2DC -> when (contentHead.subType) {
+            0x2DC -> when (contentHead.subType) {
                 12 -> parseGroupMute(bot, msgContent)
                 20 -> parseGroupGrayTip(bot, msgContent)
                 21 -> parseGroupEssenceMessageChange(msgContent)
@@ -94,7 +92,7 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
         }
     }
 
-    private suspend fun parseMessage(bot: AbstractBot, commonMsg: CommonMessage): List<AcidifyEvent> {
+    private fun parseMessage(bot: AbstractBot, commonMsg: CommonMessage): List<AcidifyEvent> {
         val msg = bot.parseMessage(commonMsg) ?: return emptyList()
         // 根据 extraInfo 刷新群成员信息
         if (msg.scene == MessageScene.GROUP && msg.extraInfo != null) {

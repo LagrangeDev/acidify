@@ -557,9 +557,9 @@ internal class MessageBuildingContext(
                 ),
                 contentHead = ContentHead(
                     type = when (ctx.scene) {
-                        MessageScene.FRIEND -> PushMsgType.FriendMessage.value
-                        MessageScene.GROUP -> PushMsgType.GroupMessage.value
-                        MessageScene.TEMP -> PushMsgType.TempMessage.value
+                        MessageScene.FRIEND -> 166
+                        MessageScene.GROUP -> 82
+                        MessageScene.TEMP -> 141
                     },
                     random = Random.nextInt(),
                     sequence = fakeSequence,

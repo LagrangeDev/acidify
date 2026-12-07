@@ -6,7 +6,6 @@ import org.ntqqrev.acidify.AbstractBot
 import org.ntqqrev.acidify.internal.json.GroupEssenceMsgItem
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 import org.ntqqrev.acidify.internal.proto.message.Elem
-import org.ntqqrev.acidify.internal.proto.message.PushMsgType
 import org.ntqqrev.acidify.internal.proto.message.extra.GroupReactionExtra
 import org.ntqqrev.acidify.internal.proto.message.extra.PrivateFileExtra
 import org.ntqqrev.acidify.internal.util.pbDecode
@@ -17,10 +16,9 @@ import org.ntqqrev.acidify.struct.GroupMemberRole
 
 internal fun AbstractBot.parseMessage(raw: CommonMessage): BotIncomingMessage? {
     val contentHead = raw.contentHead
-    val pushMsgType = PushMsgType.from(contentHead.type) ?: return null
-    val draftMsg = buildDraftMessage(raw, pushMsgType) ?: return null
+    val draftMsg = buildDraftMessage(raw) ?: return null
     val elems = raw.messageBody.richText.elems
-    val (segments, extraInfo, reactions) = if (pushMsgType != PushMsgType.FriendFileMessage) {
+    val (segments, extraInfo, reactions) = if (contentHead.type != 529) {
         Triple(
             buildSegments(elems, draftMsg.scene),
             extractExtraInfo(elems),
@@ -51,14 +49,12 @@ internal fun AbstractBot.parseMessage(raw: CommonMessage): BotIncomingMessage? {
     ).apply { this.raw = raw }
 }
 
-private fun AbstractBot.buildDraftMessage(raw: CommonMessage, pushMsgType: PushMsgType): BotIncomingMessage? {
+private fun AbstractBot.buildDraftMessage(raw: CommonMessage): BotIncomingMessage? {
     val routingHead = raw.routingHead
     val contentHead = raw.contentHead
 
-    return when (pushMsgType) {
-        PushMsgType.FriendMessage,
-        PushMsgType.FriendRecordMessage,
-        PushMsgType.FriendFileMessage -> {
+    return when (contentHead.type) {
+        166, 208, 529 -> {
             val isSelfSend = routingHead.fromUin == this.uin
             BotIncomingMessage(
                 scene = MessageScene.FRIEND,
@@ -75,7 +71,7 @@ private fun AbstractBot.buildDraftMessage(raw: CommonMessage, pushMsgType: PushM
             )
         }
 
-        PushMsgType.GroupMessage -> BotIncomingMessage(
+        82 -> BotIncomingMessage(
             scene = MessageScene.GROUP,
             peerUin = routingHead.group.groupCode,
             peerUid = routingHead.toUid,
