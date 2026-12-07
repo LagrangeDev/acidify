@@ -168,14 +168,13 @@ suspend fun AbstractBot.uploadPrivateFile(
  * @return 文件下载链接
  */
 suspend fun AbstractBot.getPrivateFileDownloadUrl(
-    friendUin: Long,
+    @Suppress("UNUSED_PARAMETER") friendUin: Long,
     fileId: String,
     fileHash: String,
-    isSelfSend: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") isSelfSend: Boolean = false,
 ): String = client.callService(
     GetPrivateFileDownloadUrl,
     GetPrivateFileDownloadUrl.Req(
-        receiverUid = if (isSelfSend) getUidByUin(friendUin) else uid,
         fileUuid = fileId,
         fileHash = fileHash
     )

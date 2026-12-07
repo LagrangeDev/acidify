@@ -17,7 +17,7 @@ internal class Oidb0xE37Req(
 ) {
     @Serializable
     internal class DownloadBody(
-        @ProtoNumber(10) val receiverUid: String = "",
+        @ProtoNumber(10) val selfUid: String = "",
         @ProtoNumber(20) val fileUuid: String = "",
         @ProtoNumber(30) val type: Int = 0,
         @ProtoNumber(60) val fileHash: String = "",
@@ -52,8 +52,8 @@ internal class Oidb0xE37Resp(
 ) {
     @Serializable
     internal class DownloadBody(
-        @ProtoNumber(10) val field10: Int = 0,
-        @ProtoNumber(20) val state: String = "",
+        @ProtoNumber(10) val retCode: Int = 0,
+        @ProtoNumber(20) val retMsg: String = "",
         @ProtoNumber(30) val result: DownloadResult = DownloadResult(),
     ) {
         @Serializable

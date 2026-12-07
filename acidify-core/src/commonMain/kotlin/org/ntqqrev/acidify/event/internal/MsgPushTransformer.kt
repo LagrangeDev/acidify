@@ -139,8 +139,8 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
             ?.let {
                 if (msg.scene == MessageScene.FRIEND) {
                     mutList += FriendFileUploadEvent(
-                        userUin = msg.senderUin,
-                        userUid = msg.senderUid,
+                        userUin = msg.peerUin,
+                        userUid = msg.peerUid,
                         isSelf = msg.senderUin == bot.uin,
                         fileName = it.fileName,
                         fileSize = it.fileSize,

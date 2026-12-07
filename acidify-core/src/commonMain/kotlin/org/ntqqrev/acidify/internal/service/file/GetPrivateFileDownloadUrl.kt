@@ -4,12 +4,12 @@ import org.ntqqrev.acidify.internal.AbstractClient
 import org.ntqqrev.acidify.internal.proto.oidb.Oidb0xE37Req
 import org.ntqqrev.acidify.internal.proto.oidb.Oidb0xE37Resp
 import org.ntqqrev.acidify.internal.service.OidbService
+import org.ntqqrev.acidify.internal.util.checkRetCode
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.pbEncode
 
 internal object GetPrivateFileDownloadUrl : OidbService<GetPrivateFileDownloadUrl.Req, String>(0xe37, 1200, true) {
     class Req(
-        val receiverUid: String,
         val fileUuid: String,
         val fileHash: String
     )
@@ -19,7 +19,7 @@ internal object GetPrivateFileDownloadUrl : OidbService<GetPrivateFileDownloadUr
             subCommand = 1200,
             seq = 1,
             downloadBody = Oidb0xE37Req.DownloadBody(
-                receiverUid = payload.receiverUid,
+                selfUid = client.uid,
                 fileUuid = payload.fileUuid,
                 type = 2,
                 fileHash = payload.fileHash,
@@ -32,10 +32,15 @@ internal object GetPrivateFileDownloadUrl : OidbService<GetPrivateFileDownloadUr
         ).pbEncode()
 
     override fun parseOidb(client: AbstractClient, payload: ByteArray): String {
-        val resp = payload.pbDecode<Oidb0xE37Resp>().downloadBody.result
+        val body = payload.pbDecode<Oidb0xE37Resp>().downloadBody
+        checkRetCode(body.retCode, body.retMsg)
+        val resp = body.result
         val server = resp.server
         val port = resp.port
         val urlPath = resp.url
+        check(server.isNotEmpty() && urlPath.isNotEmpty()) {
+            "Empty download url info in Oidb0xE37Resp"
+        }
         return "http://$server:$port$urlPath&isthumb=0"
     }
 }
