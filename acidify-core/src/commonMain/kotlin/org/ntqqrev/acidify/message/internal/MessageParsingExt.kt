@@ -15,44 +15,52 @@ import org.ntqqrev.acidify.message.BotIncomingMessage.ExtraInfo
 import org.ntqqrev.acidify.message.BotIncomingMessage.Reaction
 import org.ntqqrev.acidify.struct.GroupMemberRole
 
+private class ParsedBody(
+    val segments: List<BotIncomingSegment> = emptyList(),
+    val extraInfo: ExtraInfo? = null,
+    val reactions: List<Reaction> = emptyList(),
+    val inlineKeyboard: BotInlineKeyboard? = null,
+)
+
 internal fun AbstractBot.parseMessage(raw: CommonMessage): BotIncomingMessage? {
     val contentHead = raw.contentHead
     val draftMsg = buildDraftMessage(raw) ?: return null
     val elems = raw.messageBody.richText.elems
-    val (segments, extraInfo, reactions) = if (contentHead.type != 529) {
-        Triple(
-            buildSegments(elems, draftMsg.scene),
-            extractExtraInfo(elems),
-            extractReactions(elems),
+    val body = when {
+        contentHead.type != 529 -> ParsedBody(
+            segments = buildSegments(elems, draftMsg.scene),
+            extraInfo = extractExtraInfo(elems),
+            reactions = extractReactions(elems),
+            inlineKeyboard = extractInlineKeyboard(elems),
         )
-    } else {
-        val notOnlineFile = raw.messageBody.msgContent.pbDecode<PrivateFileExtra>().notOnlineFile
-        Triple(
-            listOf(
-                BotIncomingSegment.File(
-                    fileId = notOnlineFile.fileUuid,
-                    fileName = notOnlineFile.fileName,
-                    fileSize = notOnlineFile.fileSize,
-                    fileHash = notOnlineFile.fileIdCrcMedia
+
+        contentHead.c2CCommand != 4 -> return null
+
+        else -> {
+            val notOnlineFile = raw.messageBody.msgContent.pbDecode<PrivateFileExtra>().notOnlineFile
+            if (notOnlineFile.fileType != 0 && notOnlineFile.fileType != 3) {
+                return null
+            }
+            ParsedBody(
+                segments = listOf(
+                    BotIncomingSegment.File(
+                        fileId = notOnlineFile.fileUuid,
+                        fileName = notOnlineFile.fileName,
+                        fileSize = notOnlineFile.fileSize,
+                        fileHash = notOnlineFile.fileIdCrcMedia,
+                    )
                 )
-            ),
-            null,
-            emptyList(),
-        )
+            )
+        }
     }
-    val inlineKeyboard = if (contentHead.type != 529) {
-        extractInlineKeyboard(elems)
-    } else {
-        null
-    }
-    if (segments.isEmpty() && inlineKeyboard == null) {
+    if (body.segments.isEmpty() && body.inlineKeyboard == null) {
         return null
     }
     return draftMsg.copy(
-        segments = segments,
-        extraInfo = extraInfo,
-        reactions = reactions,
-        inlineKeyboard = inlineKeyboard,
+        segments = body.segments,
+        extraInfo = body.extraInfo,
+        reactions = body.reactions,
+        inlineKeyboard = body.inlineKeyboard,
     ).apply { this.raw = raw }
 }
 
