@@ -37,6 +37,7 @@ class LagrangeUrlSignProvider(
     }
     private val isLinuxQua = qua.startsWith("V1_LNX_")
     private val isMacQua = qua.startsWith("V1_MAC_")
+    private val isWindowsQua = qua.startsWith("V1_WIN_")
 
     private val client = HttpClient {
         install(ContentNegotiation) {
@@ -64,7 +65,7 @@ class LagrangeUrlSignProvider(
         if (isLinuxQua && !linuxCommandWhitelist.contains(cmd)) {
             return null
         }
-        if (isMacQua && !macCommandWhitelist.contains(cmd)) {
+        if ((isMacQua || isWindowsQua) && !macAndWinCommandWhitelist.contains(cmd)) {
             return null
         }
         val resp = client.post {

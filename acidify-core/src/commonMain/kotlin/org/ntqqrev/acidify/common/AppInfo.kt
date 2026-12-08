@@ -110,8 +110,28 @@ data class AppInfo(
             ntLoginType = 5,
         )
 
+        val Windows_52230 = AppInfo(
+            os = "Windows",
+            kernel = "Windows_NT",
+            vendorOs = "win32",
+            currentVersion = "9.9.33-52230",
+            miscBitmap = 32764,
+            ptVersion = "2.0.0",
+            ssoVersion = 23,
+            packageName = "com.tencent.qq",
+            wtLoginSdk = "nt.wtlogin.0.0.1",
+            appId = 1600001604,
+            subAppId = 537379411,
+            appClientVersion = 52230,
+            mainSigMap = 169742560,
+            subSigMap = 0,
+            ntLoginType = 5,
+        )
+
         val Linux = Linux_39038
 
         val Mac = Mac_52892
+
+        val Windows = Windows_52230
     }
 }

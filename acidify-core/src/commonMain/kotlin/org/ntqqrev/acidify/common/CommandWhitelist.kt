@@ -101,9 +101,9 @@ val linuxCommandWhitelist = setOf(
 )
 
 /**
- * Mac 协议下需要签名的命令列表
+ * Mac 和 Windows 协议下需要签名的命令列表
  */
-val macCommandWhitelist = setOf(
+val macAndWinCommandWhitelist = setOf(
     "AvatarInfoSvr.QQHeadUrlReq",
     "CertifiedAccountSvc.certified_account_read.GetFollowList",
     "ConfigPushSvc.PushResp",
