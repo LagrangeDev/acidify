@@ -313,19 +313,34 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
 
         override fun tryParse(ctx: MessageParsingContext): BotIncomingSegment.Forward? {
             ctx.tryPeekType { richMsg }?.let { forward ->
-                ctx.consume()
+                if (forward.serviceId != 0 && forward.serviceId != 35) return null
                 val bytesTemplate1 = forward.bytesTemplate1
-                val xml = Inflater.inflate(
-                    bytesTemplate1.sliceArray(1 until bytesTemplate1.size),
-                    raw = false
-                ).decodeToString()
-                val body = ForwardXmlPayload.xmlModule.decodeFromString<ForwardXmlPayload>(xml)
-                val titles = body.items[0].titles
+                if (bytesTemplate1.isEmpty()) return null
+                val xml = when (bytesTemplate1[0].toInt()) {
+                    0 -> bytesTemplate1.decodeToString(startIndex = 1)
+                    1 -> runCatching {
+                        Inflater.inflate(
+                            bytesTemplate1.sliceArray(1 until bytesTemplate1.size),
+                            raw = false
+                        ).decodeToString()
+                    }.getOrNull() ?: return null
+
+                    else -> return null
+                }
+                val body = runCatching {
+                    ForwardXmlPayload.xmlModule.decodeFromString<ForwardXmlPayload>(xml)
+                }.getOrNull() ?: return null
+                if (body.serviceId.isNotEmpty() && body.serviceId != "35") return null
+                ctx.consume()
+
+                val titles = body.items.flatMap { it.titles }.map { it.text }
+                val summaries = body.items.flatMap { it.summaries }.map { it.text }
+                val rawResId = body.resId.ifEmpty { forward.bytesMsgResid.decodeToString() }
                 return BotIncomingSegment.Forward(
-                    resId = resolveForwardResId(ctx, body.resId, body.fileName),
-                    title = titles[0].text,
-                    preview = titles.drop(1).map { it.text },
-                    summary = body.items[0].summaries[0].text,
+                    resId = resolveForwardResId(ctx, rawResId, body.fileName),
+                    title = titles.firstOrNull().orEmpty(),
+                    preview = titles.drop(1),
+                    summary = summaries.firstOrNull().orEmpty(),
                 )
             }
 
