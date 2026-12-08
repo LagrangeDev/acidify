@@ -27,6 +27,11 @@ class ByteArrayMediaSource(private val data: ByteArray) : MediaSource() {
         return data // reduce reallocation
     }
 
+    @JsExport.Ignore
+    override suspend fun readByteArrayAsync(): ByteArray {
+        return data
+    }
+
     override fun toString(): String {
         return "ByteArrayMediaSource(size=$size)"
     }

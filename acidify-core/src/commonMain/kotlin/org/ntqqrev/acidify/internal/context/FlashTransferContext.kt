@@ -7,9 +7,9 @@ import io.ktor.http.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.io.buffered
-import kotlinx.io.readTo
 import org.ntqqrev.acidify.common.MediaSource
+import org.ntqqrev.acidify.common.readFully
+import org.ntqqrev.acidify.common.use
 import org.ntqqrev.acidify.internal.AbstractClient
 import org.ntqqrev.acidify.internal.crypto.hash.SHA1Stream
 import org.ntqqrev.acidify.internal.proto.message.media.FlashTransferSha1StateV
@@ -37,12 +37,11 @@ internal class FlashTransferContext(client: AbstractClient) : AbstractContext(cl
         val chunkCount = ((size + CHUNK_SIZE - 1) / CHUNK_SIZE).toInt()
         val sha1StateList = mutableListOf<ByteArray>()
         val sha1Stream = SHA1Stream()
-        val scanSource = source.openRawSource().buffered()
-        try {
+        source.openAsyncReader().use { scanReader ->
             for (i in 0 until chunkCount) {
                 val chunkSize = minOf(CHUNK_SIZE.toLong(), size - i.toLong() * CHUNK_SIZE).toInt()
                 val chunkBuffer = ByteArray(chunkSize)
-                scanSource.readTo(chunkBuffer)
+                scanReader.readFully(chunkBuffer)
                 sha1Stream.update(chunkBuffer)
                 val digest = ByteArray(20)
                 if (i != chunkCount - 1) {
@@ -52,17 +51,14 @@ internal class FlashTransferContext(client: AbstractClient) : AbstractContext(cl
                 }
                 sha1StateList.add(digest)
             }
-        } finally {
-            scanSource.close()
         }
 
-        val uploadSource = source.openRawSource().buffered()
-        try {
+        source.openAsyncReader().use { uploadReader ->
             for (i in 0 until chunkCount) {
                 val chunkStart = i * CHUNK_SIZE
                 val chunkLength = minOf(CHUNK_SIZE.toLong(), size - chunkStart.toLong()).toInt()
                 val uploadBuffer = ByteArray(chunkLength)
-                uploadSource.readTo(uploadBuffer)
+                uploadReader.readFully(uploadBuffer)
                 val success = uploadChunk(
                     uKey = uKey,
                     appId = appId,
@@ -76,8 +72,6 @@ internal class FlashTransferContext(client: AbstractClient) : AbstractContext(cl
                     return false
                 }
             }
-        } finally {
-            uploadSource.close()
         }
         return true
     }

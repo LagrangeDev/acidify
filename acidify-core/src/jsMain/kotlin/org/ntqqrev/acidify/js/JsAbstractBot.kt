@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.promise
 import org.ntqqrev.acidify.*
+import org.ntqqrev.acidify.common.MediaSource
 import org.ntqqrev.acidify.common.UnsafeAcidifyApi
 import org.ntqqrev.acidify.event.*
 import org.ntqqrev.acidify.message.*
@@ -136,6 +137,8 @@ abstract class JsAbstractBot internal constructor(
     }
 
     fun setAvatar(imageData: ByteArray) = promise { bot.setAvatar(imageData) }
+
+    fun setAvatarFromSource(imageSource: MediaSource) = promise { bot.setAvatar(imageSource) }
 
     fun setNickname(nickname: String) = promise { bot.setNickname(nickname) }
 
@@ -298,6 +301,10 @@ abstract class JsAbstractBot internal constructor(
         bot.setGroupAvatar(groupUin, imageData)
     }
 
+    fun setGroupAvatarFromSource(groupUin: Long, imageSource: MediaSource) = promise {
+        bot.setGroupAvatar(groupUin, imageSource)
+    }
+
     fun setGroupMemberCard(groupUin: Long, memberUin: Long, card: String) = promise {
         bot.setGroupMemberCard(groupUin, memberUin, card)
     }
@@ -341,6 +348,28 @@ abstract class JsAbstractBot internal constructor(
             groupUin,
             content,
             imageData,
+            imageFormat,
+            showEditCard,
+            showTipWindow,
+            confirmRequired,
+            isPinned
+        )
+    }
+
+    fun sendGroupAnnouncementFromSource(
+        groupUin: Long,
+        content: String,
+        imageSource: MediaSource? = null,
+        imageFormat: ImageFormat? = null,
+        showEditCard: Boolean = false,
+        showTipWindow: Boolean = true,
+        confirmRequired: Boolean = true,
+        isPinned: Boolean = false,
+    ): Promise<String> = promise {
+        bot.sendGroupAnnouncement(
+            groupUin,
+            content,
+            imageSource,
             imageFormat,
             showEditCard,
             showTipWindow,
@@ -423,12 +452,29 @@ abstract class JsAbstractBot internal constructor(
         bot.uploadGroupFile(groupUin, fileName, fileData, parentFolderId)
     }
 
+    fun uploadGroupFileFromSource(
+        groupUin: Long,
+        fileName: String,
+        fileSource: MediaSource,
+        parentFolderId: String = "/"
+    ): Promise<String> = promise {
+        bot.uploadGroupFile(groupUin, fileName, fileSource, parentFolderId)
+    }
+
     fun uploadPrivateFile(
         friendUin: Long,
         fileName: String,
         fileData: ByteArray
     ): Promise<String> = promise {
         bot.uploadPrivateFile(friendUin, fileName, fileData)
+    }
+
+    fun uploadPrivateFileFromSource(
+        friendUin: Long,
+        fileName: String,
+        fileSource: MediaSource
+    ): Promise<String> = promise {
+        bot.uploadPrivateFile(friendUin, fileName, fileSource)
     }
 
     fun getPrivateFileDownloadUrl(

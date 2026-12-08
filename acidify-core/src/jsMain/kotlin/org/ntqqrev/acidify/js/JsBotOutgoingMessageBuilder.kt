@@ -1,5 +1,6 @@
 package org.ntqqrev.acidify.js
 
+import org.ntqqrev.acidify.common.MediaSource
 import org.ntqqrev.acidify.message.BotOutgoingMessageBuilder
 import org.ntqqrev.acidify.message.ImageFormat
 import org.ntqqrev.acidify.message.ImageSubType
@@ -37,8 +38,26 @@ class JsBotOutgoingMessageBuilder internal constructor(
         underlying.image(raw, format, width, height, subType, summary)
     }
 
+    fun imageFromSource(
+        raw: MediaSource,
+        format: ImageFormat,
+        width: Int,
+        height: Int,
+        subType: ImageSubType = ImageSubType.NORMAL,
+        summary: String = "[图片]"
+    ) {
+        underlying.image(raw, format, width, height, subType, summary)
+    }
+
     fun record(
         rawSilk: ByteArray,
+        duration: Long
+    ) {
+        underlying.record(rawSilk, duration)
+    }
+
+    fun recordFromSource(
+        rawSilk: MediaSource,
         duration: Long
     ) {
         underlying.record(rawSilk, duration)
@@ -50,6 +69,17 @@ class JsBotOutgoingMessageBuilder internal constructor(
         height: Int,
         duration: Long,
         thumb: ByteArray,
+        thumbFormat: ImageFormat
+    ) {
+        underlying.video(raw, width, height, duration, thumb, thumbFormat)
+    }
+
+    fun videoFromSource(
+        raw: MediaSource,
+        width: Int,
+        height: Int,
+        duration: Long,
+        thumb: MediaSource,
         thumbFormat: ImageFormat
     ) {
         underlying.video(raw, width, height, duration, thumb, thumbFormat)

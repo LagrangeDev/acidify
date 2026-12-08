@@ -6,9 +6,9 @@ import io.ktor.client.statement.*
 import io.ktor.http.*
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
-import kotlinx.io.buffered
-import kotlinx.io.readTo
 import org.ntqqrev.acidify.common.MediaSource
+import org.ntqqrev.acidify.common.readFully
+import org.ntqqrev.acidify.common.use
 import org.ntqqrev.acidify.internal.AbstractClient
 import org.ntqqrev.acidify.internal.proto.message.media.*
 import org.ntqqrev.acidify.internal.service.system.FetchHighwayInfo
@@ -323,20 +323,17 @@ internal class HighwayContext(client: AbstractClient) : AbstractContext(client) 
         private val logger = client.loggerFactory.invoke(this)
 
         suspend fun upload() {
-            val bufferedSource = source.openRawSource().buffered()
             var offset = 0L
-            try {
+            source.openAsyncReader().use { reader ->
                 while (offset < dataSize) {
                     val blockSize = minOf(MAX_BLOCK_SIZE.toLong(), dataSize - offset).toInt()
                     val block = ByteArray(blockSize)
-                    bufferedSource.readTo(block)
+                    reader.readFully(block)
                     uploadBlock(block, offset)
                     val progress = (offset + blockSize.toLong()) * 100L / dataSize
                     logger.d { "Highway 上传进度: $progress%" }
                     offset += blockSize
                 }
-            } finally {
-                bufferedSource.close()
             }
         }
 

@@ -283,7 +283,7 @@ suspend fun AbstractBot.sendGroupAnnouncement(
 ): String {
     val announceImage = if (imageSource != null) {
         requireNotNull(imageFormat) { "imageFormat is required when imageData is provided" }
-        uploadGroupAnnouncementImage(imageSource.readByteArray(), imageFormat)
+        uploadGroupAnnouncementImage(imageSource.readByteArrayAsync(), imageFormat)
     } else {
         null
     }

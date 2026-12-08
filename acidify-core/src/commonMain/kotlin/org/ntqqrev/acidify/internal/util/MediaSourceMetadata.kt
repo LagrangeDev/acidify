@@ -1,8 +1,8 @@
 package org.ntqqrev.acidify.internal.util
 
-import kotlinx.io.buffered
-import kotlinx.io.readTo
 import org.ntqqrev.acidify.common.MediaSource
+import org.ntqqrev.acidify.common.readFully
+import org.ntqqrev.acidify.common.use
 import org.ntqqrev.acidify.internal.crypto.hash.HashStream
 import org.ntqqrev.acidify.internal.crypto.hash.createMd5Stream
 import org.ntqqrev.acidify.internal.crypto.hash.createSha1Stream
@@ -20,13 +20,15 @@ internal class MediaSourceMetadata(
     val md510M: ByteArray,
 ) {
     companion object {
-        internal fun from(source: MediaSource): MediaSourceMetadata {
+        internal suspend fun from(source: MediaSource): MediaSourceMetadata {
+            val size = source.size
+            require(size >= 0L) { "MediaSource size cannot be negative: $size" }
+
             val md5Stream = createMd5Stream()
             val sha1Stream = createSha1Stream()
             val md510MStream = createMd5Stream()
             val triSha1Stream = createSha1Stream()
 
-            val size = source.size
             val useFullTriSample = size <= TRI_SHA1_SAMPLE_SIZE.toLong()
             val middleStart = if (useFullTriSample) {
                 0L
@@ -39,15 +41,13 @@ internal class MediaSourceMetadata(
                 size - TRI_SHA1_SLICE_SIZE.toLong()
             }
 
-            val rawSource = source.openRawSource()
-            val bufferedSource = rawSource.buffered()
             val buffer = ByteArray(DEFAULT_SCAN_BUFFER_SIZE)
             var offset = 0L
 
-            try {
+            source.openAsyncReader().use { reader ->
                 while (offset < size) {
                     val chunkSize = minOf(buffer.size.toLong(), size - offset).toInt()
-                    bufferedSource.readTo(buffer, 0, chunkSize)
+                    reader.readFully(buffer, 0, chunkSize)
 
                     md5Stream.update(buffer, 0, chunkSize)
                     sha1Stream.update(buffer, 0, chunkSize)
@@ -89,8 +89,6 @@ internal class MediaSourceMetadata(
 
                     offset += chunkSize
                 }
-            } finally {
-                bufferedSource.close()
             }
 
             val sizeBytes = ByteArray(8)
