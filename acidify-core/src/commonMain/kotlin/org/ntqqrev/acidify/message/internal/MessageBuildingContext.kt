@@ -146,10 +146,11 @@ internal class MessageBuildingContext(
             var index = 0
             while (index < rawElems.size) {
                 val elem = rawElems[index]
-                if (elem.srcMsg != null) {
+                val srcMsg = elem.srcMsg
+                if (srcMsg != null) {
                     // 同步剥离原消息引用及其紧随的协议伴生元素（如群聊回复自动附带的 @ 与空格），
                     // 避免连续回复导致引用链逐轮增长或在引用预览中多出重复 @
-                    index += 1 + IncomingSegmentFactory.Reply.companionElemCount(rawElems, index + 1, scene)
+                    index += 1 + IncomingSegmentFactory.Reply.companionElemCount(rawElems, index + 1, scene, srcMsg)
                     continue
                 }
                 if (elem.commonElem?.serviceType == 38) {

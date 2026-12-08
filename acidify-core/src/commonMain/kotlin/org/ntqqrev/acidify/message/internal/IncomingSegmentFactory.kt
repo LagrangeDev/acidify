@@ -18,7 +18,6 @@ import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.message.BotIncomingSegment
 import org.ntqqrev.acidify.message.ImageSubType
 import org.ntqqrev.acidify.message.MessageScene
-import kotlin.math.min
 
 internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
     fun tryParse(ctx: MessageParsingContext): T?
@@ -134,39 +133,83 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
     }
 
     object Reply : IncomingSegmentFactory<BotIncomingSegment.Reply> {
+        private fun Elem.isNonContent(): Boolean =
+            text == null &&
+                face == null &&
+                notOnlineImage == null &&
+                transElemInfo == null &&
+                marketFace == null &&
+                customFace == null &&
+                richMsg == null &&
+                videoFile == null &&
+                srcMsg == null &&
+                lightAppElem == null &&
+                commonElem == null
+
+        private fun ByteArray.attr6BufMentionUin(): Long? {
+            if (size < 11 || this[6].toInt() != 0) return null
+            return ((this[7].toLong() and 0xFF) shl 24) or
+                ((this[8].toLong() and 0xFF) shl 16) or
+                ((this[9].toLong() and 0xFF) shl 8) or
+                (this[10].toLong() and 0xFF)
+        }
+
+        private fun Elem.isCompanionMention(replySenderUin: Long, replySenderUid: String): Boolean {
+            val text = this.text ?: return false
+            if (text.pbReserve.isNotEmpty()) {
+                val attr = runCatching { text.pbReserve.pbDecode<TextResvAttr>() }.getOrNull()
+                    ?: return false
+                if (attr.atType != 2) return false
+                val matchesUin = replySenderUin != 0L && attr.atMemberUin == replySenderUin
+                val matchesUid = replySenderUid.isNotEmpty() && attr.atMemberUid == replySenderUid
+                if (matchesUin || matchesUid) return true
+                if (attr.atMemberUin == 0L && attr.atMemberUid.isEmpty() && replySenderUin != 0L) {
+                    return text.attr6Buf.attr6BufMentionUin() == replySenderUin
+                }
+                return false
+            }
+            return replySenderUin != 0L && text.attr6Buf.attr6BufMentionUin() == replySenderUin
+        }
+
+        private fun Elem.isSeparatorSpace(): Boolean {
+            val text = this.text ?: return false
+            return text.pbReserve.isEmpty() && text.attr6Buf.isEmpty() && text.textMsg == " "
+        }
+
         /**
-         * 计算 `srcMsg` 之后紧随的协议伴生元素数量（例如群聊回复自动附带的 `@` 与空格，或 `generalFlags` + `elemFlags2`），
+         * 计算 `srcMsg` 之后紧随的协议伴生元素数量（纯元信息 elem，以及群聊回复自动附带的 `@被回复者` 与单个分隔空格），
+         * 按语义逐项匹配而非按固定数量截断，以兼容省略部分伴生元素的非标准实现。
          * 供入站解析与构造外发 `SourceMsg` 剥离嵌套引用时共用同一套判定规则。
          */
         fun companionElemCount(
             elems: List<Elem>,
             startIndex: Int,
             scene: MessageScene,
+            reply: SourceMsg,
         ): Int {
-            val remaining = elems.size - startIndex
-            if (remaining < 2) return 0
-            val next = elems[startIndex]
-            return when {
-                next.generalFlags != null -> when (scene) {
-                    MessageScene.FRIEND -> 2 // generalFlags + elemFlags2
-                    MessageScene.GROUP -> min(4, remaining) // generalFlags + elemFlags2 + mention + text(' ')
-                    else -> 0
-                }
-
-                next.text?.pbReserve?.isNotEmpty() == true -> {
-                    if (scene == MessageScene.GROUP) 2 // mention + text(' ')
-                    else 0
-                }
-
-                else -> 0
+            var index = startIndex
+            while (index < elems.size && elems[index].isNonContent()) {
+                index++
             }
+            if (scene == MessageScene.GROUP && index < elems.size) {
+                val replySenderUid = reply.pbReserve.takeIf { it.isNotEmpty() }
+                    ?.let { runCatching { it.pbDecode<SourceMsg.PbReserve>().senderUid }.getOrNull() }
+                    .orEmpty()
+                if (elems[index].isCompanionMention(reply.senderUin, replySenderUid)) {
+                    index++
+                    if (index < elems.size && elems[index].isSeparatorSpace()) {
+                        index++
+                    }
+                }
+            }
+            return index - startIndex
         }
 
         override fun tryParse(ctx: MessageParsingContext): BotIncomingSegment.Reply? {
             val reply = ctx.tryPeekType { srcMsg }
                 ?: return null
             ctx.consume()
-            val skipCount = companionElemCount(ctx.elems, ctx.currentIndex, ctx.scene)
+            val skipCount = companionElemCount(ctx.elems, ctx.currentIndex, ctx.scene, reply)
             if (skipCount > 0) {
                 ctx.skip(skipCount)
             }
