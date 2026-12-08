@@ -131,7 +131,7 @@ val SetBio = ApiEndpoint.SetBio.define {
 }
 
 val GetCustomFaceUrlList = ApiEndpoint.GetCustomFaceUrlList.define {
-    GetCustomFaceUrlListOutput(bot.getCustomFaceUrl())
+    GetCustomFaceUrlListOutput(bot.getCustomFaces().map { it.url })
 }
 
 val GetCookies = ApiEndpoint.GetCookies.define {

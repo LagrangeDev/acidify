@@ -107,7 +107,23 @@ abstract class JsAbstractBot internal constructor(
 
     fun refreshFaceDetailsMap() = promise { bot.refreshFaceDetailsMap() }
 
-    fun getCustomFaceUrl(): Promise<Array<String>> = promise { bot.getCustomFaceUrl().toTypedArray() }
+    fun getCustomFaces(): Promise<Array<BotCustomFace>> = promise { bot.getCustomFaces().toTypedArray() }
+
+    fun getCustomFaceUrl(): Promise<Array<String>> = promise {
+        bot.getCustomFaces().map { it.url }.toTypedArray()
+    }
+
+    fun getMarketFacePackages(): Promise<Array<BotMarketFacePackage>> = promise {
+        bot.getMarketFacePackages().toTypedArray()
+    }
+
+    fun getMarketFaceKeys(emojiPackageId: Int, emojiIds: Array<String>): Promise<Map<String, String>> = promise {
+        bot.getMarketFaceKeys(emojiPackageId, emojiIds.toList())
+    }
+
+    fun getMarketFaces(emojiPackageId: Int, fetchKeys: Boolean = true): Promise<Array<BotMarketFace>> = promise {
+        bot.getMarketFaces(emojiPackageId, fetchKeys).toTypedArray()
+    }
 
     fun getPins(): Promise<BotPinnedChats> = promise { bot.getPins() }
 

@@ -1,9 +1,15 @@
 package org.ntqqrev.acidify
 
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
 import org.ntqqrev.acidify.common.MediaSource
 import org.ntqqrev.acidify.common.MediaSource.Companion.toMediaSource
+import org.ntqqrev.acidify.exception.WebApiException
+import org.ntqqrev.acidify.internal.json.MarketFacePackageJson
 import org.ntqqrev.acidify.internal.proto.misc.UserInfoKey
 import org.ntqqrev.acidify.internal.service.friend.FetchFriends
 import org.ntqqrev.acidify.internal.service.group.FetchGroupMembers
@@ -255,9 +261,103 @@ suspend fun AbstractBot.refreshFaceDetailsMap() {
 }
 
 /**
+ * 获取收藏表情夹中的表情列表（包含普通自定义收藏表情与收藏的单个市场表情）
+ */
+suspend fun AbstractBot.getCustomFaces(): List<BotCustomFace> = client.callService(FetchCustomFace)
+
+/**
  * 获取收藏表情的直链 URL 列表
  */
-suspend fun AbstractBot.getCustomFaceUrl(): List<String> = client.callService(FetchCustomFace)
+@Deprecated("请使用 getCustomFaces() 获取完整的 BotCustomFace 对象列表",
+    ReplaceWith("getCustomFaces().map { it.url }")
+)
+suspend fun AbstractBot.getCustomFaceUrl(): List<String> = getCustomFaces().map { it.url }
+
+/**
+ * 获取当前账号已添加的市场表情包（套图）列表
+ */
+suspend fun AbstractBot.getMarketFacePackages(): List<BotMarketFacePackage> {
+    val result = mutableListOf<BotMarketFacePackage>()
+    var segmentFlag = 0
+    var sameSegmentTimes = 0
+    while (sameSegmentTimes < 4 && segmentFlag != -1) {
+        val resp = client.callService(
+            FetchMarketFacePackages,
+            FetchMarketFacePackages.Req(segmentFlag = segmentFlag),
+        )
+        result += resp.packages
+        if (resp.segmentFlag == segmentFlag) {
+            sameSegmentTimes += 1
+        } else {
+            sameSegmentTimes = 0
+        }
+        segmentFlag = resp.segmentFlag
+    }
+    return result.distinctBy { it.emojiPackageId }
+}
+
+/**
+ * 批量获取指定市场表情包下若干市场表情的发送/解密 key
+ * @param emojiPackageId 市场表情包（套图）ID
+ * @param emojiIds 市场表情唯一 ID（十六进制字符串）列表
+ * @return 以 `emojiId` 为键、对应 `key` 为值的映射
+ */
+suspend fun AbstractBot.getMarketFaceKeys(
+    emojiPackageId: Int,
+    emojiIds: List<String>,
+): Map<String, String> {
+    if (emojiIds.isEmpty()) return emptyMap()
+    val keys = client.callService(
+        FetchMarketFaceKeys,
+        FetchMarketFaceKeys.Req(
+            emojiPackageId = emojiPackageId,
+            emojiIds = emojiIds,
+        ),
+    )
+    return emojiIds.zip(keys).toMap()
+}
+
+private val marketFacePackageJson = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+}
+
+/**
+ * 获取指定市场表情包下的全部单张市场表情条目
+ * @param emojiPackageId 市场表情包（套图）ID
+ * @param fetchKeys 是否一并通过 `BQMallSvc.TabOpReq` 拉取每张表情的发送/解密 key，默认为 `true`
+ */
+suspend fun AbstractBot.getMarketFaces(
+    emojiPackageId: Int,
+    fetchKeys: Boolean = true,
+): List<BotMarketFace> {
+    val shard = ((emojiPackageId % 10) + 10) % 10
+    val url = "https://i.gtimg.cn/club/item/parcel/$shard/${emojiPackageId}_android.json"
+    val response = httpClient.get(url)
+    if (!response.status.isSuccess()) {
+        throw WebApiException("获取市场表情包 $emojiPackageId 详情失败", response.status.value)
+    }
+    val packageJson = marketFacePackageJson.decodeFromString<MarketFacePackageJson>(response.bodyAsText())
+    val validImgs = packageJson.imgs.filter { it.id.isNotEmpty() }
+    val keyMap = if (fetchKeys && validImgs.isNotEmpty()) {
+        getMarketFaceKeys(emojiPackageId, validImgs.map { it.id })
+    } else {
+        emptyMap()
+    }
+    val packageIsApng = packageJson.isApng != 0
+    return validImgs.map { img ->
+        BotMarketFace(
+            emojiPackageId = emojiPackageId,
+            emojiId = img.id,
+            name = img.name,
+            key = keyMap[img.id].orEmpty(),
+            width = img.widthInPhone,
+            height = img.heightInPhone,
+            isApng = packageIsApng,
+            url = "https://gxh.vip.qq.com/club/item/parcel/item/${img.id.take(2)}/${img.id}/raw300.gif",
+        )
+    }
+}
 
 /**
  * 获取当前置顶的好友与群聊
