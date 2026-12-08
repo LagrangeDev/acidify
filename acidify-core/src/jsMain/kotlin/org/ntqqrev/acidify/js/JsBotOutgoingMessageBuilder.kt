@@ -62,6 +62,15 @@ class JsBotOutgoingMessageBuilder internal constructor(
         }
     }
 
+    fun marketFace(
+        emojiId: String,
+        emojiPackageId: Int,
+        key: String,
+        summary: String = "[商城表情]",
+    ) {
+        underlying.marketFace(emojiId, emojiPackageId, key, summary)
+    }
+
     fun lightApp(jsonPayload: String) {
         underlying.lightApp(jsonPayload)
     }

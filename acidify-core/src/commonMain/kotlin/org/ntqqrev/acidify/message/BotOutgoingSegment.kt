@@ -197,6 +197,22 @@ sealed class BotOutgoingSegment {
     }
 
     /**
+     * 市场表情消息段
+     * @property emojiId 市场表情的唯一 ID（十六进制字符串）
+     * @property emojiPackageId 市场表情所属的套图 ID
+     * @property key 市场表情的 key
+     * @property summary 表情的文本描述
+     */
+    data class MarketFace(
+        val emojiId: String,
+        val emojiPackageId: Int,
+        val key: String,
+        val summary: String = "[商城表情]",
+    ) : BotOutgoingSegment() {
+        override fun toString(): String = summary
+    }
+
+    /**
      * 小程序消息段
      * @property jsonPayload 小程序的 JSON 负载
      */

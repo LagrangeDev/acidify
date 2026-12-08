@@ -509,6 +509,23 @@ internal class MessageBuildingContext(
         )
     }
 
+    fun BotOutgoingSegment.MarketFace.build() = addAsync {
+        Elem(
+            marketFace = MarketFace(
+                summary = summary,
+                itemType = 6,
+                info = 1,
+                faceId = emojiId.hexToByteArray(),
+                tabId = emojiPackageId,
+                subType = 3,
+                key = key,
+                width = 300,
+                height = 300,
+                pbReserve = MarketFace.PbReserve(field8 = 1),
+            )
+        )
+    }
+
     fun BotOutgoingSegment.LightApp.build() = addAsync {
         val buffer = Buffer()
         buffer.writeByte(0x01)
@@ -531,6 +548,7 @@ internal class MessageBuildingContext(
                 is BotOutgoingSegment.Record -> it.build()
                 is BotOutgoingSegment.Video -> it.build()
                 is BotOutgoingSegment.Forward -> it.build()
+                is BotOutgoingSegment.MarketFace -> it.build()
                 is BotOutgoingSegment.LightApp -> it.build()
             }
         }

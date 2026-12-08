@@ -213,6 +213,29 @@ class BotOutgoingMessageBuilder {
     }
 
     /**
+     * 添加市场表情消息段
+     * @param emojiId 市场表情的唯一 ID（十六进制字符串）
+     * @param emojiPackageId 市场表情所属的套图 ID
+     * @param key 市场表情的 key
+     * @param summary 表情的文本描述
+     */
+    fun marketFace(
+        emojiId: String,
+        emojiPackageId: Int,
+        key: String,
+        summary: String = "[商城表情]",
+    ) {
+        segments.add(
+            BotOutgoingSegment.MarketFace(
+                emojiId = emojiId,
+                emojiPackageId = emojiPackageId,
+                key = key,
+                summary = summary,
+            )
+        )
+    }
+
+    /**
      * 添加小程序消息段
      * @param jsonPayload 小程序消息的 JSON 负载
      */
