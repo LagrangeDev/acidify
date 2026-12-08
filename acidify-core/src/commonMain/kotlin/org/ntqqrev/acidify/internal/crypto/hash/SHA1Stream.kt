@@ -4,6 +4,7 @@ internal class SHA1Stream {
     private val state = IntArray(5)
     private val count = IntArray(2)
     private val buffer = ByteArray(Sha1BlockSize)
+    private val w = IntArray(80)
 
     companion object {
         const val Sha1BlockSize = 64
@@ -36,8 +37,6 @@ internal class SHA1Stream {
     }
 
     private fun transform(block: ByteArray, offset: Int) {
-        val w = IntArray(80)
-
         // 1. 16 × 32-bit words
         for (i in 0 until 16) {
             val j = offset + i * 4
@@ -84,6 +83,15 @@ internal class SHA1Stream {
     }
 
     fun update(data: ByteArray, len: Int = data.size) {
+        update(data, 0, len)
+    }
+
+    fun update(data: ByteArray, startIndex: Int, len: Int) {
+        require(startIndex >= 0 && len >= 0 && startIndex + len <= data.size) {
+            "Invalid range startIndex=$startIndex, len=$len, size=${data.size}"
+        }
+        if (len == 0) return
+
         var index = (count[0] ushr 3) and 0x3F
         val old0 = count[0]
         count[0] += len shl 3
@@ -96,13 +104,13 @@ internal class SHA1Stream {
         if (len >= partLen) {
             // copy manually
             for (j in 0 until partLen) {
-                buffer[index + j] = data[j]
+                buffer[index + j] = data[startIndex + j]
             }
             transform(buffer, 0)
 
             i = partLen
             while (i + Sha1BlockSize <= len) {
-                transform(data, i)
+                transform(data, startIndex + i)
                 i += Sha1BlockSize
             }
             index = 0
@@ -110,7 +118,7 @@ internal class SHA1Stream {
 
         if (i < len) {
             for (j in 0 until (len - i)) {
-                buffer[index + j] = data[i + j]
+                buffer[index + j] = data[startIndex + i + j]
             }
         }
     }

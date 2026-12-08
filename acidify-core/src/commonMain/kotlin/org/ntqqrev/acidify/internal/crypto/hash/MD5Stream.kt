@@ -4,6 +4,7 @@ internal class MD5Stream {
     private val state = IntArray(4)
     private val count = IntArray(2)
     private val buffer = ByteArray(Md5BlockSize)
+    private val m = IntArray(16)
 
     companion object {
         const val Md5BlockSize = 64
@@ -67,6 +68,7 @@ internal class MD5Stream {
         require(startIndex >= 0 && len >= 0 && startIndex + len <= data.size) {
             "Invalid range startIndex=$startIndex, len=$len, size=${data.size}"
         }
+        if (len == 0) return
 
         var index = (count[0] ushr 3) and 0x3F
         val old0 = count[0]
@@ -125,8 +127,6 @@ internal class MD5Stream {
     }
 
     private fun transform(block: ByteArray, offset: Int) {
-        val m = IntArray(16)
-
         for (i in 0 until 16) {
             val idx = offset + i * 4
             m[i] = (block[idx].toInt() and 0xFF) or

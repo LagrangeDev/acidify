@@ -3,8 +3,9 @@ package org.ntqqrev.acidify.internal.util
 import kotlinx.io.buffered
 import kotlinx.io.readTo
 import org.ntqqrev.acidify.common.MediaSource
-import org.ntqqrev.acidify.internal.crypto.hash.MD5Stream
-import org.ntqqrev.acidify.internal.crypto.hash.SHA1Stream
+import org.ntqqrev.acidify.internal.crypto.hash.HashStream
+import org.ntqqrev.acidify.internal.crypto.hash.createMd5Stream
+import org.ntqqrev.acidify.internal.crypto.hash.createSha1Stream
 
 private const val TRI_SHA1_SAMPLE_SIZE = 30 * 1024 * 1024
 private const val TRI_SHA1_SLICE_SIZE = 10 * 1024 * 1024
@@ -20,23 +21,19 @@ internal class MediaSourceMetadata(
 ) {
     companion object {
         internal fun from(source: MediaSource): MediaSourceMetadata {
-            val md5Stream = MD5Stream()
-            val sha1Stream = SHA1Stream()
-            val md510MStream = MD5Stream()
+            val md5Stream = createMd5Stream()
+            val sha1Stream = createSha1Stream()
+            val md510MStream = createMd5Stream()
+            val triSha1Stream = createSha1Stream()
 
             val size = source.size
-            val triSample = if (size <= TRI_SHA1_SAMPLE_SIZE.toLong()) {
-                ByteArray(size.toInt())
-            } else {
-                ByteArray(TRI_SHA1_SAMPLE_SIZE)
-            }
-
-            val middleStart = if (size <= TRI_SHA1_SAMPLE_SIZE.toLong()) {
+            val useFullTriSample = size <= TRI_SHA1_SAMPLE_SIZE.toLong()
+            val middleStart = if (useFullTriSample) {
                 0L
             } else {
                 (size / 2) - (TRI_SHA1_SLICE_SIZE / 2).toLong()
             }
-            val tailStart = if (size <= TRI_SHA1_SAMPLE_SIZE.toLong()) {
+            val tailStart = if (useFullTriSample) {
                 0L
             } else {
                 size - TRI_SHA1_SLICE_SIZE.toLong()
@@ -52,8 +49,8 @@ internal class MediaSourceMetadata(
                     val chunkSize = minOf(buffer.size.toLong(), size - offset).toInt()
                     bufferedSource.readTo(buffer, 0, chunkSize)
 
-                    md5Stream.update(buffer, chunkSize)
-                    sha1Stream.update(buffer, chunkSize)
+                    md5Stream.update(buffer, 0, chunkSize)
+                    sha1Stream.update(buffer, 0, chunkSize)
 
                     val remainingMd510MBytes = MD510M_SIZE.toLong() - offset
                     if (remainingMd510MBytes > 0L) {
@@ -61,35 +58,32 @@ internal class MediaSourceMetadata(
                         md510MStream.update(buffer, 0, md510MChunkSize)
                     }
 
-                    if (size <= TRI_SHA1_SAMPLE_SIZE.toLong()) {
-                        buffer.copyInto(triSample, offset.toInt(), 0, chunkSize)
+                    if (useFullTriSample) {
+                        triSha1Stream.update(buffer, 0, chunkSize)
                     } else {
-                        copyIntersection(
+                        updateIntersection(
+                            stream = triSha1Stream,
                             src = buffer,
                             srcOffset = offset,
                             srcLength = chunkSize,
-                            dest = triSample,
-                            destOffset = 0L,
                             rangeStart = 0L,
-                            rangeEnd = TRI_SHA1_SLICE_SIZE.toLong()
+                            rangeEnd = TRI_SHA1_SLICE_SIZE.toLong(),
                         )
-                        copyIntersection(
+                        updateIntersection(
+                            stream = triSha1Stream,
                             src = buffer,
                             srcOffset = offset,
                             srcLength = chunkSize,
-                            dest = triSample,
-                            destOffset = TRI_SHA1_SLICE_SIZE.toLong(),
                             rangeStart = middleStart,
-                            rangeEnd = middleStart + TRI_SHA1_SLICE_SIZE.toLong()
+                            rangeEnd = middleStart + TRI_SHA1_SLICE_SIZE.toLong(),
                         )
-                        copyIntersection(
+                        updateIntersection(
+                            stream = triSha1Stream,
                             src = buffer,
                             srcOffset = offset,
                             srcLength = chunkSize,
-                            dest = triSample,
-                            destOffset = (TRI_SHA1_SLICE_SIZE * 2).toLong(),
                             rangeStart = tailStart,
-                            rangeEnd = tailStart + TRI_SHA1_SLICE_SIZE.toLong()
+                            rangeEnd = tailStart + TRI_SHA1_SLICE_SIZE.toLong(),
                         )
                     }
 
@@ -99,38 +93,28 @@ internal class MediaSourceMetadata(
                 bufferedSource.close()
             }
 
-            val md5 = ByteArray(MD5Stream.Md5DigestSize)
-            md5Stream.final(md5)
-
-            val sha1 = ByteArray(SHA1Stream.Sha1DigestSize)
-            sha1Stream.final(sha1)
-
-            val md510M = ByteArray(MD5Stream.Md5DigestSize)
-            md510MStream.final(md510M)
-
-            val payload = ByteArray(triSample.size + 8)
-            triSample.copyInto(payload, 0, 0, triSample.size)
+            val sizeBytes = ByteArray(8)
             for (i in 0 until 8) {
-                payload[triSample.size + i] = ((size shr (i * 8)) and 0xFF).toByte()
+                sizeBytes[i] = ((size shr (i * 8)) and 0xFF).toByte()
             }
+            triSha1Stream.update(sizeBytes, 0, sizeBytes.size)
 
             return MediaSourceMetadata(
                 size = size,
-                md5 = md5,
-                sha1 = sha1,
-                triSha1 = payload.sha1(),
-                md510M = md510M,
+                md5 = md5Stream.digest(),
+                sha1 = sha1Stream.digest(),
+                triSha1 = triSha1Stream.digest(),
+                md510M = md510MStream.digest(),
             )
         }
     }
 }
 
-private fun copyIntersection(
+private fun updateIntersection(
+    stream: HashStream,
     src: ByteArray,
     srcOffset: Long,
     srcLength: Int,
-    dest: ByteArray,
-    destOffset: Long,
     rangeStart: Long,
     rangeEnd: Long,
 ) {
@@ -141,7 +125,6 @@ private fun copyIntersection(
         return
     }
     val srcStartIndex = (copyStart - srcOffset).toInt()
-    val srcEndIndex = (copyEnd - srcOffset).toInt()
-    val destStartIndex = (destOffset + (copyStart - rangeStart)).toInt()
-    src.copyInto(dest, destStartIndex, srcStartIndex, srcEndIndex)
+    val length = (copyEnd - copyStart).toInt()
+    stream.update(src, srcStartIndex, length)
 }

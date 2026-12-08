@@ -3,14 +3,14 @@ package org.ntqqrev.acidify.internal.util
 import io.ktor.utils.io.core.*
 import kotlinx.io.*
 import kotlinx.io.Buffer
-import org.ntqqrev.acidify.internal.crypto.hash.MD5
-import org.ntqqrev.acidify.internal.crypto.hash.SHA1
+import org.ntqqrev.acidify.internal.crypto.hash.md5Hash
+import org.ntqqrev.acidify.internal.crypto.hash.sha1Hash
 
 // ======== Hash Functions ========
 
-internal fun ByteArray.md5(): ByteArray = MD5.hash(this)
+internal fun ByteArray.md5(): ByteArray = md5Hash(this)
 
-internal fun ByteArray.sha1(): ByteArray = SHA1.hash(this)
+internal fun ByteArray.sha1(): ByteArray = sha1Hash(this)
 
 // ======== ByteArray Extensions ========
 
