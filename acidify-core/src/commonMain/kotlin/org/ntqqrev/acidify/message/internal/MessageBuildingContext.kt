@@ -141,6 +141,27 @@ internal class MessageBuildingContext(
             return@addMultipleAsync emptyList()
         }
 
+        val rawElems = replied.raw.messageBody.richText.elems
+        val quotedElems = buildList(rawElems.size) {
+            var index = 0
+            while (index < rawElems.size) {
+                val elem = rawElems[index]
+                if (elem.srcMsg != null) {
+                    // 同步剥离原消息引用及其紧随的协议伴生元素（如群聊回复自动附带的 @ 与空格），
+                    // 避免连续回复导致引用链逐轮增长或在引用预览中多出重复 @
+                    index += 1 + IncomingSegmentFactory.Reply.companionElemCount(rawElems, index + 1, scene)
+                    continue
+                }
+                if (elem.commonElem?.serviceType == 38) {
+                    // 不嵌入原消息的表情回应统计等无关元数据
+                    index++
+                    continue
+                }
+                add(elem)
+                index++
+            }
+        }
+
         val srcMsgElem = Elem(
             srcMsg = SourceMsg(
                 origSeqs = listOf(
@@ -150,10 +171,7 @@ internal class MessageBuildingContext(
                 senderUin = replied.senderUin,
                 time = replied.timestamp,
                 flag = 0,
-                // 不嵌入原消息中的引用及表情回应统计，避免连续回复导致引用链逐轮增长或带入无关元数据
-                elems = replied.raw.messageBody.richText.elems.filterNot {
-                    it.srcMsg != null || it.commonElem?.serviceType == 38
-                },
+                elems = quotedElems,
                 pbReserve = SourceMsgResvAttr(
                     oriMsgType = 2,
                     sourceMsgId = replied.messageUid,

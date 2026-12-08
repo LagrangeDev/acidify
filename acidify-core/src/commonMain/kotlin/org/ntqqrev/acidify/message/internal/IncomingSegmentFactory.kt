@@ -7,6 +7,7 @@ import org.ntqqrev.acidify.internal.json.message.ForwardJsonPayload
 import org.ntqqrev.acidify.internal.json.message.ForwardXmlPayload
 import org.ntqqrev.acidify.internal.json.message.lightAppJsonModule
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
+import org.ntqqrev.acidify.internal.proto.message.Elem
 import org.ntqqrev.acidify.internal.proto.message.elem.SourceMsg
 import org.ntqqrev.acidify.internal.proto.message.extra.*
 import org.ntqqrev.acidify.internal.proto.message.media.MsgInfo
@@ -133,24 +134,41 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
     }
 
     object Reply : IncomingSegmentFactory<BotIncomingSegment.Reply> {
+        /**
+         * 计算 `srcMsg` 之后紧随的协议伴生元素数量（例如群聊回复自动附带的 `@` 与空格，或 `generalFlags` + `elemFlags2`），
+         * 供入站解析与构造外发 `SourceMsg` 剥离嵌套引用时共用同一套判定规则。
+         */
+        fun companionElemCount(
+            elems: List<Elem>,
+            startIndex: Int,
+            scene: MessageScene,
+        ): Int {
+            val remaining = elems.size - startIndex
+            if (remaining < 2) return 0
+            val next = elems[startIndex]
+            return when {
+                next.generalFlags != null -> when (scene) {
+                    MessageScene.FRIEND -> 2 // generalFlags + elemFlags2
+                    MessageScene.GROUP -> min(4, remaining) // generalFlags + elemFlags2 + mention + text(' ')
+                    else -> 0
+                }
+
+                next.text?.pbReserve?.isNotEmpty() == true -> {
+                    if (scene == MessageScene.GROUP) 2 // mention + text(' ')
+                    else 0
+                }
+
+                else -> 0
+            }
+        }
+
         override fun tryParse(ctx: MessageParsingContext): BotIncomingSegment.Reply? {
             val reply = ctx.tryPeekType { srcMsg }
                 ?: return null
             ctx.consume()
-            if (ctx.remainingCount >= 2) {
-                if (ctx.tryPeekType { generalFlags } != null) {
-                    when (ctx.scene) {
-                        MessageScene.FRIEND -> ctx.skip(2)
-                        // generalFlags + elemFlags2
-                        MessageScene.GROUP -> ctx.skip(min(4, ctx.remainingCount))
-                        // generalFlags + elemFlags2 + mention + text(' ')
-                        else -> {}
-                    }
-                } else if (ctx.tryPeekType { text }?.pbReserve?.isNotEmpty() == true) {
-                    if (ctx.scene == MessageScene.GROUP) {
-                        ctx.skip(2) // mention + text(' ')
-                    }
-                }
+            val skipCount = companionElemCount(ctx.elems, ctx.currentIndex, ctx.scene)
+            if (skipCount > 0) {
+                ctx.skip(skipCount)
             }
             return BotIncomingSegment.Reply(
                 sequence = when (ctx.scene) {
