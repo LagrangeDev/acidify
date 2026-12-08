@@ -108,6 +108,8 @@ abstract class JsAbstractBot internal constructor(
 
     fun refreshFaceDetailsMap() = promise { bot.refreshFaceDetailsMap() }
 
+    fun getFaceDetail(faceId: String): Promise<BotFaceDetail?> = promise { bot.getFaceDetail(faceId) }
+
     fun getCustomFaces(): Promise<Array<BotCustomFace>> = promise { bot.getCustomFaces().toTypedArray() }
 
     fun getCustomFaceUrl(): Promise<Array<String>> = promise {

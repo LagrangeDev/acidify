@@ -36,7 +36,7 @@ internal object FetchFaceDetails : NoInputOidbService<List<BotFaceDetail>>(0x915
         return common + big + magic
     }
 
-    private fun FetchFaceDetailsResp.Emoji.toBotFaceEntry() = BotFaceDetail(
+    internal fun FetchFaceDetailsResp.Emoji.toBotFaceEntry() = BotFaceDetail(
         qSid = qSid,
         qDes = qDes,
         emCode = emCode,

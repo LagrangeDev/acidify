@@ -261,6 +261,13 @@ suspend fun AbstractBot.refreshFaceDetailsMap() {
 }
 
 /**
+ * 按表情 ID 从服务器拉取单个表情详情（如未出现在面板全量列表中的历史/隐藏表情）。此操作不会读写 [faceDetailMap] 缓存。
+ * @param faceId 表情 ID（即 [BotFaceDetail.qSid]，如 `"148"`）
+ */
+suspend fun AbstractBot.getFaceDetail(faceId: String): BotFaceDetail? =
+    client.callService(FetchFaceDetail, faceId)
+
+/**
  * 获取收藏表情夹中的表情列表（包含普通自定义收藏表情与收藏的单个市场表情）
  */
 suspend fun AbstractBot.getCustomFaces(): List<BotCustomFace> = client.callService(FetchCustomFace)
