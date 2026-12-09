@@ -121,6 +121,7 @@ sealed class BotOutgoingSegment {
      * @property duration 视频时长（秒）
      * @property thumb 视频缩略图数据
      * @property thumbFormat 视频缩略图格式
+     * @property onProgress 视频上传进度回调，参数为已上传字节数和总字节数
      */
     data class Video(
         val raw: MediaSource,
@@ -129,6 +130,7 @@ sealed class BotOutgoingSegment {
         val duration: Long,
         val thumb: MediaSource,
         val thumbFormat: ImageFormat,
+        val onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
     ) : BotOutgoingSegment() {
         @JsName("fromBytes")
         constructor(
@@ -138,6 +140,7 @@ sealed class BotOutgoingSegment {
             duration: Long,
             thumb: ByteArray,
             thumbFormat: ImageFormat,
+            onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
         ) : this(
             raw = raw.toMediaSource(),
             width = width,
@@ -145,6 +148,7 @@ sealed class BotOutgoingSegment {
             duration = duration,
             thumb = thumb.toMediaSource(),
             thumbFormat = thumbFormat,
+            onProgress = onProgress,
         )
 
         override fun toString(): String = "[视频 ${width}x${height} ${duration}s]"

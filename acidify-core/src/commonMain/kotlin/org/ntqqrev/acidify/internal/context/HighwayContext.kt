@@ -44,7 +44,8 @@ internal class HighwayContext(client: AbstractClient) : AbstractContext(client) 
         dataSize: Long,
         md5: ByteArray,
         extendInfo: ByteArray,
-        timeout: Long = 1200_000L // 1200 seconds
+        timeout: Long = 1200_000L, // 1200 seconds
+        onProgress: ((Long, Long) -> Unit)? = null,
     ) {
         try {
             withTimeout(timeout.milliseconds) {
@@ -58,7 +59,8 @@ internal class HighwayContext(client: AbstractClient) : AbstractContext(client) 
                     source = source,
                     dataSize = dataSize,
                     md5 = md5,
-                    extendInfo = extendInfo
+                    extendInfo = extendInfo,
+                    onProgress = onProgress,
                 )
                 session.upload()
             }
@@ -202,7 +204,8 @@ internal class HighwayContext(client: AbstractClient) : AbstractContext(client) 
         fileTriSha1: ByteArray,
         fileId: String,
         uploadKey: ByteArray,
-        uploadIpAndPorts: List<Pair<String, Int>>
+        uploadIpAndPorts: List<Pair<String, Int>>,
+        onProgress: ((Long, Long) -> Unit)? = null,
     ) {
         val ext = FileUploadExt(
             unknown1 = 100,
@@ -247,7 +250,7 @@ internal class HighwayContext(client: AbstractClient) : AbstractContext(client) 
             unknown200 = 1,
         ).pbEncode()
 
-        upload(95, fileSource, fileSize, fileMd5, ext)
+        upload(95, fileSource, fileSize, fileMd5, ext, onProgress = onProgress)
     }
 
     suspend fun uploadGroupFile(
@@ -262,7 +265,8 @@ internal class HighwayContext(client: AbstractClient) : AbstractContext(client) 
         fileKey: ByteArray,
         checkKey: ByteArray,
         uploadIp: String,
-        uploadPort: Int
+        uploadPort: Int,
+        onProgress: ((Long, Long) -> Unit)? = null,
     ) {
         val ext = FileUploadExt(
             unknown1 = 100,
@@ -305,7 +309,7 @@ internal class HighwayContext(client: AbstractClient) : AbstractContext(client) 
             )
         ).pbEncode()
 
-        upload(71, fileSource, fileSize, fileMd5, ext)
+        upload(71, fileSource, fileSize, fileMd5, ext, onProgress = onProgress)
     }
 
     private class HttpSession(
@@ -318,7 +322,8 @@ internal class HighwayContext(client: AbstractClient) : AbstractContext(client) 
         private val source: MediaSource,
         private val dataSize: Long,
         private val md5: ByteArray,
-        private val extendInfo: ByteArray
+        private val extendInfo: ByteArray,
+        private val onProgress: ((Long, Long) -> Unit)? = null,
     ) {
         private val logger = client.loggerFactory.invoke(this)
 
@@ -330,8 +335,10 @@ internal class HighwayContext(client: AbstractClient) : AbstractContext(client) 
                     val block = ByteArray(blockSize)
                     reader.readFully(block)
                     uploadBlock(block, offset)
-                    val progress = (offset + blockSize.toLong()) * 100L / dataSize
+                    val uploaded = offset + blockSize.toLong()
+                    val progress = uploaded * 100L / dataSize
                     logger.d { "Highway 上传进度: $progress%" }
+                    onProgress?.invoke(uploaded, dataSize)
                     offset += blockSize
                 }
             }

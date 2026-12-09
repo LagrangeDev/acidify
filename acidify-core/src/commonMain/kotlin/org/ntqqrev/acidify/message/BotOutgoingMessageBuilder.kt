@@ -121,6 +121,7 @@ class BotOutgoingMessageBuilder {
      * @param duration 视频时长（秒）
      * @param thumb 视频缩略图数据
      * @param thumbFormat 视频缩略图格式
+     * @param onProgress 视频上传进度回调，参数为已上传字节数和总字节数
      */
     fun video(
         raw: MediaSource,
@@ -128,7 +129,8 @@ class BotOutgoingMessageBuilder {
         height: Int,
         duration: Long,
         thumb: MediaSource,
-        thumbFormat: ImageFormat
+        thumbFormat: ImageFormat,
+        onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
     ) {
         segments.add(
             BotOutgoingSegment.Video(
@@ -137,7 +139,8 @@ class BotOutgoingMessageBuilder {
                 height,
                 duration,
                 thumb,
-                thumbFormat
+                thumbFormat,
+                onProgress,
             )
         )
     }
@@ -148,7 +151,8 @@ class BotOutgoingMessageBuilder {
         height: Int,
         duration: Long,
         thumb: ByteArray,
-        thumbFormat: ImageFormat
+        thumbFormat: ImageFormat,
+        onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
     ) = video(
         raw = raw.toMediaSource(),
         width = width,
@@ -156,6 +160,7 @@ class BotOutgoingMessageBuilder {
         duration = duration,
         thumb = thumb.toMediaSource(),
         thumbFormat = thumbFormat,
+        onProgress = onProgress,
     )
 
     /**

@@ -449,34 +449,38 @@ abstract class JsAbstractBot internal constructor(
         groupUin: Long,
         fileName: String,
         fileData: ByteArray,
-        parentFolderId: String = "/"
+        parentFolderId: String = "/",
+        onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
     ): Promise<String> = promise {
-        bot.uploadGroupFile(groupUin, fileName, fileData, parentFolderId)
+        bot.uploadGroupFile(groupUin, fileName, fileData, parentFolderId, onProgress)
     }
 
     fun uploadGroupFileFromSource(
         groupUin: Long,
         fileName: String,
         fileSource: MediaSource,
-        parentFolderId: String = "/"
+        parentFolderId: String = "/",
+        onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
     ): Promise<String> = promise {
-        bot.uploadGroupFile(groupUin, fileName, fileSource, parentFolderId)
+        bot.uploadGroupFile(groupUin, fileName, fileSource, parentFolderId, onProgress)
     }
 
     fun uploadPrivateFile(
         friendUin: Long,
         fileName: String,
-        fileData: ByteArray
+        fileData: ByteArray,
+        onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
     ): Promise<String> = promise {
-        bot.uploadPrivateFile(friendUin, fileName, fileData)
+        bot.uploadPrivateFile(friendUin, fileName, fileData, onProgress)
     }
 
     fun uploadPrivateFileFromSource(
         friendUin: Long,
         fileName: String,
-        fileSource: MediaSource
+        fileSource: MediaSource,
+        onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
     ): Promise<String> = promise {
-        bot.uploadPrivateFile(friendUin, fileName, fileSource)
+        bot.uploadPrivateFile(friendUin, fileName, fileSource, onProgress)
     }
 
     fun getPrivateFileDownloadUrl(

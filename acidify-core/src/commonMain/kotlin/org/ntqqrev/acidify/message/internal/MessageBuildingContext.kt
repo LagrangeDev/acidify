@@ -417,12 +417,14 @@ internal class MessageBuildingContext(
                 appId = if (scene == MessageScene.FRIEND) 1413 else 1415,
                 source = raw,
                 size = videoMetadata.size,
+                onProgress = onProgress,
             )
             if (!success) {
                 throw IllegalStateException("视频文件上传失败")
             }
         } else {
             logger.d { "uKey 为空，服务器可能已存在该视频，跳过上传" }
+            onProgress?.invoke(videoMetadata.size, videoMetadata.size)
         }
 
         if (uploadResp.subFileInfos.firstOrNull()?.uKey?.isNotEmpty() == true) {

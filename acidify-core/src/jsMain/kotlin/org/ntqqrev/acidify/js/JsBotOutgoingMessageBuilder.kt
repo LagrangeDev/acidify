@@ -69,9 +69,10 @@ class JsBotOutgoingMessageBuilder internal constructor(
         height: Int,
         duration: Long,
         thumb: ByteArray,
-        thumbFormat: ImageFormat
+        thumbFormat: ImageFormat,
+        onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
     ) {
-        underlying.video(raw, width, height, duration, thumb, thumbFormat)
+        underlying.video(raw, width, height, duration, thumb, thumbFormat, onProgress)
     }
 
     fun videoFromSource(
@@ -80,9 +81,10 @@ class JsBotOutgoingMessageBuilder internal constructor(
         height: Int,
         duration: Long,
         thumb: MediaSource,
-        thumbFormat: ImageFormat
+        thumbFormat: ImageFormat,
+        onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
     ) {
-        underlying.video(raw, width, height, duration, thumb, thumbFormat)
+        underlying.video(raw, width, height, duration, thumb, thumbFormat, onProgress)
     }
 
     fun forward(block: (JsBotForwardBlockBuilder) -> Unit) {

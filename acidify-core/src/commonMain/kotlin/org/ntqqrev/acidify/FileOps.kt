@@ -13,13 +13,15 @@ import org.ntqqrev.acidify.struct.BotGroupFileSystemList
  * @param fileName 文件名
  * @param fileSource 文件数据源
  * @param parentFolderId 父文件夹 ID，默认为根目录 `/`
+ * @param onProgress 上传进度回调，参数为已上传字节数和总字节数
  * @return 文件 ID
  */
 suspend fun AbstractBot.uploadGroupFile(
     groupUin: Long,
     fileName: String,
     fileSource: MediaSource,
-    parentFolderId: String = "/"
+    parentFolderId: String = "/",
+    onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
 ): String {
     val metadata = MediaSourceMetadata.from(fileSource)
     val uploadResp = client.callService(
@@ -47,8 +49,11 @@ suspend fun AbstractBot.uploadGroupFile(
             fileKey = uploadResp.fileKey,
             checkKey = uploadResp.checkKey,
             uploadIp = uploadResp.uploadIp,
-            uploadPort = uploadResp.uploadPort
+            uploadPort = uploadResp.uploadPort,
+            onProgress = onProgress,
         )
+    } else {
+        onProgress?.invoke(metadata.size, metadata.size)
     }
 
     client.callService(
@@ -66,18 +71,21 @@ suspend fun AbstractBot.uploadGroupFile(
  * @param fileName 文件名
  * @param fileData 文件原始字节数据
  * @param parentFolderId 父文件夹 ID，默认为根目录 `/`
+ * @param onProgress 上传进度回调，参数为已上传字节数和总字节数
  * @return 文件 ID
  */
 suspend fun AbstractBot.uploadGroupFile(
     groupUin: Long,
     fileName: String,
     fileData: ByteArray,
-    parentFolderId: String = "/"
+    parentFolderId: String = "/",
+    onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
 ): String = uploadGroupFile(
     groupUin = groupUin,
     fileName = fileName,
     fileSource = fileData.toMediaSource(),
     parentFolderId = parentFolderId,
+    onProgress = onProgress,
 )
 
 /**
@@ -85,12 +93,14 @@ suspend fun AbstractBot.uploadGroupFile(
  * @param friendUin 好友 QQ 号
  * @param fileName 文件名
  * @param fileSource 文件数据源
+ * @param onProgress 上传进度回调，参数为已上传字节数和总字节数
  * @return 文件 ID
  */
 suspend fun AbstractBot.uploadPrivateFile(
     friendUin: Long,
     fileName: String,
-    fileSource: MediaSource
+    fileSource: MediaSource,
+    onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
 ): String {
     val friendUid = getUidByUin(friendUin)
     val metadata = MediaSourceMetadata.from(fileSource)
@@ -122,8 +132,11 @@ suspend fun AbstractBot.uploadPrivateFile(
             fileTriSha1 = metadata.triSha1,
             fileId = uploadResp.fileId,
             uploadKey = uploadResp.uploadKey,
-            uploadIpAndPorts = uploadResp.ipAndPorts
+            uploadIpAndPorts = uploadResp.ipAndPorts,
+            onProgress = onProgress,
         )
+    } else {
+        onProgress?.invoke(metadata.size, metadata.size)
     }
 
     client.callService(
@@ -147,16 +160,19 @@ suspend fun AbstractBot.uploadPrivateFile(
  * @param friendUin 好友 QQ 号
  * @param fileName 文件名
  * @param fileData 文件完整字节数据
+ * @param onProgress 上传进度回调，参数为已上传字节数和总字节数
  * @return 文件 ID
  */
 suspend fun AbstractBot.uploadPrivateFile(
     friendUin: Long,
     fileName: String,
-    fileData: ByteArray
+    fileData: ByteArray,
+    onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
 ): String = uploadPrivateFile(
     friendUin = friendUin,
     fileName = fileName,
     fileSource = fileData.toMediaSource(),
+    onProgress = onProgress,
 )
 
 /**

@@ -33,6 +33,7 @@ internal class FlashTransferContext(client: AbstractClient) : AbstractContext(cl
         appId: Int,
         source: MediaSource,
         size: Long,
+        onProgress: ((Long, Long) -> Unit)? = null,
     ): Boolean {
         val chunkCount = ((size + CHUNK_SIZE - 1) / CHUNK_SIZE).toInt()
         val sha1StateList = mutableListOf<ByteArray>()
@@ -66,11 +67,13 @@ internal class FlashTransferContext(client: AbstractClient) : AbstractContext(cl
                     sha1StateList = sha1StateList,
                     body = uploadBuffer
                 )
-                val progress = (chunkStart + chunkLength) * 100L / size
+                val uploaded = (chunkStart + chunkLength).toLong()
+                val progress = uploaded * 100L / size
                 logger.d { "FlashTransfer 上传进度: $progress%" }
                 if (!success) {
                     return false
                 }
+                onProgress?.invoke(uploaded, size)
             }
         }
         return true
