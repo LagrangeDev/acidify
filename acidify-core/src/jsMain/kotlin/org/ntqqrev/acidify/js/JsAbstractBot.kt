@@ -11,6 +11,7 @@ import org.ntqqrev.acidify.common.UnsafeAcidifyApi
 import org.ntqqrev.acidify.event.*
 import org.ntqqrev.acidify.message.*
 import org.ntqqrev.acidify.struct.*
+import org.ntqqrev.acidify.struct.sync.*
 import kotlin.js.Promise
 import kotlin.reflect.KClass
 
@@ -129,6 +130,34 @@ abstract class JsAbstractBot internal constructor(
     }
 
     fun getPins(): Promise<BotPinnedChats> = promise { bot.getPins() }
+
+    fun syncInfo(
+        cursor: BotSyncCursor = BotSyncCursor(),
+        includePinned: Boolean = true,
+        includeOnlineDevices: Boolean = true,
+        timeoutMillis: Long = 15_000L,
+    ): Promise<BotInfoSyncResult> = promise {
+        bot.syncInfo(
+            cursor = cursor,
+            includePinned = includePinned,
+            includeOnlineDevices = includeOnlineDevices,
+            timeoutMillis = timeoutMillis,
+        )
+    }
+
+    fun batchSyncGroupMessages(
+        ranges: Array<BotGroupSyncRange>,
+        timeoutMillis: Long = 15_000L,
+    ): Promise<Array<BotSyncGroupMessages>> = promise {
+        bot.batchSyncGroupMessages(ranges.toList(), timeoutMillis).toTypedArray()
+    }
+
+    fun batchSyncFriendMessages(
+        ranges: Array<BotFriendSyncRange>,
+        timeoutMillis: Long = 15_000L,
+    ): Promise<Array<BotSyncFriendMessages>> = promise {
+        bot.batchSyncFriendMessages(ranges.toList(), timeoutMillis).toTypedArray()
+    }
 
     fun setFriendPin(friendUin: Long, isPinned: Boolean) = promise {
         bot.setFriendPin(friendUin, isPinned)

@@ -11,6 +11,7 @@ import org.ntqqrev.acidify.exception.ServiceException
 import org.ntqqrev.acidify.exception.UrlSignException
 import org.ntqqrev.acidify.internal.context.FlashTransferContext
 import org.ntqqrev.acidify.internal.context.HighwayContext
+import org.ntqqrev.acidify.internal.context.InfoSyncContext
 import org.ntqqrev.acidify.internal.context.PacketContext
 import org.ntqqrev.acidify.internal.context.TicketContext
 import org.ntqqrev.acidify.internal.proto.system.SsoSecureInfo
@@ -56,6 +57,7 @@ internal sealed class AbstractClient(
 
     val flashTransferContext = FlashTransferContext(this)
     val highwayContext = HighwayContext(this)
+    val infoSyncContext = InfoSyncContext(this)
     val packetContext = PacketContext(this)
     val ticketContext = TicketContext(this)
 
@@ -64,6 +66,7 @@ internal sealed class AbstractClient(
         ticketContext,
         highwayContext,
         flashTransferContext,
+        infoSyncContext,
     )
 
     protected val logger = loggerFactory(this)

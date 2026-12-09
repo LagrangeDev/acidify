@@ -10,13 +10,29 @@ import org.ntqqrev.acidify.common.MediaSource
 import org.ntqqrev.acidify.common.MediaSource.Companion.toMediaSource
 import org.ntqqrev.acidify.exception.WebApiException
 import org.ntqqrev.acidify.internal.json.MarketFacePackageJson
+import org.ntqqrev.acidify.internal.proto.message.action.SsoBatchGetC2cMsgReq
+import org.ntqqrev.acidify.internal.proto.message.action.SsoSyncGroupMsgReq
 import org.ntqqrev.acidify.internal.proto.misc.UserInfoKey
 import org.ntqqrev.acidify.internal.service.friend.FetchFriends
 import org.ntqqrev.acidify.internal.service.group.FetchGroupMembers
 import org.ntqqrev.acidify.internal.service.group.FetchGroups
+import org.ntqqrev.acidify.internal.service.message.BatchSyncFriendMessages
+import org.ntqqrev.acidify.internal.service.message.BatchSyncGroupMessages
 import org.ntqqrev.acidify.internal.service.system.*
 import org.ntqqrev.acidify.internal.util.MediaSourceMetadata
+import org.ntqqrev.acidify.message.BotIncomingMessage
+import org.ntqqrev.acidify.message.internal.parseMessage
 import org.ntqqrev.acidify.struct.*
+import org.ntqqrev.acidify.struct.sync.BotFriendSyncRange
+import org.ntqqrev.acidify.struct.sync.BotGroupSyncRange
+import org.ntqqrev.acidify.struct.sync.BotInfoSyncResult
+import org.ntqqrev.acidify.struct.sync.BotOnlineDevice
+import org.ntqqrev.acidify.struct.sync.BotSyncCursor
+import org.ntqqrev.acidify.struct.sync.BotSyncFriendMessages
+import org.ntqqrev.acidify.struct.sync.BotSyncFriendSession
+import org.ntqqrev.acidify.struct.sync.BotSyncGroupMessages
+import org.ntqqrev.acidify.struct.sync.BotSyncGroupNode
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.hours
 
 /**
@@ -41,6 +57,9 @@ internal suspend fun AbstractBot.completeOnline(preloadContacts: Boolean = false
     if (eventCollectJob?.isActive != true) eventCollectJob = launch {
         while (currentCoroutineContext().isActive) {
             val sso = client.pushChannel.receive()
+            if (client.infoSyncContext.handlePush(sso.command, sso.response)) {
+                continue
+            }
             val transformer = transformers[sso.command]
             if (transformer != null) {
                 try {
@@ -91,6 +110,7 @@ suspend fun AbstractBot.offline() = loginMutex.withLock {
     } finally {
         isLoggedIn = false
         withContext(NonCancellable) {
+            client.infoSyncContext.cancelAll()
             eventCollectJob?.cancelAndJoin()
             eventCollectJob = null
             faceDetailRefreshJob?.cancelAndJoin()
@@ -275,7 +295,8 @@ suspend fun AbstractBot.getCustomFaces(): List<BotCustomFace> = client.callServi
 /**
  * 获取收藏表情的直链 URL 列表
  */
-@Deprecated("请使用 getCustomFaces() 获取完整的 BotCustomFace 对象列表",
+@Deprecated(
+    "请使用 getCustomFaces() 获取完整的 BotCustomFace 对象列表",
     ReplaceWith("getCustomFaces().map { it.url }")
 )
 suspend fun AbstractBot.getCustomFaceUrl(): List<String> = getCustomFaces().map { it.url }
@@ -459,3 +480,364 @@ suspend fun AbstractBot.getCookies(domain: String) = mapOf(
  * 获取 CSRF Token。
  */
 suspend fun AbstractBot.getCsrfToken() = client.ticketContext.getCsrfToken()
+
+private const val SYNC_FLAG_PUSH_PARAMS = 0x001L
+private const val SYNC_FLAG_GROUP_NODES = 0x002L
+private const val SYNC_FLAG_GROUP_MSGS = 0x004L
+private const val SYNC_FLAG_C2C_MSGS = 0x008L
+private const val SYNC_FLAG_FRIEND_SEQ_AND_BUSI = 0x080L
+private const val SYNC_FLAG_TOP_INFOS = 0x200L
+private const val SYNC_FLAG_FIRST_VIEW_EXT = 0x400L
+
+/**
+ * 发起一次 RegisterProxy 信息与离线消息同步（`SsoInfoSync` + 聚合 `InfoSyncPush` / `PushParams`）。
+ *
+ * 不会把离线消息混入实时 [AbstractBot.eventFlow]；调用方可自行决定落库、会话排序与未读数校准逻辑，
+ * 并在落库完成后持久化返回的 [BotInfoSyncResult.cursor] 供下次增量同步使用。
+ *
+ * @param cursor 上次同步保存的游标；首次冷启动传默认 [BotSyncCursor]
+ * @param includePinned 是否同步服务端置顶会话（`InfoSyncPush` f12）
+ * @param includeOnlineDevices 是否请求多端在线设备与云端留存参数（`PushParams`）
+ * @param timeoutMillis 等待服务端推送分片聚合完成的超时时间（毫秒）
+ */
+suspend fun AbstractBot.syncInfo(
+    cursor: BotSyncCursor = BotSyncCursor(),
+    includePinned: Boolean = true,
+    includeOnlineDevices: Boolean = true,
+    timeoutMillis: Long = 15_000L,
+): BotInfoSyncResult = client.infoSyncContext.infoSyncMutex.withLock {
+    var syncFlag = SYNC_FLAG_GROUP_NODES or
+            SYNC_FLAG_GROUP_MSGS or
+            SYNC_FLAG_C2C_MSGS or
+            SYNC_FLAG_FRIEND_SEQ_AND_BUSI or
+            SYNC_FLAG_FIRST_VIEW_EXT
+    if (includeOnlineDevices) syncFlag = syncFlag or SYNC_FLAG_PUSH_PARAMS
+    if (includePinned) syncFlag = syncFlag or SYNC_FLAG_TOP_INFOS
+
+    val reqRandom = Random.nextInt(1, Int.MAX_VALUE)
+    val c2cCookieBytes = cursor.c2cCookie
+        ?.takeIf { it.isNotEmpty() }
+        ?.hexToByteArray()
+        ?: ByteArray(0)
+    val lastC2cCookieBytes = cursor.lastC2cCookie
+        ?.takeIf { it.isNotEmpty() }
+        ?.hexToByteArray()
+        ?: ByteArray(0)
+
+    val pending = client.infoSyncContext.registerInfoSync(reqRandom)
+    try {
+        val resp = client.callService(
+            SendInfoSync,
+            SendInfoSync.Req(
+                syncFlag = syncFlag,
+                reqRandom = reqRandom,
+                groupLastMsgTime = cursor.groupLastMsgTime,
+                c2cMsgCookie = c2cCookieBytes,
+                c2cLastMsgTime = cursor.c2cLastMsgTime,
+                lastC2cMsgCookie = lastC2cCookieBytes,
+                syncScene = 1L,
+            )
+        )
+
+        val acc = withTimeout(timeoutMillis) {
+            pending.done.await()
+        }
+
+        // 先用本次同步拿到的私聊 (uin, uid) 预热映射缓存
+        idMapQueryMutex.withLock {
+            acc.c2cUinPairs.forEach { pair ->
+                if (pair.peerUin > 0L && pair.peerUid.isNotEmpty()) {
+                    uin2uidMap[pair.peerUin] = pair.peerUid
+                    uid2uinMap[pair.peerUid] = pair.peerUin
+                }
+            }
+        }
+
+        // 群会话节点去重（保留最后收到的最新节点）
+        val groupNodeMap = linkedMapOf<Long, BotSyncGroupNode>()
+        acc.groupNodes.forEach { node ->
+            if (node.groupCode > 0L) {
+                groupNodeMap[node.groupCode] = BotSyncGroupNode(
+                    groupUin = node.groupCode,
+                    groupName = node.groupName,
+                    lastMsgSeq = node.msgSeq,
+                    totalSeq = node.totalSeq,
+                    lastMsgTime = node.msgTime,
+                    readSeq = node.readSeq,
+                    msgMask = GroupMsgMask.from(node.mask.toInt()),
+                    allMsgExpired = node.allMsgExpired,
+                    noFurtherMsgs = node.noFurtherMsgs,
+                    serviceMaxEventSeq = node.serviceMaxEventSeq,
+                    needCheckSeqOnOpen = node.needCheckSeqOnAioOpen,
+                )
+            }
+        }
+        val groupNodes = groupNodeMap.values.toList()
+
+        // 合并群首屏消息（同一个群可能跨分片出现）
+        val groupMessages = mergeGroupMsgItems(acc.groupMsgItems)
+
+        // 合并私聊会话与消息
+        val friendSessionMap = linkedMapOf<String, MutableFriendSession>()
+        acc.c2cUinPairs.forEach { pair ->
+            val key = pair.peerUid.ifEmpty { pair.peerUin.toString() }
+            val parsed = pair.messages.mapNotNull { parseMessage(it) }
+            val existing = friendSessionMap[key]
+            if (existing == null) {
+                friendSessionMap[key] = MutableFriendSession(
+                    peerUin = pair.peerUin,
+                    peerUid = pair.peerUid,
+                    lastMsgSeq = pair.lastMsgSeq,
+                    lastMsgTime = pair.lastMsgTime,
+                    lastReadSeq = pair.lastReadSeq,
+                    lastReadTime = pair.lastReadTime,
+                    isComplete = pair.isComplete != 0,
+                    c2cType = pair.c2cType,
+                    serviceType = pair.serviceType,
+                    messages = parsed.toMutableList(),
+                )
+            } else {
+                if (existing.peerUin == 0L && pair.peerUin > 0L) existing.peerUin = pair.peerUin
+                if (existing.peerUid.isEmpty() && pair.peerUid.isNotEmpty()) existing.peerUid = pair.peerUid
+                existing.lastMsgSeq = maxOf(existing.lastMsgSeq, pair.lastMsgSeq)
+                existing.lastMsgTime = maxOf(existing.lastMsgTime, pair.lastMsgTime)
+                existing.lastReadSeq = maxOf(existing.lastReadSeq, pair.lastReadSeq)
+                existing.lastReadTime = maxOf(existing.lastReadTime, pair.lastReadTime)
+                existing.isComplete = existing.isComplete && (pair.isComplete != 0)
+                existing.messages += parsed
+            }
+        }
+        val friendSessions = friendSessionMap.values.map { session ->
+            val deduped = session.messages
+                .distinctBy { it.sequence }
+                .sortedBy { it.sequence }
+            val resolvedUin = if (session.peerUin > 0L) {
+                session.peerUin
+            } else {
+                deduped.firstOrNull()?.peerUin ?: 0L
+            }
+            BotSyncFriendSession(
+                peerUin = resolvedUin,
+                peerUid = session.peerUid,
+                lastMsgSeq = session.lastMsgSeq,
+                lastMsgTime = session.lastMsgTime,
+                lastReadSeq = session.lastReadSeq,
+                lastReadTime = session.lastReadTime,
+                isComplete = session.isComplete,
+                c2cType = session.c2cType,
+                serviceType = session.serviceType,
+                messages = deduped,
+            )
+        }
+
+        // 解析置顶列表
+        val pinnedChats = acc.topInfos?.let { top ->
+            val friendUins = top.friends
+                .map { it.uid }
+                .filter { it.isNotEmpty() }
+                .map { uid -> async { runCatching { getUinByUid(uid) } } }
+                .awaitAll()
+                .mapNotNull { it.getOrNull() }
+            val groupUins = top.groups.map { it.groupUin }.filter { it > 0L }
+            BotPinnedChats(
+                friendUins = friendUins,
+                groupUins = groupUins,
+            )
+        }
+
+        // 解析在线设备
+        val onlineDevices = acc.onlineDevices.map { dev ->
+            BotOnlineDevice(
+                instanceId = dev.instanceId,
+                clientType = dev.clientType,
+                newClientType = dev.newClientType,
+                platformId = dev.platformId,
+                state = dev.state,
+                lockStatus = dev.lockStatus,
+                deviceName = dev.deviceName,
+                subInfo = dev.subInfo,
+            )
+        }
+
+        // 计算推进后的新游标
+        val nextC2cLastMsgTime = maxOf(
+            cursor.c2cLastMsgTime,
+            friendSessions.maxOfOrNull { it.lastMsgTime } ?: 0L,
+            friendSessions.flatMap { it.messages }.maxOfOrNull { it.timestamp } ?: 0L,
+        )
+        val nextGroupLastMsgTime = maxOf(
+            cursor.groupLastMsgTime,
+            groupNodes.maxOfOrNull { it.lastMsgTime } ?: 0L,
+            groupMessages.flatMap { it.messages }.maxOfOrNull { it.timestamp } ?: 0L,
+        )
+        val nextCursor = BotSyncCursor(
+            c2cCookie = acc.c2cMsgCookie?.toHexString() ?: cursor.c2cCookie,
+            lastC2cCookie = acc.lastC2cMsgCookie?.toHexString() ?: cursor.lastC2cCookie,
+            c2cLastMsgTime = nextC2cLastMsgTime,
+            groupLastMsgTime = nextGroupLastMsgTime,
+        )
+
+        BotInfoSyncResult(
+            cursor = nextCursor,
+            groupNodes = groupNodes,
+            groupMessages = groupMessages,
+            friendSessions = friendSessions,
+            pinnedChats = pinnedChats,
+            onlineDevices = onlineDevices,
+            suggestSyncInterval = resp.syncInterval,
+            groupReplenishLimit = resp.groupReplenishNum,
+            friendListSmallSeq = resp.friendListSmallSeq,
+            friendListBigSeq = resp.friendListBigSeq,
+            groupMsgStorageTime = acc.groupMsgStorageTime,
+        )
+    } finally {
+        client.infoSyncContext.unregisterInfoSync(pending)
+    }
+}
+
+/**
+ * 批量补拉多个群指定序列号区间的消息（`SsoSyncGroupMsg` + 聚合 `GroupMsgPush`）。
+ *
+ * @param ranges 需要补拉的群与 `[beginSeq, endSeq]` 区间列表
+ * @param timeoutMillis 等待 `GroupMsgPush` 推送完成的超时时间（毫秒）
+ */
+suspend fun AbstractBot.batchSyncGroupMessages(
+    ranges: List<BotGroupSyncRange>,
+    timeoutMillis: Long = 15_000L,
+): List<BotSyncGroupMessages> {
+    if (ranges.isEmpty()) return emptyList()
+    val reqRandom = Random.nextInt(1, Int.MAX_VALUE)
+    val pending = client.infoSyncContext.registerGroupSync(reqRandom)
+    try {
+        client.callService(
+            BatchSyncGroupMessages,
+            BatchSyncGroupMessages.Req(
+                items = ranges.map {
+                    SsoSyncGroupMsgReq.Item(
+                        groupCode = it.groupUin,
+                        beginSeq = it.beginSeq,
+                        endSeq = it.endSeq,
+                    )
+                },
+                reqRandom = reqRandom,
+            )
+        )
+        val rawItems = withTimeout(timeoutMillis) {
+            pending.done.await()
+        }
+        return mergeGroupMsgItems(rawItems)
+    } finally {
+        client.infoSyncContext.unregisterGroupSync(pending)
+    }
+}
+
+/**
+ * 批量补拉多个好友指定序列号区间的私聊消息（`SsoBatchGetC2cMsg` + 聚合 `C2cMsgPush`）。
+ *
+ * @param ranges 需要补拉的好友与 `[beginSeq, endSeq]` 区间列表
+ * @param timeoutMillis 等待 `C2cMsgPush` 推送完成的超时时间（毫秒）
+ */
+suspend fun AbstractBot.batchSyncFriendMessages(
+    ranges: List<BotFriendSyncRange>,
+    timeoutMillis: Long = 15_000L,
+): List<BotSyncFriendMessages> {
+    if (ranges.isEmpty()) return emptyList()
+    val resolvedItems = ranges.map { range ->
+        val uid = getUidByUin(range.friendUin)
+        range.friendUin to SsoBatchGetC2cMsgReq.Item(
+            peerUid = uid,
+            beginSeq = range.beginSeq,
+            endSeq = range.endSeq,
+        )
+    }
+    val uidToRequestedUin = resolvedItems.associate { (uin, item) -> item.peerUid to uin }
+
+    val reqRandom = Random.nextInt(1, Int.MAX_VALUE)
+    val pending = client.infoSyncContext.registerC2cSync(reqRandom)
+    try {
+        client.callService(
+            BatchSyncFriendMessages,
+            BatchSyncFriendMessages.Req(
+                items = resolvedItems.map { it.second },
+                reqRandom = reqRandom,
+            )
+        )
+        val rawItems = withTimeout(timeoutMillis) {
+            pending.done.await()
+        }
+        val grouped = linkedMapOf<String, MutableList<BotIncomingMessage>>()
+        rawItems.forEach { item ->
+            val parsed = item.messages.mapNotNull { parseMessage(it) }
+            val key = item.peerUid.ifEmpty { parsed.firstOrNull()?.peerUid.orEmpty() }
+            if (key.isNotEmpty()) {
+                grouped.getOrPut(key) { mutableListOf() } += parsed
+            }
+        }
+        return grouped.map { (peerUid, msgs) ->
+            val deduped = msgs.distinctBy { it.sequence }.sortedBy { it.sequence }
+            val peerUin = uidToRequestedUin[peerUid]
+                ?: deduped.firstOrNull()?.peerUin
+                ?: runCatching { getUinByUid(peerUid) }.getOrDefault(0L)
+            BotSyncFriendMessages(
+                peerUin = peerUin,
+                peerUid = peerUid,
+                messages = deduped,
+            )
+        }
+    } finally {
+        client.infoSyncContext.unregisterC2cSync(pending)
+    }
+}
+
+private fun AbstractBot.mergeGroupMsgItems(
+    rawItems: List<org.ntqqrev.acidify.internal.proto.system.InfoSyncPush.GroupMsgItem>,
+): List<BotSyncGroupMessages> {
+    val grouped = linkedMapOf<Long, MutableGroupBatch>()
+    rawItems.forEach { item ->
+        if (item.groupCode <= 0L) return@forEach
+        val parsed = item.messages.mapNotNull { parseMessage(it) }
+        val existing = grouped[item.groupCode]
+        if (existing == null) {
+            grouped[item.groupCode] = MutableGroupBatch(
+                groupUin = item.groupCode,
+                beginSeq = item.beginSeq,
+                endSeq = item.endSeq,
+                messages = parsed.toMutableList(),
+            )
+        } else {
+            if (item.beginSeq > 0L && (existing.beginSeq == 0L || item.beginSeq < existing.beginSeq)) {
+                existing.beginSeq = item.beginSeq
+            }
+            existing.endSeq = maxOf(existing.endSeq, item.endSeq)
+            existing.messages += parsed
+        }
+    }
+    return grouped.values.map { batch ->
+        BotSyncGroupMessages(
+            groupUin = batch.groupUin,
+            beginSeq = batch.beginSeq,
+            endSeq = batch.endSeq,
+            messages = batch.messages.distinctBy { it.sequence }.sortedBy { it.sequence },
+        )
+    }
+}
+
+private class MutableGroupBatch(
+    val groupUin: Long,
+    var beginSeq: Long,
+    var endSeq: Long,
+    val messages: MutableList<BotIncomingMessage>,
+)
+
+private class MutableFriendSession(
+    var peerUin: Long,
+    var peerUid: String,
+    var lastMsgSeq: Long,
+    var lastMsgTime: Long,
+    var lastReadSeq: Long,
+    var lastReadTime: Long,
+    var isComplete: Boolean,
+    val c2cType: Int,
+    val serviceType: Int,
+    val messages: MutableList<BotIncomingMessage>,
+)
