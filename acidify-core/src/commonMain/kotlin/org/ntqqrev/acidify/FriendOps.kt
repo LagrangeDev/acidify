@@ -22,6 +22,32 @@ suspend fun AbstractBot.sendFriendNudge(
 )
 
 /**
+ * 设置好友备注
+ * @param friendUin 好友 QQ 号
+ * @param remark 新的好友备注，传空字符串表示清空备注
+ */
+suspend fun AbstractBot.setFriendRemark(
+    friendUin: Long,
+    remark: String
+) = client.callService(
+    SetFriendRemark,
+    SetFriendRemark.Req(getUidByUin(friendUin), remark)
+)
+
+/**
+ * 设置好友分组
+ * @param friendUin 好友 QQ 号
+ * @param categoryId 目标分组 ID
+ */
+suspend fun AbstractBot.setFriendCategory(
+    friendUin: Long,
+    categoryId: Int
+) = client.callService(
+    SetFriendCategory,
+    SetFriendCategory.Req(getUidByUin(friendUin), categoryId)
+)
+
+/**
  * 给好友点赞
  * @param friendUin 好友 QQ 号
  * @param count 点赞次数（默认为 1）

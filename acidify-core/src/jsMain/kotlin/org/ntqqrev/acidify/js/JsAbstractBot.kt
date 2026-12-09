@@ -312,6 +312,14 @@ abstract class JsAbstractBot internal constructor(
         bot.sendProfileLike(friendUin, count)
     }
 
+    fun setFriendRemark(friendUin: Long, remark: String) = promise {
+        bot.setFriendRemark(friendUin, remark)
+    }
+
+    fun setFriendCategory(friendUin: Long, categoryId: Int) = promise {
+        bot.setFriendCategory(friendUin, categoryId)
+    }
+
     fun deleteFriend(friendUin: Long, block: Boolean = false) = promise {
         bot.deleteFriend(friendUin, block)
     }
