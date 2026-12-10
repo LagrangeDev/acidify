@@ -273,6 +273,10 @@ abstract class JsAbstractBot internal constructor(
         bot.getDownloadUrl(resourceId)
     }
 
+    fun getVideoThumbnailDownloadUrl(resourceId: String): Promise<String> = promise {
+        bot.getVideoThumbnailDownloadUrl(resourceId)
+    }
+
     fun getForwardedMessages(resId: String): Promise<Array<BotForwardedMessage>> = promise {
         bot.getForwardedMessages(resId).toTypedArray()
     }

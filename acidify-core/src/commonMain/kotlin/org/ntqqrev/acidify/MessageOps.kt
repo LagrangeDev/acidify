@@ -226,13 +226,7 @@ suspend fun AbstractBot.getGroupHistoryMessages(
     return BotHistoryMessages(messages, nextStartSeq)
 }
 
-/**
- * 获取给定资源 ID 的下载链接，支持图片、语音、视频。
- */
-suspend fun AbstractBot.getDownloadUrl(resourceId: String): String {
-    if (resourceId.startsWith("http://") || resourceId.startsWith("https://"))
-        return resourceId // direct URL
-
+private fun decodeFileId(resourceId: String): FileId {
     val actualLength = if (resourceId.length % 4 == 0) {
         resourceId.length
     } else {
@@ -242,12 +236,26 @@ suspend fun AbstractBot.getDownloadUrl(resourceId: String): String {
         .replace("-", "+")
         .replace("_", "/")
         .padEnd(actualLength, '=')
-    val fileIdDecoded = Base64.decode(normalizedBase64).pbDecode<FileId>()
+    return Base64.decode(normalizedBase64).pbDecode()
+}
+
+/**
+ * 获取给定资源 ID 的下载链接，支持图片、语音、视频及视频封面缩略图。
+ */
+suspend fun AbstractBot.getDownloadUrl(resourceId: String): String {
+    if (resourceId.startsWith("http://") || resourceId.startsWith("https://"))
+        return resourceId // direct URL
+
+    val fileIdDecoded = decodeFileId(resourceId)
     val appId = fileIdDecoded.appId
     val indexNode = IndexNode(
         fileUuid = resourceId,
         storeId = fileIdDecoded.storeId,
         ttl = fileIdDecoded.ttl,
+        subType = when (appId) {
+            1414, 1416 -> 100
+            else -> 0
+        },
     )
     return client.callService(
         when (appId) {
@@ -255,9 +263,38 @@ suspend fun AbstractBot.getDownloadUrl(resourceId: String): String {
             1403 -> RichMediaDownload.GroupRecord
             1406 -> RichMediaDownload.PrivateImage
             1407 -> RichMediaDownload.GroupImage
-            1413 -> RichMediaDownload.PrivateVideo
-            1415 -> RichMediaDownload.GroupVideo
+            1413, 1414 -> RichMediaDownload.PrivateVideo
+            1415, 1416 -> RichMediaDownload.GroupVideo
             else -> throw IllegalArgumentException("不支持的资源类型 $appId")
+        },
+        indexNode
+    )
+}
+
+/**
+ * 获取视频封面缩略图的下载链接。
+ *
+ * 既支持传入视频封面自身的 [BotIncomingSegment.Video.thumbFileId]（`appId` 为 `1414` / `1416`），
+ * 也支持在消息未携带独立封面 ID 时回退传入视频本体的 [BotIncomingSegment.Video.fileId]（`appId` 为 `1413` / `1415`），
+ * 均以 `IndexNode.subType = 100` 请求 NTV2 视频下载接口获取封面链接。
+ */
+suspend fun AbstractBot.getVideoThumbnailDownloadUrl(resourceId: String): String {
+    if (resourceId.startsWith("http://") || resourceId.startsWith("https://"))
+        return resourceId // direct URL
+
+    val fileIdDecoded = decodeFileId(resourceId)
+    val appId = fileIdDecoded.appId
+    val indexNode = IndexNode(
+        fileUuid = resourceId,
+        storeId = fileIdDecoded.storeId,
+        ttl = fileIdDecoded.ttl,
+        subType = 100,
+    )
+    return client.callService(
+        when (appId) {
+            1413, 1414 -> RichMediaDownload.PrivateVideo
+            1415, 1416 -> RichMediaDownload.GroupVideo
+            else -> throw IllegalArgumentException("不支持的视频资源类型 $appId")
         },
         indexNode
     )

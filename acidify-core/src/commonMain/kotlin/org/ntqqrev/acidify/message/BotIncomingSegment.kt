@@ -99,12 +99,14 @@ sealed class BotIncomingSegment {
      * @property duration 视频的时长（秒）
      * @property width 视频的宽度
      * @property height 视频的高度
+     * @property thumbFileId 视频封面缩略图的文件 ID，若消息中未携带独立封面 ID 则为 `null`
      */
     data class Video internal constructor(
         val fileId: String,
         val duration: Int,
         val width: Int,
         val height: Int,
+        val thumbFileId: String? = null,
     ) : BotIncomingSegment() {
         override fun toString(): String = "[视频 ${width}x${height} ${duration}s]"
     }

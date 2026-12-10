@@ -282,13 +282,17 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
             if (businessType != 11 && businessType != 21) return null
             ctx.consume()
             val msgInfo = common.pbElem.pbDecode<MsgInfo>()
-            val videoIndex = msgInfo.msgInfoBody.firstOrNull()?.index ?: return null
+            val videoIndex = (msgInfo.msgInfoBody.firstOrNull { it.index.subType == 0 }
+                ?: msgInfo.msgInfoBody.firstOrNull())?.index ?: return null
+            val thumbIndex = (msgInfo.msgInfoBody.firstOrNull { it.index.subType == 100 }
+                ?: msgInfo.msgInfoBody.firstOrNull { it.index.subType != 0 })?.index
             val videoInfo = videoIndex.info
             return BotIncomingSegment.Video(
                 fileId = videoIndex.fileUuid,
                 duration = videoInfo.time,
                 width = videoInfo.width,
                 height = videoInfo.height,
+                thumbFileId = thumbIndex?.fileUuid?.takeIf { it.isNotEmpty() },
             )
         }
     }
