@@ -31,6 +31,7 @@ val GetImplInfo = ApiEndpoint.GetImplInfo.define {
             "Mac" -> "macos"
             "AndroidPhone" -> "android_phone"
             "AndroidPad" -> "android_pad"
+            "Harmony" -> "harmony"
             else -> throw MilkyApiException(-400, "Unknown protocol OS: $protocolOs")
         },
         milkyVersion = milkyVersion,
