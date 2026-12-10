@@ -582,6 +582,9 @@ abstract class JsAbstractBot internal constructor(
     fun onFriendFileUpload(callback: (FriendFileUploadEvent) -> Unit) = subscribeTracking(callback)
     fun offFriendFileUpload(callback: (FriendFileUploadEvent) -> Unit) = tryUnsubscribe(callback)
 
+    fun onFriendMessageRead(callback: (FriendMessageReadEvent) -> Unit) = subscribeTracking(callback)
+    fun offFriendMessageRead(callback: (FriendMessageReadEvent) -> Unit) = tryUnsubscribe(callback)
+
     fun onFriendNudge(callback: (FriendNudgeEvent) -> Unit) = subscribeTracking(callback)
     fun offFriendNudge(callback: (FriendNudgeEvent) -> Unit) = tryUnsubscribe(callback)
 
@@ -614,6 +617,9 @@ abstract class JsAbstractBot internal constructor(
 
     fun onGroupMessageReaction(callback: (GroupMessageReactionEvent) -> Unit) = subscribeTracking(callback)
     fun offGroupMessageReaction(callback: (GroupMessageReactionEvent) -> Unit) = tryUnsubscribe(callback)
+
+    fun onGroupMessageRead(callback: (GroupMessageReadEvent) -> Unit) = subscribeTracking(callback)
+    fun offGroupMessageRead(callback: (GroupMessageReadEvent) -> Unit) = tryUnsubscribe(callback)
 
     fun onGroupMsgMaskChange(callback: (GroupMsgMaskChangeEvent) -> Unit) = subscribeTracking(callback)
     fun offGroupMsgMaskChange(callback: (GroupMsgMaskChangeEvent) -> Unit) = tryUnsubscribe(callback)

@@ -52,6 +52,7 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
             34 -> parseGroupMemberDecrease(bot, msgContent)
 
             0x210 -> when (contentHead.subType) {
+                8 -> parseFriendReadNotify(bot, msgContent)
                 35 -> parseFriendRequest(routingHead, msgContent)
                 290 -> parseFriendNudge(bot, routingHead, msgContent)
                 138, 139 -> parseFriendRecall(bot, contentHead.subType, msgContent)
@@ -60,6 +61,7 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
             }
 
             0x2DC -> when (contentHead.subType) {
+                1 -> parseGroupReadNotify(msgContent)
                 12 -> parseGroupMute(bot, msgContent)
                 20 -> parseGroupGrayTip(bot, msgContent)
                 21 -> parseGroupEssenceMessageChange(msgContent)
@@ -351,6 +353,33 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
         }
     }
 
+    private suspend fun parseFriendReadNotify(
+        bot: AbstractBot,
+        msgContent: ByteArray
+    ): List<AcidifyEvent> {
+        val content = msgContent.pbDecode<FriendReadNotify>()
+        return content.uinPairReadInfos.mapNotNull { info ->
+            if (info.aioType == 3 || info.aioType == 4 || info.peerUid.isEmpty()) {
+                return@mapNotNull null
+            }
+            if (info.lastReadSeq == 0L && info.lastReadTime == 0L) {
+                return@mapNotNull null
+            }
+            val userUin = runCatching { bot.getUinByUid(info.peerUid) }.onFailure {
+                if (it is CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                }
+            }.getOrNull() ?: return@mapNotNull null
+
+            FriendMessageReadEvent(
+                userUin = userUin,
+                userUid = info.peerUid,
+                readSeq = info.lastReadSeq,
+                readTime = info.lastReadTime,
+            )
+        }
+    }
+
     private fun parseFriendRequest(routingHead: RoutingHead, msgContent: ByteArray): List<AcidifyEvent> {
         val content = msgContent.pbDecode<FriendRequest>()
         val body = content.body ?: return emptyList()
@@ -486,6 +515,19 @@ internal object MsgPushTransformer : AbstractTransformer("trpc.msg.olpush.OlPush
 
             else -> emptyList()
         }
+    }
+
+    private fun parseGroupReadNotify(msgContent: ByteArray): List<AcidifyEvent> {
+        val content = msgContent.pbDecode<GroupReadNotify>()
+        if (content.groupUin == 0L || content.readSeq == 0L) {
+            return emptyList()
+        }
+        return listOf(
+            GroupMessageReadEvent(
+                groupUin = content.groupUin,
+                readSeq = content.readSeq,
+            )
+        )
     }
 
     private suspend fun parseGroupMute(bot: AbstractBot, msgContent: ByteArray): List<AcidifyEvent> {
