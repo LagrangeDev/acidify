@@ -74,6 +74,24 @@ data class AppInfo(
             ntLoginType = 1,
         )
 
+        val Linux_54395 = AppInfo(
+            os = "Linux",
+            kernel = "Linux",
+            vendorOs = "linux",
+            currentVersion = "3.2.35-54395",
+            miscBitmap = 32764,
+            ptVersion = "2.0.0",
+            ssoVersion = 19,
+            packageName = "com.tencent.qq",
+            wtLoginSdk = "nt.wtlogin.0.0.1",
+            appId = 1600001615,
+            subAppId = 537403759,
+            appClientVersion = 54395,
+            mainSigMap = 169742560,
+            subSigMap = 0,
+            ntLoginType = 1,
+        )
+
         val Mac_52194 = AppInfo(
             os = "Mac",
             kernel = "Darwin",
@@ -128,7 +146,7 @@ data class AppInfo(
             ntLoginType = 5,
         )
 
-        val Linux = Linux_39038
+        val Linux = Linux_54395
 
         val Mac = Mac_52892
 
