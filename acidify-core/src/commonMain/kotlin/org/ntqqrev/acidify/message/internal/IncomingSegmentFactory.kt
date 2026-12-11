@@ -25,7 +25,6 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
     companion object {
         val factories = listOf(
             Text,
-            Mention,
             Face,
             Reply,
             Image,
@@ -39,43 +38,48 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
         )
     }
 
-    object Text : IncomingSegmentFactory<BotIncomingSegment.Text> {
-        override fun tryParse(ctx: MessageParsingContext): BotIncomingSegment.Text? {
+    object Text : IncomingSegmentFactory<BotIncomingSegment> {
+        override fun tryParse(ctx: MessageParsingContext): BotIncomingSegment? {
             if (ctx.hasMarkdown) return null
-            val text = ctx.tryPeekType { text }
-                ?.takeIf { it.pbReserve.isEmpty() }
-                ?: return null
+            val text = ctx.tryPeekType { text } ?: return null
             ctx.consume()
+
+            if (text.pbReserve.isNotEmpty()) {
+                val attr = runCatching { text.pbReserve.pbDecode<TextResvAttr>() }.getOrNull()
+                if (attr != null) {
+                    if (ctx.scene != MessageScene.GROUP || text.attr6Buf.isNotEmpty()) {
+                        when (attr.atType) {
+                            1 -> return BotIncomingSegment.Mention( // Mention all
+                                uin = null,
+                                uid = null,
+                                name = text.textMsg,
+                            )
+
+                            2 -> return BotIncomingSegment.Mention( // specific user
+                                uin = attr.atMemberUin,
+                                uid = attr.atMemberUid,
+                                name = text.textMsg,
+                            )
+                        }
+                    }
+
+                    attr.urlRichInfo?.let { info ->
+                        return BotIncomingSegment.Text(
+                            text = text.textMsg,
+                            urlRichInfo = BotIncomingSegment.Text.UrlRichInfo(
+                                title = info.title,
+                                desc = info.desc,
+                                icon = info.icon,
+                                isDefaultPicture = info.isDefaultPicture,
+                            ),
+                        )
+                    }
+                }
+            }
 
             return BotIncomingSegment.Text(
-                text = text.textMsg
+                text = text.textMsg,
             )
-        }
-    }
-
-    object Mention : IncomingSegmentFactory<BotIncomingSegment.Mention> {
-        override fun tryParse(ctx: MessageParsingContext): BotIncomingSegment.Mention? {
-            if (ctx.hasMarkdown) return null
-            val at = ctx.tryPeekType { text }
-                ?.takeIf { it.attr6Buf.size >= 11 && it.pbReserve.isNotEmpty() }
-                ?: return null
-            ctx.consume()
-            val attr = at.pbReserve.pbDecode<TextResvAttr>()
-            return when (attr.atType) {
-                1 -> BotIncomingSegment.Mention( // Mention all
-                    uin = null,
-                    uid = null,
-                    name = at.textMsg
-                )
-
-                2 -> BotIncomingSegment.Mention( // specific user
-                    uin = attr.atMemberUin,
-                    uid = attr.atMemberUid,
-                    name = at.textMsg
-                )
-
-                else -> null
-            }
         }
     }
 

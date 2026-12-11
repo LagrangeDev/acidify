@@ -9,4 +9,13 @@ internal class TextResvAttr(
     @ProtoNumber(4) val atMemberUin: Long = 0L,
     @ProtoNumber(5) val atMemberTinyid: Long = 0L,
     @ProtoNumber(9) val atMemberUid: String = "",
-)
+    @ProtoNumber(14) val urlRichInfo: UrlRichInfo? = null,
+) {
+    @Serializable
+    internal class UrlRichInfo(
+        @ProtoNumber(1) val title: String = "",
+        @ProtoNumber(2) val desc: String = "",
+        @ProtoNumber(3) val icon: String = "",
+        @ProtoNumber(4) val isDefaultPicture: Boolean = false,
+    )
+}

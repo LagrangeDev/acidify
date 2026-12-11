@@ -10,11 +10,27 @@ sealed class BotIncomingSegment {
     /**
      * 文本消息段
      * @property text 文本内容
+     * @property urlRichInfo 链接预览富文本信息，仅在文本包含链接且服务端下发了预览信息时非空
      */
     data class Text internal constructor(
         val text: String,
+        val urlRichInfo: UrlRichInfo? = null,
     ) : BotIncomingSegment() {
         override fun toString(): String = text
+
+        /**
+         * 链接预览富文本信息
+         * @property title 链接标题
+         * @property desc 链接摘要描述
+         * @property icon 链接封面图 / 图标 URL
+         * @property isDefaultPicture 是否为默认封面图
+         */
+        data class UrlRichInfo internal constructor(
+            val title: String,
+            val desc: String,
+            val icon: String,
+            val isDefaultPicture: Boolean,
+        )
     }
 
     /**
