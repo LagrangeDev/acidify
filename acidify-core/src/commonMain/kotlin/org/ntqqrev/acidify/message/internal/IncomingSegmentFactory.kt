@@ -118,9 +118,7 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
                     val extra = common.pbElem.pbDecode<QBigFaceExtra>()
                     val faceId = extra.faceId
                     val detail = ctx.bot.faceDetailMap[faceId.toString()]
-                    if (ctx.hasNext()) {
-                        ctx.tryPeekType { text }?.let { ctx.skip() }
-                    }
+                    ctx.tryPeekType { text }?.let { ctx.skip() }
                     return BotIncomingSegment.Face(
                         faceId = faceId,
                         summary = "[${

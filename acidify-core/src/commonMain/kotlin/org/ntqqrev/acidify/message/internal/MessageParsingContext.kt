@@ -35,7 +35,8 @@ internal class MessageParsingContext(
 
     fun peek(): Elem = elems[currentIndex]
 
-    inline fun <T> tryPeekType(typeProvider: Elem.() -> T?): T? = peek().typeProvider()
+    inline fun <T> tryPeekType(typeProvider: Elem.() -> T?): T? =
+        if (hasNext()) peek().typeProvider() else null
 
     fun skip(count: Int = 1) {
         if (currentIndex + count > elems.size) {
