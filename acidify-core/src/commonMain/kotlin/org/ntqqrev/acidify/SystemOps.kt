@@ -123,7 +123,15 @@ suspend fun AbstractBot.offline() = loginMutex.withLock {
 /**
  * 通过 QQ 号获取用户信息。
  */
-suspend fun AbstractBot.fetchUserInfoByUin(uin: Long) = client.callService(FetchUserInfo.ByUin, uin)
+suspend fun AbstractBot.fetchUserInfoByUin(uin: Long): BotUserInfo {
+    val userInfo = client.callService(FetchUserInfo.ByUin, uin)
+    if (userInfo.avatarUrl.isNotEmpty()) {
+        avatarCacheMutex.withLock {
+            uin2avatarUrlMap[userInfo.uin.takeIf { it > 0L } ?: uin] = userInfo.avatarUrl
+        }
+    }
+    return userInfo
+}
 
 /**
  * 通过 uid 获取用户信息。
@@ -134,7 +142,35 @@ suspend fun AbstractBot.fetchUserInfoByUid(uid: String): BotUserInfo {
         uin2uidMap[userInfo.uin] = uid
         uid2uinMap[uid] = userInfo.uin
     }
+    if (userInfo.avatarUrl.isNotEmpty() && userInfo.uin > 0L) {
+        avatarCacheMutex.withLock {
+            uin2avatarUrlMap[userInfo.uin] = userInfo.avatarUrl
+        }
+    }
     return userInfo
+}
+
+/**
+ * 解析用户的混淆头像 URL（通过 `Oidb 0xfe1` key=101，带内存缓存）。
+ * 查询失败或无混淆头像时返回空字符串，绝不回退为含明文 QQ 号的直链。
+ */
+internal suspend fun AbstractBot.resolveObfuscatedAvatarUrl(uin: Long): String {
+    if (uin <= 0L) return ""
+    avatarCacheMutex.withLock { uin2avatarUrlMap[uin] }?.let { return it }
+    val url = try {
+        client.callService(FetchUserInfo.AvatarByUin, uin)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logger.w(e) { "获取用户 $uin 的混淆头像失败" }
+        ""
+    }
+    if (url.isNotEmpty()) {
+        avatarCacheMutex.withLock {
+            uin2avatarUrlMap[uin] = url
+        }
+    }
+    return url
 }
 
 /**
@@ -255,8 +291,9 @@ suspend fun AbstractBot.getUinByUid(uid: String): Long =
  * 若 [mayComeFromGroupUin] 非空且在缓存中未找到对应 uid，会尝试从该群的成员列表中查找；
  * 否则，会尝试从好友列表中查找。
  */
-suspend fun AbstractBot.getUidByUin(uin: Long, mayComeFromGroupUin: Long? = null) =
-    idMapQueryMutex.withLock { uin2uidMap[uin] } ?: run {
+suspend fun AbstractBot.getUidByUin(uin: Long, mayComeFromGroupUin: Long? = null): String {
+    if (uin == this.uin && uid.isNotEmpty()) return uid
+    return idMapQueryMutex.withLock { uin2uidMap[uin] } ?: run {
         if (mayComeFromGroupUin != null) {
             fetchGroupMembers(mayComeFromGroupUin)
         } else {
@@ -264,6 +301,7 @@ suspend fun AbstractBot.getUidByUin(uin: Long, mayComeFromGroupUin: Long? = null
         }
         idMapQueryMutex.withLock { uin2uidMap[uin] }
     } ?: throw NoSuchElementException("无法解析 uin $uin 对应的 uid")
+}
 
 /**
  * 刷新 [faceDetailMap]，从服务器获取最新的表情信息并更新内存缓存

@@ -27,13 +27,14 @@ suspend fun AbstractBot.sendFriendMessage(
     segments: List<BotOutgoingSegment>,
 ): BotOutgoingMessageResult {
     val friendUid = getUidByUin(friendUin)
-    val elems = MessageBuildingContext(
+    val buildingCtx = MessageBuildingContext(
         bot = this,
         scene = MessageScene.FRIEND,
         peerUin = friendUin,
         peerUid = friendUid,
         segments = segments,
-    ).build()
+    )
+    val elems = buildingCtx.build()
     val resp = client.callService(
         SendFriendMessage,
         SendFriendMessage.Req(
@@ -47,7 +48,7 @@ suspend fun AbstractBot.sendFriendMessage(
     if (resp.result != 0) {
         throw MessageSendException(resp.result, resp.errMsg)
     }
-    return BotOutgoingMessageResult(resp.sequence, resp.sendTime)
+    return BotOutgoingMessageResult(resp.sequence, resp.sendTime, buildingCtx.rootForwardResId)
 }
 
 /**
@@ -82,13 +83,14 @@ suspend fun AbstractBot.sendGroupMessage(
     random: Int = Random.nextInt(),
     segments: List<BotOutgoingSegment>,
 ): BotOutgoingMessageResult {
-    val elems = MessageBuildingContext(
+    val buildingCtx = MessageBuildingContext(
         bot = this,
         scene = MessageScene.GROUP,
         peerUin = groupUin,
         peerUid = groupUin.toString(),
         segments = segments,
-    ).build()
+    )
+    val elems = buildingCtx.build()
     val resp = client.callService(
         SendGroupMessage,
         SendGroupMessage.Req(
@@ -101,7 +103,7 @@ suspend fun AbstractBot.sendGroupMessage(
     if (resp.result != 0) {
         throw MessageSendException(resp.result, resp.errMsg)
     }
-    return BotOutgoingMessageResult(resp.sequence, resp.sendTime)
+    return BotOutgoingMessageResult(resp.sequence, resp.sendTime, buildingCtx.rootForwardResId)
 }
 
 /**

@@ -32,7 +32,15 @@ internal class FetchUserInfoResp(
         @Serializable
         internal class Properties(
             @ProtoNumber(1) val numberProps: Map<Int, Int> = emptyMap(),
-            @ProtoNumber(2) val stringProps: Map<Int, String> = emptyMap(),
+            @ProtoNumber(2) val bytesProps: Map<Int, ByteArray> = emptyMap(),
         )
     }
 }
+
+@Serializable
+internal class UserAvatarInfo(
+    @ProtoNumber(1) val status: Int = 0,
+    @ProtoNumber(3) val lastUpdateTimestamp: Int = 0,
+    @ProtoNumber(4) val faceFlag: Int = 0,
+    @ProtoNumber(5) val url: String = "",
+)

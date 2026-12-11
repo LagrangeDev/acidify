@@ -17,7 +17,7 @@ internal class ContentHead(
     @ProtoNumber(10) val autoReply: Int = 0,
     @ProtoNumber(11) val clientSequence: Long = 0L,
     @ProtoNumber(12) val msgUid: Long = 0L,
-    @ProtoNumber(15) val forwardExt: Forward = Forward(),
+    @ProtoNumber(15) val forwardExt: Forward? = null,
 ) {
     @Serializable
     internal class Forward(
@@ -26,5 +26,6 @@ internal class ContentHead(
         @ProtoNumber(3) val field3: Int = 0,
         @ProtoNumber(4) val unknownBase64: String = "",
         @ProtoNumber(5) val avatar: String = "",
+        @ProtoNumber(6) val field6: String = "",
     )
 }

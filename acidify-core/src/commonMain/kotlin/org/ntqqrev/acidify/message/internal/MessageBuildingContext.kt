@@ -6,7 +6,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.io.Buffer
 import kotlinx.io.readByteArray
 import kotlinx.serialization.json.Json
@@ -14,9 +16,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.ntqqrev.acidify.AbstractBot
+import org.ntqqrev.acidify.getFaceDetail
 import org.ntqqrev.acidify.getFriendHistoryMessages
 import org.ntqqrev.acidify.getGroupHistoryMessages
 import org.ntqqrev.acidify.getUidByUin
+import org.ntqqrev.acidify.resolveObfuscatedAvatarUrl
 import org.ntqqrev.acidify.internal.json.message.ForwardJsonPayload
 import org.ntqqrev.acidify.internal.json.message.lightAppJsonModule
 import org.ntqqrev.acidify.internal.proto.message.*
@@ -39,8 +43,11 @@ internal class MessageBuildingContext(
     val peerUin: Long,
     val peerUid: String,
     val segments: List<BotOutgoingSegment>,
-    private val nestedForwardCollector: NestedForwardCollector? = null
+    private val nestedForwardCollector: NestedForwardCollector? = null,
+    private val uploadSemaphore: Semaphore = Semaphore(4),
 ) {
+    var rootForwardResId: String? = null
+        private set
     internal class NestedForwardCollector {
         private val mutex = Mutex()
         private val items = linkedMapOf<String, List<CommonMessage>>()
@@ -74,24 +81,53 @@ internal class MessageBuildingContext(
     }
 
     fun BotOutgoingSegment.Mention.build() = addAsync {
+        val displayName = if (name.startsWith("@")) name else "@$name"
+        if (nestedForwardCollector != null) {
+            return@addAsync Elem(text = Text(textMsg = displayName))
+        }
+        val memberUid = if (uin != null) {
+            bot.getUidByUin(
+                uin = uin,
+                mayComeFromGroupUin = if (scene == MessageScene.GROUP) peerUin else null,
+            )
+        } else {
+            ""
+        }
         Elem(
             text = Text(
-                textMsg = "@$name",
+                textMsg = displayName,
                 pbReserve = TextResvAttr(
                     atType = if (uin == null) 1 else 2,
                     atMemberUin = uin ?: 0L,
-                    atMemberUid = if (uin != null) bot.getUidByUin(uin) else "",
+                    atMemberUid = memberUid,
                 ).pbEncode()
             )
         )
     }
 
     fun BotOutgoingSegment.Face.build() = addAsync {
+        val needsFaceDetail = (isLarge && (faceId == 5 || faceId >= 260)) || faceId >= 260
         val faceDetail = bot.faceDetailMap[faceId.toString()]
+            ?: if (needsFaceDetail) {
+                try {
+                    bot.getFaceDetail(faceId.toString())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            } else {
+                null
+            }
 
         when {
             isLarge && (faceId == 5 || faceId >= 260) -> {
-                requireNotNull(faceDetail) { "要发送的表情 ID 不存在: $faceId" }
+                if (faceDetail == null) {
+                    if (nestedForwardCollector != null) {
+                        return@addAsync Elem(text = Text(textMsg = "[表情]"))
+                    }
+                    throw IllegalArgumentException("要发送的表情 ID 不存在: $faceId")
+                }
                 Elem(
                     commonElem = CommonElem(
                         serviceType = 37,
@@ -111,7 +147,12 @@ internal class MessageBuildingContext(
             }
 
             faceId >= 260 -> {
-                requireNotNull(faceDetail) { "要发送的表情 ID 不存在: $faceId" }
+                if (faceDetail == null) {
+                    if (nestedForwardCollector != null) {
+                        return@addAsync Elem(text = Text(textMsg = "[表情]"))
+                    }
+                    throw IllegalArgumentException("要发送的表情 ID 不存在: $faceId")
+                }
                 Elem(
                     commonElem = CommonElem(
                         serviceType = 33,
@@ -130,6 +171,10 @@ internal class MessageBuildingContext(
     }
 
     fun BotOutgoingSegment.Reply.build() = addMultipleAsync {
+        if (nestedForwardCollector != null) {
+            logger.w { "合并转发内不支持引用原消息序列号，已忽略 Reply(seq=$sequence)" }
+            return@addMultipleAsync emptyList()
+        }
         val replied = when (scene) {
             MessageScene.FRIEND -> bot::getFriendHistoryMessages
             MessageScene.GROUP -> bot::getGroupHistoryMessages
@@ -203,257 +248,263 @@ internal class MessageBuildingContext(
     }
 
     fun BotOutgoingSegment.Image.build() = addMultipleAsync {
-        val metadata = MediaSourceMetadata.from(raw)
-        val imageMd5 = metadata.md5.toHexString()
-        val imageSha1 = metadata.sha1.toHexString()
+        uploadSemaphore.withPermit {
+            val metadata = MediaSourceMetadata.from(raw)
+            val imageMd5 = metadata.md5.toHexString()
+            val imageSha1 = metadata.sha1.toHexString()
 
-        val uploadResp = when (scene) {
-            MessageScene.FRIEND -> {
-                bot.client.callService(
-                    RichMediaUpload.PrivateImage,
-                    RichMediaUpload.ImageUploadRequest(
-                        imageSize = metadata.size,
-                        imageMd5 = imageMd5,
-                        imageSha1 = imageSha1,
-                        imageExt = ".${format.ext}",
-                        width = width,
-                        height = height,
-                        picFormat = format.underlying,
-                        subType = subType.underlying,
-                        textSummary = summary
+            val uploadResp = when (scene) {
+                MessageScene.FRIEND -> {
+                    bot.client.callService(
+                        RichMediaUpload.PrivateImage,
+                        RichMediaUpload.ImageUploadRequest(
+                            imageSize = metadata.size,
+                            imageMd5 = imageMd5,
+                            imageSha1 = imageSha1,
+                            imageExt = ".${format.ext}",
+                            width = width,
+                            height = height,
+                            picFormat = format.underlying,
+                            subType = subType.underlying,
+                            textSummary = summary
+                        )
                     )
-                )
+                }
+
+                MessageScene.GROUP -> {
+                    bot.client.callService(
+                        RichMediaUpload.GroupImage,
+                        RichMediaUpload.ImageUploadRequest(
+                            imageSize = metadata.size,
+                            imageMd5 = imageMd5,
+                            imageSha1 = imageSha1,
+                            imageExt = ".${format.ext}",
+                            width = width,
+                            height = height,
+                            picFormat = format.underlying,
+                            subType = subType.underlying,
+                            textSummary = summary,
+                            groupUin = peerUin
+                        )
+                    )
+                }
+
+                else -> throw IllegalArgumentException("不支持的消息场景: $scene")
             }
 
-            MessageScene.GROUP -> {
-                bot.client.callService(
-                    RichMediaUpload.GroupImage,
-                    RichMediaUpload.ImageUploadRequest(
-                        imageSize = metadata.size,
-                        imageMd5 = imageMd5,
-                        imageSha1 = imageSha1,
-                        imageExt = ".${format.ext}",
-                        width = width,
-                        height = height,
-                        picFormat = format.underlying,
-                        subType = subType.underlying,
-                        textSummary = summary,
-                        groupUin = peerUin
-                    )
+            if (uploadResp.uKey.isNotEmpty()) {
+                bot.client.highwayContext.uploadImage(
+                    imageSource = raw,
+                    imageSize = metadata.size,
+                    imageMd5 = metadata.md5,
+                    imageSha1 = metadata.sha1,
+                    uploadResp = uploadResp,
+                    messageScene = scene
                 )
+            } else {
+                logger.d { "uKey 为空，服务器可能已存在该图片，跳过上传" }
             }
 
-            else -> throw IllegalArgumentException("不支持的消息场景: $scene")
-        }
+            val msgInfoBuf = uploadResp.msgInfoBuf
+            val businessType = when (scene) {
+                MessageScene.FRIEND -> 10
+                MessageScene.GROUP -> 20
+                MessageScene.TEMP -> throw IllegalArgumentException("不支持的消息场景: $scene")
+            }
 
-        if (uploadResp.uKey.isNotEmpty()) {
-            bot.client.highwayContext.uploadImage(
-                imageSource = raw,
-                imageSize = metadata.size,
-                imageMd5 = metadata.md5,
-                imageSha1 = metadata.sha1,
-                uploadResp = uploadResp,
-                messageScene = scene
-            )
-        } else {
-            logger.d { "uKey 为空，服务器可能已存在该图片，跳过上传" }
-        }
+            buildList {
+                when (scene) {
+                    MessageScene.FRIEND -> add(
+                        Elem(
+                            notOnlineImage = uploadResp.compatQMsg
+                        )
+                    )
 
-        val msgInfoBuf = uploadResp.msgInfoBuf
-        val businessType = when (scene) {
-            MessageScene.FRIEND -> 10
-            MessageScene.GROUP -> 20
-            MessageScene.TEMP -> throw IllegalArgumentException("不支持的消息场景: $scene")
-        }
+                    MessageScene.GROUP -> add(
+                        Elem(
+                            customFace = uploadResp.compatQMsg
+                        )
+                    )
 
-        buildList {
-            when (scene) {
-                MessageScene.FRIEND -> add(
+                    MessageScene.TEMP -> {}
+                }
+
+                add(
                     Elem(
-                        notOnlineImage = uploadResp.compatQMsg
+                        commonElem = CommonElem(
+                            serviceType = 48,
+                            pbElem = msgInfoBuf,
+                            businessType = businessType,
+                        )
                     )
                 )
-
-                MessageScene.GROUP -> add(
-                    Elem(
-                        customFace = uploadResp.compatQMsg
-                    )
-                )
-
-                MessageScene.TEMP -> {}
             }
-
-            add(
-                Elem(
-                    commonElem = CommonElem(
-                        serviceType = 48,
-                        pbElem = msgInfoBuf,
-                        businessType = businessType,
-                    )
-                )
-            )
         }
     }
 
     fun BotOutgoingSegment.Record.build() = addAsync {
-        val metadata = MediaSourceMetadata.from(rawSilk)
-        val recordMd5 = metadata.md5.toHexString()
-        val recordSha1 = metadata.sha1.toHexString()
+        uploadSemaphore.withPermit {
+            val metadata = MediaSourceMetadata.from(rawSilk)
+            val recordMd5 = metadata.md5.toHexString()
+            val recordSha1 = metadata.sha1.toHexString()
 
-        val uploadResp = when (scene) {
-            MessageScene.FRIEND -> {
-                bot.client.callService(
-                    RichMediaUpload.PrivateRecord,
-                    RichMediaUpload.RecordUploadRequest(
-                        audioSize = metadata.size,
-                        audioMd5 = recordMd5,
-                        audioSha1 = recordSha1,
-                        audioDuration = duration.toInt()
+            val uploadResp = when (scene) {
+                MessageScene.FRIEND -> {
+                    bot.client.callService(
+                        RichMediaUpload.PrivateRecord,
+                        RichMediaUpload.RecordUploadRequest(
+                            audioSize = metadata.size,
+                            audioMd5 = recordMd5,
+                            audioSha1 = recordSha1,
+                            audioDuration = duration.toInt()
+                        )
                     )
-                )
+                }
+
+                MessageScene.GROUP -> {
+                    bot.client.callService(
+                        RichMediaUpload.GroupRecord,
+                        RichMediaUpload.RecordUploadRequest(
+                            audioSize = metadata.size,
+                            audioMd5 = recordMd5,
+                            audioSha1 = recordSha1,
+                            audioDuration = duration.toInt(),
+                            groupUin = peerUin
+                        )
+                    )
+                }
+
+                else -> throw IllegalArgumentException("不支持的消息场景: $scene")
             }
 
-            MessageScene.GROUP -> {
-                bot.client.callService(
-                    RichMediaUpload.GroupRecord,
-                    RichMediaUpload.RecordUploadRequest(
-                        audioSize = metadata.size,
-                        audioMd5 = recordMd5,
-                        audioSha1 = recordSha1,
-                        audioDuration = duration.toInt(),
-                        groupUin = peerUin
-                    )
+            if (uploadResp.uKey.isNotEmpty()) {
+                bot.client.highwayContext.uploadRecord(
+                    recordSource = rawSilk,
+                    recordSize = metadata.size,
+                    recordMd5 = metadata.md5,
+                    recordSha1 = metadata.sha1,
+                    uploadResp = uploadResp,
+                    messageScene = scene
                 )
+            } else {
+                logger.d { "uKey 为空，服务器可能已存在该语音，跳过上传" }
             }
 
-            else -> throw IllegalArgumentException("不支持的消息场景: $scene")
-        }
+            val msgInfoBuf = uploadResp.msgInfoBuf
+            val businessType = when (scene) {
+                MessageScene.FRIEND -> 12
+                MessageScene.GROUP -> 22
+                MessageScene.TEMP -> throw IllegalArgumentException("不支持的消息场景: $scene")
+            }
 
-        if (uploadResp.uKey.isNotEmpty()) {
-            bot.client.highwayContext.uploadRecord(
-                recordSource = rawSilk,
-                recordSize = metadata.size,
-                recordMd5 = metadata.md5,
-                recordSha1 = metadata.sha1,
-                uploadResp = uploadResp,
-                messageScene = scene
+            Elem(
+                commonElem = CommonElem(
+                    serviceType = 48,
+                    pbElem = msgInfoBuf,
+                    businessType = businessType,
+                )
             )
-        } else {
-            logger.d { "uKey 为空，服务器可能已存在该语音，跳过上传" }
         }
-
-        val msgInfoBuf = uploadResp.msgInfoBuf
-        val businessType = when (scene) {
-            MessageScene.FRIEND -> 12
-            MessageScene.GROUP -> 22
-            MessageScene.TEMP -> throw IllegalArgumentException("不支持的消息场景: $scene")
-        }
-
-        Elem(
-            commonElem = CommonElem(
-                serviceType = 48,
-                pbElem = msgInfoBuf,
-                businessType = businessType,
-            )
-        )
     }
 
     fun BotOutgoingSegment.Video.build() = addAsync {
-        val videoMetadata = MediaSourceMetadata.from(raw)
-        val thumbMetadata = MediaSourceMetadata.from(thumb)
-        val videoMd5 = videoMetadata.md5.toHexString()
-        val videoSha1 = videoMetadata.sha1.toHexString()
+        uploadSemaphore.withPermit {
+            val videoMetadata = MediaSourceMetadata.from(raw)
+            val thumbMetadata = MediaSourceMetadata.from(thumb)
+            val videoMd5 = videoMetadata.md5.toHexString()
+            val videoSha1 = videoMetadata.sha1.toHexString()
 
-        val thumbMd5 = thumbMetadata.md5.toHexString()
-        val thumbSha1 = thumbMetadata.sha1.toHexString()
+            val thumbMd5 = thumbMetadata.md5.toHexString()
+            val thumbSha1 = thumbMetadata.sha1.toHexString()
 
-        val uploadResp = when (scene) {
-            MessageScene.FRIEND -> {
-                bot.client.callService(
-                    RichMediaUpload.PrivateVideo,
-                    RichMediaUpload.VideoUploadRequest(
-                        videoSize = videoMetadata.size,
-                        videoMd5 = videoMd5,
-                        videoSha1 = videoSha1,
-                        videoWidth = width,
-                        videoHeight = height,
-                        videoDuration = duration.toInt(),
-                        thumbnailSize = thumbMetadata.size,
-                        thumbnailMd5 = thumbMd5,
-                        thumbnailSha1 = thumbSha1,
-                        thumbnailExt = thumbFormat.ext,
-                        thumbnailPicFormat = thumbFormat.underlying
+            val uploadResp = when (scene) {
+                MessageScene.FRIEND -> {
+                    bot.client.callService(
+                        RichMediaUpload.PrivateVideo,
+                        RichMediaUpload.VideoUploadRequest(
+                            videoSize = videoMetadata.size,
+                            videoMd5 = videoMd5,
+                            videoSha1 = videoSha1,
+                            videoWidth = width,
+                            videoHeight = height,
+                            videoDuration = duration.toInt(),
+                            thumbnailSize = thumbMetadata.size,
+                            thumbnailMd5 = thumbMd5,
+                            thumbnailSha1 = thumbSha1,
+                            thumbnailExt = thumbFormat.ext,
+                            thumbnailPicFormat = thumbFormat.underlying
+                        )
                     )
-                )
-            }
+                }
 
-            MessageScene.GROUP -> {
-                bot.client.callService(
-                    RichMediaUpload.GroupVideo,
-                    RichMediaUpload.VideoUploadRequest(
-                        videoSize = videoMetadata.size,
-                        videoMd5 = videoMd5,
-                        videoSha1 = videoSha1,
-                        videoWidth = width,
-                        videoHeight = height,
-                        videoDuration = duration.toInt(),
-                        thumbnailSize = thumbMetadata.size,
-                        thumbnailMd5 = thumbMd5,
-                        thumbnailSha1 = thumbSha1,
-                        thumbnailExt = thumbFormat.ext,
-                        thumbnailPicFormat = thumbFormat.underlying,
-                        groupUin = peerUin
+                MessageScene.GROUP -> {
+                    bot.client.callService(
+                        RichMediaUpload.GroupVideo,
+                        RichMediaUpload.VideoUploadRequest(
+                            videoSize = videoMetadata.size,
+                            videoMd5 = videoMd5,
+                            videoSha1 = videoSha1,
+                            videoWidth = width,
+                            videoHeight = height,
+                            videoDuration = duration.toInt(),
+                            thumbnailSize = thumbMetadata.size,
+                            thumbnailMd5 = thumbMd5,
+                            thumbnailSha1 = thumbSha1,
+                            thumbnailExt = thumbFormat.ext,
+                            thumbnailPicFormat = thumbFormat.underlying,
+                            groupUin = peerUin
+                        )
                     )
+                }
+
+                else -> throw IllegalArgumentException("不支持的消息场景: $scene")
+            }
+
+            if (uploadResp.uKey.isNotEmpty()) {
+                // TODO: fix highway here
+                val success = bot.client.flashTransferContext.uploadFile(
+                    uKey = uploadResp.uKey,
+                    appId = if (scene == MessageScene.FRIEND) 1413 else 1415,
+                    source = raw,
+                    size = videoMetadata.size,
+                    onProgress = onProgress,
                 )
+                if (!success) {
+                    throw IllegalStateException("视频文件上传失败")
+                }
+            } else {
+                logger.d { "uKey 为空，服务器可能已存在该视频，跳过上传" }
+                onProgress?.invoke(videoMetadata.size, videoMetadata.size)
             }
 
-            else -> throw IllegalArgumentException("不支持的消息场景: $scene")
-        }
-
-        if (uploadResp.uKey.isNotEmpty()) {
-            // TODO: fix highway here
-            val success = bot.client.flashTransferContext.uploadFile(
-                uKey = uploadResp.uKey,
-                appId = if (scene == MessageScene.FRIEND) 1413 else 1415,
-                source = raw,
-                size = videoMetadata.size,
-                onProgress = onProgress,
-            )
-            if (!success) {
-                throw IllegalStateException("视频文件上传失败")
+            if (uploadResp.subFileInfos.firstOrNull()?.uKey?.isNotEmpty() == true) {
+                bot.client.highwayContext.uploadVideoThumbnail(
+                    thumbnailSource = thumb,
+                    thumbnailSize = thumbMetadata.size,
+                    thumbnailMd5 = thumbMetadata.md5,
+                    thumbnailSha1 = thumbMetadata.sha1,
+                    uploadResp = uploadResp,
+                    messageScene = scene
+                )
+            } else {
+                logger.d { "视频缩略图 uKey 为空，服务器可能已存在该缩略图，跳过上传" }
             }
-        } else {
-            logger.d { "uKey 为空，服务器可能已存在该视频，跳过上传" }
-            onProgress?.invoke(videoMetadata.size, videoMetadata.size)
-        }
 
-        if (uploadResp.subFileInfos.firstOrNull()?.uKey?.isNotEmpty() == true) {
-            bot.client.highwayContext.uploadVideoThumbnail(
-                thumbnailSource = thumb,
-                thumbnailSize = thumbMetadata.size,
-                thumbnailMd5 = thumbMetadata.md5,
-                thumbnailSha1 = thumbMetadata.sha1,
-                uploadResp = uploadResp,
-                messageScene = scene
+            val msgInfoBuf = uploadResp.msgInfoBuf
+            val businessType = when (scene) {
+                MessageScene.FRIEND -> 11
+                MessageScene.GROUP -> 21
+                MessageScene.TEMP -> throw IllegalArgumentException("不支持的消息场景: $scene")
+            }
+
+            Elem(
+                commonElem = CommonElem(
+                    serviceType = 48,
+                    pbElem = msgInfoBuf,
+                    businessType = businessType,
+                )
             )
-        } else {
-            logger.d { "视频缩略图 uKey 为空，服务器可能已存在该缩略图，跳过上传" }
         }
-
-        val msgInfoBuf = uploadResp.msgInfoBuf
-        val businessType = when (scene) {
-            MessageScene.FRIEND -> 11
-            MessageScene.GROUP -> 21
-            MessageScene.TEMP -> throw IllegalArgumentException("不支持的消息场景: $scene")
-        }
-
-        Elem(
-            commonElem = CommonElem(
-                serviceType = 48,
-                pbElem = msgInfoBuf,
-                businessType = businessType,
-            )
-        )
     }
 
     fun BotOutgoingSegment.Forward.build() = addAsync {
@@ -480,7 +531,9 @@ internal class MessageBuildingContext(
                     messages = commonMessages,
                     nestedForwardTrace = collector.snapshot(),
                 )
-            )
+            ).also {
+                rootForwardResId = it
+            }
         } else {
             collector.put(uuid, commonMessages)
             ""
@@ -583,6 +636,7 @@ internal class MessageBuildingContext(
         val nodes: List<BotOutgoingSegment.Forward.Node>,
         private val nestedForwardCollector: NestedForwardCollector,
     ) {
+        private val nodeSemaphore = Semaphore(4)
         private val commonMsgList = mutableListOf<suspend () -> CommonMessage>()
 
         private fun addAsync(elem: suspend () -> CommonMessage) {
@@ -590,67 +644,97 @@ internal class MessageBuildingContext(
         }
 
         fun BotOutgoingSegment.Forward.Node.build() = addAsync {
-            val subCtx = MessageBuildingContext(
-                bot = ctx.bot,
-                scene = ctx.scene,
-                peerUin = ctx.peerUin,
-                peerUid = ctx.peerUid,
-                segments = segments,
-                nestedForwardCollector = nestedForwardCollector,
-            )
-            val subElems = subCtx.build()
-            val fakeSequence = Random.nextInt(1000000, 9999999).toLong()
-            val fromUid = try {
-                ctx.bot.getUidByUin(
-                    uin = senderUin,
-                    mayComeFromGroupUin = if (ctx.scene == MessageScene.GROUP) ctx.peerUin else null,
+            nodeSemaphore.withPermit {
+                val subCtx = MessageBuildingContext(
+                    bot = ctx.bot,
+                    scene = ctx.scene,
+                    peerUin = ctx.peerUin,
+                    peerUid = ctx.peerUid,
+                    segments = segments,
+                    nestedForwardCollector = nestedForwardCollector,
+                    uploadSemaphore = ctx.uploadSemaphore,
                 )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                ""
-            }
-            CommonMessage(
-                routingHead = RoutingHead(
-                    fromUin = senderUin,
-                    fromUid = fromUid,
-                    toUid = if (ctx.scene == MessageScene.FRIEND) ctx.bot.uid else "",
-                    commonC2C = if (ctx.scene == MessageScene.FRIEND) {
-                        RoutingHead.CommonC2C(name = senderName)
-                    } else {
-                        null
-                    },
-                    group = if (ctx.scene == MessageScene.GROUP) {
-                        RoutingHead.CommonGroup(
-                            groupCode = ctx.peerUin,
-                            groupCard = senderName,
-                            groupCardType = 2,
+                val subElems = subCtx.build()
+                val fakeSequence = Random.nextInt(1000000, 9999999).toLong()
+                val explicitAvatarUrl = avatarUrl?.takeIf { it.isNotEmpty() }
+                val fromUid = when {
+                    !senderUid.isNullOrEmpty() -> senderUid
+                    explicitAvatarUrl != null -> ""
+                    senderUin > 0L -> try {
+                        ctx.bot.getUidByUin(
+                            uin = senderUin,
+                            mayComeFromGroupUin = sourceGroupUin
+                                ?: if (ctx.scene == MessageScene.GROUP) ctx.peerUin else null,
                         )
-                    } else {
-                        null
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        ""
                     }
-                ),
-                contentHead = ContentHead(
-                    type = when (ctx.scene) {
-                        MessageScene.FRIEND -> 166
-                        MessageScene.GROUP -> 82
-                        MessageScene.TEMP -> 141
-                    },
-                    random = Random.nextInt(1, Int.MAX_VALUE),
-                    sequence = fakeSequence,
-                    time = timestamp,
-                    pkgNum = 1,
-                    clientSequence = fakeSequence,
-                    msgUid = Random.nextLong(1000000000000, 9999999999999),
-                    forwardExt = ContentHead.Forward(
+
+                    else -> ""
+                }
+                val forwardExt = when {
+                    explicitAvatarUrl != null -> ContentHead.Forward(
                         field3 = 2,
-                        avatar = "https://q.qlogo.cn/headimg_dl?dst_uin=$senderUin&spec=640&img_type=jpg"
+                        avatar = explicitAvatarUrl,
+                    )
+
+                    fromUid.isNotEmpty() -> ContentHead.Forward()
+
+                    senderUin > 0L -> {
+                        val obfuscatedAvatar = ctx.bot.resolveObfuscatedAvatarUrl(senderUin)
+                        if (obfuscatedAvatar.isNotEmpty()) {
+                            ContentHead.Forward(
+                                field3 = 2,
+                                avatar = obfuscatedAvatar,
+                            )
+                        } else {
+                            ContentHead.Forward()
+                        }
+                    }
+
+                    else -> ContentHead.Forward()
+                }
+                CommonMessage(
+                    routingHead = RoutingHead(
+                        fromUin = 0L,
+                        fromUid = fromUid,
+                        toUid = if (ctx.scene == MessageScene.FRIEND) ctx.bot.uid else "",
+                        commonC2C = if (ctx.scene == MessageScene.FRIEND) {
+                            RoutingHead.CommonC2C(name = senderName)
+                        } else {
+                            null
+                        },
+                        group = if (ctx.scene == MessageScene.GROUP) {
+                            RoutingHead.CommonGroup(
+                                groupCode = ctx.peerUin,
+                                groupCard = senderName,
+                                groupCardType = 2,
+                            )
+                        } else {
+                            null
+                        }
                     ),
-                ),
-                messageBody = MessageBody(
-                    richText = RichText(elems = subElems)
-                ),
-            )
+                    contentHead = ContentHead(
+                        type = when (ctx.scene) {
+                            MessageScene.FRIEND -> 166
+                            MessageScene.GROUP -> 82
+                            MessageScene.TEMP -> 141
+                        },
+                        random = Random.nextInt(1, Int.MAX_VALUE),
+                        sequence = fakeSequence,
+                        time = timestamp,
+                        pkgNum = 1,
+                        clientSequence = fakeSequence,
+                        msgUid = Random.nextLong(1000000000000, 9999999999999),
+                        forwardExt = forwardExt,
+                    ),
+                    messageBody = MessageBody(
+                        richText = RichText(elems = subElems)
+                    ),
+                )
+            }
         }
 
         suspend fun build(): List<CommonMessage> {

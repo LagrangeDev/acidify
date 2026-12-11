@@ -37,12 +37,18 @@ class JsBotForwardBlockBuilder internal constructor(
         senderUin: Long,
         senderName: String,
         block: (JsBotOutgoingMessageBuilder) -> Unit,
-        timestamp: Long = Clock.System.now().epochSeconds
+        timestamp: Long = Clock.System.now().epochSeconds,
+        senderUid: String? = null,
+        avatarUrl: String? = null,
+        sourceGroupUin: Long? = null,
     ) {
         underlying.node(
-            senderUin,
-            senderName,
-            timestamp,
+            senderUin = senderUin,
+            senderName = senderName,
+            timestamp = timestamp,
+            senderUid = senderUid,
+            avatarUrl = avatarUrl,
+            sourceGroupUin = sourceGroupUin,
         ) {
             val b = JsBotOutgoingMessageBuilder(this)
             block(b)

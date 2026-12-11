@@ -192,26 +192,35 @@ class BotOutgoingMessageBuilder {
         var prompt: String? = null
 
         /**
-         * 添加一个伪造合并转发消息
-         * @param senderUin 该消息的发送者 QQ 号
+         * 添加一条合并转发消息节点
+         * @param senderUin 该消息的发送者 QQ 号（无法获取或需隐私匿名时可传 `0L`）
          * @param senderName 该消息的发送者昵称
-         * @param timestamp 该消息的 Unix 事件戳（秒）
+         * @param timestamp 该消息的 Unix 时间戳（秒）
+         * @param senderUid 发送者 uid（可选，提供后优先用于服务端生成混淆头像）
+         * @param avatarUrl 发送者混淆头像链接（可选，二次转发已有合并转发节点时透传）
+         * @param sourceGroupUin 来源群号（可选，跨会话转发时用于从源群成员列表解析 `senderUid`）
          * @param block 构建该消息的内容
          */
         inline fun node(
             senderUin: Long,
             senderName: String,
             timestamp: Long = Clock.System.now().epochSeconds,
+            senderUid: String? = null,
+            avatarUrl: String? = null,
+            sourceGroupUin: Long? = null,
             block: BotOutgoingMessageBuilder.() -> Unit
         ) {
             val messageBuilder = BotOutgoingMessageBuilder()
             messageBuilder.block()
             nodes.add(
                 BotOutgoingSegment.Forward.Node(
-                    senderUin,
-                    senderName,
-                    messageBuilder.segments,
-                    timestamp,
+                    senderUin = senderUin,
+                    senderName = senderName,
+                    segments = messageBuilder.segments,
+                    timestamp = timestamp,
+                    senderUid = senderUid,
+                    avatarUrl = avatarUrl,
+                    sourceGroupUin = sourceGroupUin,
                 )
             )
         }

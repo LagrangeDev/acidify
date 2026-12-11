@@ -16,6 +16,7 @@ import kotlin.js.JsExport
  * @property registerTime 用户注册的 Unix 时间戳（秒）
  * @property age 用户的年龄
  * @property qid 用户的 qid
+ * @property avatarUrl 用户的混淆头像链接（可能为空）
  */
 @JsExport
 data class BotUserInfo internal constructor(
@@ -31,4 +32,5 @@ data class BotUserInfo internal constructor(
     val registerTime: Long,
     val age: Int,
     val qid: String,
+    val avatarUrl: String = "",
 )

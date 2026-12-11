@@ -92,6 +92,8 @@ sealed class AbstractBot(
     internal val uin2uidMap = mutableMapOf<Long, String>()
     internal val uid2uinMap = mutableMapOf<String, Long>()
     internal val idMapQueryMutex = Mutex()
+    internal val uin2avatarUrlMap = mutableMapOf<Long, String>()
+    internal val avatarCacheMutex = Mutex()
 
     /**
      * [AcidifyEvent] 流，可用于监听各种事件

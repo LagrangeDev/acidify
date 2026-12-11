@@ -235,7 +235,7 @@ internal fun AbstractBot.parseForwardedMessage(
     val senderName = routingHead.commonC2C?.name?.takeIf { it.isNotEmpty() }
         ?: routingHead.group?.groupCard?.takeIf { it.isNotEmpty() }
         ?: "QQ用户"
-    val avatarUrl = contentHead.forwardExt.avatar
+    val avatarUrl = contentHead.forwardExt?.avatar.orEmpty()
     val message = BotForwardedMessage(
         sequence = contentHead.sequence,
         senderName = senderName,
@@ -243,9 +243,10 @@ internal fun AbstractBot.parseForwardedMessage(
         timestamp = contentHead.time,
         segments = emptyList()
     )
+    val scene = if (contentHead.type == 82) MessageScene.GROUP else MessageScene.FRIEND
     val segments = buildSegments(
         elems = raw.messageBody.richText.elems,
-        scene = MessageScene.FRIEND,
+        scene = scene,
         forwardOuterResId = forwardOuterResId,
         forwardAvailableFileNames = forwardAvailableFileNames,
     )

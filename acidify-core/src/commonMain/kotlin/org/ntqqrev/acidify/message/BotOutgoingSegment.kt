@@ -187,16 +187,22 @@ sealed class BotOutgoingSegment {
 
         /**
          * 转发消息中的单条消息节点
-         * @property senderUin 发送者 QQ 号
+         * @property senderUin 发送者 QQ 号（无法获取或需隐私匿名时可传 `0L`）
          * @property senderName 发送者名称
          * @property segments 消息内容
-         * @property timestamp 消息的 Unix 事件戳（秒）
+         * @property timestamp 消息的 Unix 时间戳（秒）
+         * @property senderUid 发送者 uid（可选，提供后优先用于服务端生成混淆头像）
+         * @property avatarUrl 发送者混淆头像链接（可选，二次转发已有合并转发节点时透传）
+         * @property sourceGroupUin 来源群号（可选，跨会话转发时用于从源群成员列表解析 `senderUid`）
          */
         data class Node(
             val senderUin: Long,
             val senderName: String,
             val segments: List<BotOutgoingSegment>,
             val timestamp: Long = Clock.System.now().epochSeconds,
+            val senderUid: String? = null,
+            val avatarUrl: String? = null,
+            val sourceGroupUin: Long? = null,
         )
     }
 
