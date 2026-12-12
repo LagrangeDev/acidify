@@ -84,6 +84,11 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
 
     internal val pushRouter: PushRouter = PushRouter(config.eventBuffer)
 
+    internal val ticket: TicketContext = TicketContext(this)
+    internal val highway: HighwayContext = HighwayContext(this)
+    internal val flashTransfer: FlashTransferContext = FlashTransferContext(this)
+    internal val infoSync: InfoSyncContext = InfoSyncContext(this)
+
     @UnsafeAcidifyApi
     public val rawPushes: SharedFlow<RawSsoPush>
         get() = pushRouter.rawPushes
@@ -106,6 +111,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
         },
         onDisconnect = { reason, cause ->
             connectionStateMut.value = ConnectionState.Disconnected
+            clearSessionContexts()
             eventsMut.emit(ProtocolEvent.Disconnected(reason, cause))
         },
     )
@@ -129,6 +135,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
         Logger(tag, config.minLogLevel, config.logHandler)
 
     public suspend fun connect() {
+        infoSync.registerWith(pushRouter)
         connectionStateMut.value = ConnectionState.Connecting
         try {
             transport.connect()
@@ -214,11 +221,18 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
 
     internal suspend fun markOffline() {
         stopHeartbeat()
+        clearSessionContexts()
         if (transport.isConnected) {
             connectionStateMut.value = ConnectionState.Connected
         } else {
             connectionStateMut.value = ConnectionState.Disconnected
         }
+    }
+
+    private suspend fun clearSessionContexts() {
+        infoSync.cancelAll()
+        ticket.clear()
+        highway.clear()
     }
 
     internal suspend fun startHeartbeat() {
