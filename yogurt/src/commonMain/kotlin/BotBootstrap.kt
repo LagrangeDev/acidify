@@ -9,8 +9,12 @@ import org.ntqqrev.acidify.ClientConfig
 import org.ntqqrev.acidify.api.AndroidAuthApi
 import org.ntqqrev.acidify.api.PcAuthApi
 import org.ntqqrev.acidify.bot.AndroidBot
+import org.ntqqrev.acidify.bot.AutoFetchIdentityResolver
 import org.ntqqrev.acidify.bot.Bot
+import org.ntqqrev.acidify.bot.BotConfig
+import org.ntqqrev.acidify.bot.FaceCatalogCache
 import org.ntqqrev.acidify.bot.PcBot
+import org.ntqqrev.acidify.bot.ReconnectPolicy
 import org.ntqqrev.acidify.bot.login
 import org.ntqqrev.acidify.exception.UnexpectedUinException
 import org.ntqqrev.acidify.exception.UnstableNetworkException
@@ -26,9 +30,17 @@ import org.ntqqrev.yogurt.util.logHandler
 
 fun Application.initializeBot(): Bot<*> {
     val protocol = config.protocol
+    val identityResolver = AutoFetchIdentityResolver()
+    val faceCatalog = FaceCatalogCache()
     val clientConfig = ClientConfig(
+        identityResolver = identityResolver,
+        faceDetailProvider = faceCatalog,
         minLogLevel = config.logging.coreLogLevel,
         logHandler = YogurtApp.logHandler,
+    )
+    val botConfig = BotConfig(
+        reconnect = ReconnectPolicy(enabled = true),
+        preloadContactsOnOnline = config.milky.preloadContacts,
     )
 
     val bot: Bot<*> = when {
@@ -42,7 +54,7 @@ fun Application.initializeBot(): Bot<*> {
                 httpProxy = protocol.signApiHttpProxy.ifBlank { null },
             )
             t.println("使用协议 ${appInfo.os} ${appInfo.currentVersion} (subAppId=${appInfo.subAppId})")
-            Bot(AcidifyClient.pc(appInfo, session, signProvider, this, clientConfig))
+            Bot(AcidifyClient.pc(appInfo, session, signProvider, this, clientConfig), botConfig)
         }
 
         protocol.isMobile -> {
@@ -56,7 +68,7 @@ fun Application.initializeBot(): Bot<*> {
                 httpProxy = protocol.signApiHttpProxy.ifBlank { null },
             )
             t.println("使用协议 ${appInfo.os} ${appInfo.ptVersion} (subAppId=${appInfo.subAppId})")
-            Bot(AcidifyClient.android(appInfo, session, signProvider, this, clientConfig))
+            Bot(AcidifyClient.android(appInfo, session, signProvider, this, clientConfig), botConfig)
         }
 
         else -> error("不支持的协议 ${protocol.os}，当前支持 Linux、Mac、Windows、AndroidPhone、AndroidPad、Harmony")

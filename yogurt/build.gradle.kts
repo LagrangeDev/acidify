@@ -7,6 +7,7 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 plugins {
     id("buildsrc.convention.kotlin-multiplatform")
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.kotlinx.atomicfu)
 }
 
 version = "2.0.0-SNAPSHOT"
@@ -26,10 +27,12 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":acidify-bot"))
+            implementation(project(":acidify-milky-bridge"))
             implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.bundles.ktor.client)
             implementation(libs.bundles.ktor.server)
+            implementation(libs.acidify.codec)
             implementation(libs.ktfs)
             implementation(libs.qr.matrix)
             implementation(libs.mordant)

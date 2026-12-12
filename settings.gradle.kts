@@ -12,6 +12,7 @@ plugins {
 include(
     ":acidify-core",
     ":acidify-bot",
+    ":acidify-milky-bridge",
     ":acidify-js",
     ":yogurt",
 )
