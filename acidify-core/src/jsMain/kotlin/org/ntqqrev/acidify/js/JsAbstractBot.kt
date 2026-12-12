@@ -348,6 +348,10 @@ abstract class JsAbstractBot internal constructor(
         bot.setGroupAvatar(groupUin, imageSource)
     }
 
+    fun setGroupMsgMask(groupUin: Long, msgMask: GroupMsgMask) = promise {
+        bot.setGroupMsgMask(groupUin, msgMask)
+    }
+
     fun setGroupMemberCard(groupUin: Long, memberUin: Long, card: String) = promise {
         bot.setGroupMemberCard(groupUin, memberUin, card)
     }

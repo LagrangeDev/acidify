@@ -22,6 +22,7 @@ import org.ntqqrev.acidify.message.internal.toBotEssenceMessage
 import org.ntqqrev.acidify.struct.BotGroupAnnouncement
 import org.ntqqrev.acidify.struct.BotGroupMessageReactionUser
 import org.ntqqrev.acidify.struct.BotGroupNotification
+import org.ntqqrev.acidify.struct.GroupMsgMask
 import org.ntqqrev.acidify.struct.internal.parseNotification
 
 /**
@@ -59,6 +60,22 @@ suspend fun AbstractBot.setGroupAvatar(
     groupUin: Long,
     imageData: ByteArray
 ) = setGroupAvatar(groupUin, imageData.toMediaSource())
+
+/**
+ * 设置群消息屏蔽状态
+ * @param groupUin 群号
+ * @param msgMask 新的群消息屏蔽设置
+ */
+suspend fun AbstractBot.setGroupMsgMask(
+    groupUin: Long,
+    msgMask: GroupMsgMask
+) {
+    client.callService(
+        SetGroupMsgMask,
+        SetGroupMsgMask.Req(groupUin, msgMask)
+    )
+    groupCache.getCached(groupUin)?.let { it.updateBinding(it.data.copy(msgMask = msgMask)) }
+}
 
 /**
  * 设置群成员的群名片
