@@ -13,6 +13,7 @@ include(
     ":acidify-core",
     ":acidify-bot",
     ":acidify-js",
+    ":yogurt",
 )
 
 rootProject.name = "acidify"
