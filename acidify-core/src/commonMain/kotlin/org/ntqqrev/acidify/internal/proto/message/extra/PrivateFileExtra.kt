@@ -7,4 +7,5 @@ import org.ntqqrev.acidify.internal.proto.message.NotOnlineFile
 @Serializable
 internal class PrivateFileExtra(
     @ProtoNumber(1) val notOnlineFile: NotOnlineFile = NotOnlineFile(),
+    @ProtoNumber(6) val multiForwardExtra: MultiForwardFileExtraWrapper? = null,
 )

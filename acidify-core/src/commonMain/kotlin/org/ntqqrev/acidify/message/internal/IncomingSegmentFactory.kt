@@ -13,11 +13,11 @@ import org.ntqqrev.acidify.internal.proto.message.extra.*
 import org.ntqqrev.acidify.internal.proto.message.media.MsgInfo
 import org.ntqqrev.acidify.internal.service.message.RecvLongMsg
 import org.ntqqrev.acidify.internal.util.BinaryReader
-import org.ntqqrev.acidify.internal.util.Prefix
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.message.BotIncomingSegment
 import org.ntqqrev.acidify.message.ImageSubType
 import org.ntqqrev.acidify.message.MessageScene
+import kotlin.io.encoding.Base64
 
 internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
     fun tryParse(ctx: MessageParsingContext): T?
@@ -49,13 +49,15 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
                 if (attr != null) {
                     if (ctx.scene != MessageScene.GROUP || text.attr6Buf.isNotEmpty()) {
                         when (attr.atType) {
-                            1 -> return BotIncomingSegment.Mention( // Mention all
+                            1 -> return BotIncomingSegment.Mention(
+                                // Mention all
                                 uin = null,
                                 uid = null,
                                 name = text.textMsg,
                             )
 
-                            2 -> return BotIncomingSegment.Mention( // specific user
+                            2 -> return BotIncomingSegment.Mention(
+                                // specific user
                                 uin = attr.atMemberUin,
                                 uid = attr.atMemberUid,
                                 name = text.textMsg,
@@ -137,23 +139,23 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
     object Reply : IncomingSegmentFactory<BotIncomingSegment.Reply> {
         private fun Elem.isNonContent(): Boolean =
             text == null &&
-                face == null &&
-                notOnlineImage == null &&
-                transElemInfo == null &&
-                marketFace == null &&
-                customFace == null &&
-                richMsg == null &&
-                videoFile == null &&
-                srcMsg == null &&
-                lightAppElem == null &&
-                commonElem == null
+                    face == null &&
+                    notOnlineImage == null &&
+                    transElemInfo == null &&
+                    marketFace == null &&
+                    customFace == null &&
+                    richMsg == null &&
+                    videoFile == null &&
+                    srcMsg == null &&
+                    lightAppElem == null &&
+                    commonElem == null
 
         private fun ByteArray.attr6BufMentionUin(): Long? {
             if (size < 11 || this[6].toInt() != 0) return null
             return ((this[7].toLong() and 0xFF) shl 24) or
-                ((this[8].toLong() and 0xFF) shl 16) or
-                ((this[9].toLong() and 0xFF) shl 8) or
-                (this[10].toLong() and 0xFF)
+                    ((this[8].toLong() and 0xFF) shl 16) or
+                    ((this[9].toLong() and 0xFF) shl 8) or
+                    (this[10].toLong() and 0xFF)
         }
 
         private fun Elem.isCompanionMention(replySenderUin: Long, replySenderUid: String): Boolean {
@@ -300,21 +302,84 @@ internal interface IncomingSegmentFactory<T : BotIncomingSegment> {
     }
 
     object File : IncomingSegmentFactory<BotIncomingSegment.File> {
+        /**
+         * 从 `TransElem(24).elemValue` 的 TLV 流（`uint8 tag` + `uint16_be length` + `value`）中提取 `tag == 1` 的 ObjMsg 负载，
+         * 对应 NTQQ `FileMsgCodec::ParseTransElem`。
+         */
+        private fun extractObjMsgPayload(raw: ByteArray): ByteArray? {
+            val reader = BinaryReader(raw)
+            while (reader.remaining >= 3) {
+                val tag = reader.readUByte().toInt()
+                val length = reader.readUShort().toInt()
+                if (length > reader.remaining) return null
+                if (tag == 1) {
+                    return reader.readBytes(length)
+                }
+                reader.skip(length)
+            }
+            return null
+        }
+
+        /**
+         * 解析 `GroupFileExtra.Inner.Info.extInfoJson` 中嵌套的新版合并转发扩展：
+         * `JSON["ExtInfo"]` -> Base64 解码 -> `MultiForwardFileExtraWrapper` -> `fileExt`（field 2）。
+         */
+        private fun parseMultiForwardFileExt(extInfoJson: String): MultiForwardFileExt? {
+            if (extInfoJson.isBlank()) return null
+            val jsonObj = runCatching { Json.parseToJsonElement(extInfoJson) as? JsonObject }.getOrNull()
+                ?: return null
+            val extInfoBase64 = (jsonObj["ExtInfo"] as? JsonPrimitive)
+                ?.takeIf { it.isString }
+                ?.content
+                ?.filterNot { it.isWhitespace() }
+                ?.takeIf { it.isNotEmpty() }
+                ?: return null
+            val normalizedBase64 = extInfoBase64
+                .replace('-', '+')
+                .replace('_', '/')
+                .let { s ->
+                    val rem = s.length % 4
+                    if (rem == 0) s else s.padEnd(s.length + (4 - rem), '=')
+                }
+            val pbBytes = runCatching { Base64.decode(normalizedBase64) }.getOrNull() ?: return null
+            return runCatching { pbBytes.pbDecode<MultiForwardFileExtraWrapper>() }
+                .getOrNull()
+                ?.fileExt
+        }
+
         override fun tryParse(ctx: MessageParsingContext): BotIncomingSegment.File? {
-            if (ctx.scene != MessageScene.GROUP) return null
             val trans = ctx.tryPeekType { transElemInfo } ?: return null
             if (trans.elemType != 24) return null
+            val data = extractObjMsgPayload(trans.elemValue) ?: return null
+            val extra = runCatching { data.pbDecode<GroupFileExtra>() }.getOrNull() ?: return null
+            if (extra.msgType != 0 && extra.msgType != 6) return null
+            val info = extra.inner.firstOrNull()?.info ?: return null
+
+            val multiForwardExt = parseMultiForwardFileExt(info.extInfoJson)
+            val fallbackName = info.fileName.ifEmpty { extra.fileName }
+            val fileId: String
+            val fileName: String
+            val fileSize: Long
+            val fileHash: String?
+            if (multiForwardExt != null) {
+                fileId = multiForwardExt.fileUuid.ifEmpty { info.fileId }
+                fileName = multiForwardExt.fileName.ifEmpty { fallbackName }
+                fileSize = multiForwardExt.fileSize.takeIf { it > 0L } ?: info.fileSize
+                fileHash = multiForwardExt.fileSubId.takeIf { it.isNotEmpty() }
+            } else {
+                fileId = info.fileId
+                fileName = fallbackName
+                fileSize = info.fileSize
+                fileHash = null
+            }
+            if (fileId.isEmpty() && fileName.isEmpty()) return null
+
             ctx.consume()
-            val payload = trans.elemValue
-            val reader = BinaryReader(payload)
-            reader.readByte() // skip 1 byte (same as Skip(1))
-            val data = reader.readPrefixedBytes(Prefix.UINT_16)
-            val extra = data.pbDecode<GroupFileExtra>()
-            val info = extra.inner.info
             return BotIncomingSegment.File(
-                fileId = info.fileId,
-                fileName = info.fileName,
-                fileSize = info.fileSize,
+                fileId = fileId,
+                fileName = fileName,
+                fileSize = fileSize,
+                fileHash = fileHash,
             )
         }
     }

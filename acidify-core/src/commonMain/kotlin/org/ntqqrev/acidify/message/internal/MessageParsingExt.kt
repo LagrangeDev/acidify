@@ -37,20 +37,8 @@ internal fun AbstractBot.parseMessage(raw: CommonMessage): BotIncomingMessage? {
         contentHead.c2CCommand != 4 -> return null
 
         else -> {
-            val notOnlineFile = raw.messageBody.msgContent.pbDecode<PrivateFileExtra>().notOnlineFile
-            if (notOnlineFile.fileType != 0 && notOnlineFile.fileType != 3) {
-                return null
-            }
-            ParsedBody(
-                segments = listOf(
-                    BotIncomingSegment.File(
-                        fileId = notOnlineFile.fileUuid,
-                        fileName = notOnlineFile.fileName,
-                        fileSize = notOnlineFile.fileSize,
-                        fileHash = notOnlineFile.fileIdCrcMedia,
-                    )
-                )
-            )
+            val file = parseOfflineFileSegment(raw.messageBody.msgContent) ?: return null
+            ParsedBody(segments = listOf(file))
         }
     }
     if (body.segments.isEmpty() && body.inlineKeyboard == null) {
@@ -225,6 +213,40 @@ private fun extractInlineKeyboard(elems: List<Elem>): BotInlineKeyboard? {
     )
 }
 
+/**
+ * 解析离线/私聊文件消息体（`MessageBody.msgContent`，对应 `FileMsgCodec::ParseOfflineFile`）：
+ * - 优先解码新版合并转发扩展 `PrivateFileExtra.multiForwardExtra.fileExt`（field 6 -> field 2）；
+ * - 若不存在则回退到常规 `PrivateFileExtra.notOnlineFile`（field 1）。
+ */
+internal fun parseOfflineFileSegment(msgContent: ByteArray): BotIncomingSegment.File? {
+    if (msgContent.isEmpty()) return null
+    val extra = runCatching { msgContent.pbDecode<PrivateFileExtra>() }.getOrNull()
+        ?: return null
+    extra.multiForwardExtra?.fileExt?.let { ext ->
+        if (ext.fileUuid.isNotEmpty() || ext.fileName.isNotEmpty()) {
+            return BotIncomingSegment.File(
+                fileId = ext.fileUuid,
+                fileName = ext.fileName,
+                fileSize = ext.fileSize,
+                fileHash = ext.fileSubId.takeIf { it.isNotEmpty() },
+            )
+        }
+    }
+    val notOnlineFile = extra.notOnlineFile
+    if (notOnlineFile.fileType != 0 && notOnlineFile.fileType != 3) {
+        return null
+    }
+    if (notOnlineFile.fileUuid.isEmpty() && notOnlineFile.fileName.isEmpty()) {
+        return null
+    }
+    return BotIncomingSegment.File(
+        fileId = notOnlineFile.fileUuid,
+        fileName = notOnlineFile.fileName,
+        fileSize = notOnlineFile.fileSize,
+        fileHash = notOnlineFile.fileIdCrcMedia.takeIf { it.isNotEmpty() },
+    )
+}
+
 internal fun AbstractBot.parseForwardedMessage(
     raw: CommonMessage,
     forwardOuterResId: String? = null,
@@ -244,12 +266,23 @@ internal fun AbstractBot.parseForwardedMessage(
         segments = emptyList()
     )
     val scene = if (contentHead.type == 82) MessageScene.GROUP else MessageScene.FRIEND
-    val segments = buildSegments(
-        elems = raw.messageBody.richText.elems,
-        scene = scene,
-        forwardOuterResId = forwardOuterResId,
-        forwardAvailableFileNames = forwardAvailableFileNames,
-    )
+    val offlineFile = if (raw.messageBody.msgContent.isNotEmpty() &&
+        (contentHead.type == 529 || raw.messageBody.richText.elems.isEmpty())
+    ) {
+        parseOfflineFileSegment(raw.messageBody.msgContent)
+    } else {
+        null
+    }
+    val segments = if (offlineFile != null) {
+        listOf(offlineFile)
+    } else {
+        buildSegments(
+            elems = raw.messageBody.richText.elems,
+            scene = scene,
+            forwardOuterResId = forwardOuterResId,
+            forwardAvailableFileNames = forwardAvailableFileNames,
+        )
+    }
     if (segments.isEmpty()) {
         return null
     }

@@ -5,10 +5,10 @@ import kotlinx.serialization.protobuf.ProtoNumber
 
 @Serializable
 internal class GroupFileExtra(
-    @ProtoNumber(1) val field1: Int = 0,
+    @ProtoNumber(1) val msgType: Int = 0,
     @ProtoNumber(2) val fileName: String = "",
     @ProtoNumber(3) val display: String = "",
-    @ProtoNumber(7) val inner: Inner = Inner(),
+    @ProtoNumber(7) val inner: List<Inner> = emptyList(),
 ) {
     @Serializable
     internal class Inner(
@@ -20,9 +20,9 @@ internal class GroupFileExtra(
             @ProtoNumber(2) val fileId: String = "",
             @ProtoNumber(3) val fileSize: Long = 0L,
             @ProtoNumber(4) val fileName: String = "",
-            @ProtoNumber(5) val field5: Int = 0,
-            @ProtoNumber(7) val field7: String = "",
-            @ProtoNumber(8) val fileMd5: String = "",
+            @ProtoNumber(5) val expireTime: Long = 0L,
+            @ProtoNumber(7) val extInfoJson: String = "",
+            @ProtoNumber(8) val fileMd5: ByteArray = byteArrayOf(),
         )
     }
 }
