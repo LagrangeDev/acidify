@@ -34,12 +34,13 @@ internal class PushRouter(
         }
     }
 
-    suspend fun dispatch(push: RawSsoPush) {
+    suspend fun dispatch(push: RawSsoPush): Boolean {
         val handler = mutex.withLock { internalHandlers[push.command] }
         if (handler != null) {
             handler(push)
-            return
+            return true
         }
         rawPushFlowMut.emit(push)
+        return false
     }
 }

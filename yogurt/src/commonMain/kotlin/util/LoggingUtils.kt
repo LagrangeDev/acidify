@@ -109,6 +109,60 @@ fun Application.configureEventLogging() = launch {
 
             is ProtocolEvent.GroupJoinRequestPush ->
                 logger.d { "入群申请推送 group=${event.groupUin}, uid=${event.memberUid}" }
+
+            is ProtocolEvent.GroupInvitedJoinRequestPush ->
+                logger.d { "邀请入群申请推送 group=${event.groupUin}, invitor=${event.invitorUid}, target=${event.targetUid}" }
+
+            is ProtocolEvent.GroupInvitationPush ->
+                logger.d { "入群邀请推送 group=${event.groupUin}, invitor=${event.invitorUid}" }
+
+            is ProtocolEvent.FriendFileUploaded ->
+                logger.d { "好友文件上传 sender=${event.senderUin}, file=${event.fileName} (${event.fileSize}B)" }
+
+            is ProtocolEvent.GroupFileUploaded ->
+                logger.d { "群文件上传 group=${event.groupUin}, sender=${event.senderUin}, file=${event.fileName} (${event.fileSize}B)" }
+
+            is ProtocolEvent.FriendRequestReceived ->
+                logger.d { "好友申请 initiator=${event.initiatorUin}, comment=${event.comment}" }
+
+            is ProtocolEvent.FriendNudge ->
+                logger.d { "好友戳一戳 user=${event.userUin}, action=${event.displayAction}" }
+
+            is ProtocolEvent.FriendDoNotDisturbChanged ->
+                logger.d { "好友免打扰变更 uid=${event.friendUid}, enabled=${event.enabled}" }
+
+            is ProtocolEvent.GroupAdminChanged ->
+                logger.d { "群管理员变更 group=${event.groupUin}, uid=${event.userUid}, isSet=${event.isSet}" }
+
+            is ProtocolEvent.GroupEssenceMessageChanged ->
+                logger.d { "群精华消息变更 group=${event.groupUin}, seq=${event.sequence}, isSet=${event.isSet}" }
+
+            is ProtocolEvent.GroupMemberIncreased ->
+                logger.d { "群成员增加 group=${event.groupUin}, uid=${event.userUid}" }
+
+            is ProtocolEvent.GroupMemberDecreased ->
+                logger.d { "群成员减少 group=${event.groupUin}, uid=${event.userUid}" }
+
+            is ProtocolEvent.GroupDisbanded ->
+                logger.d { "群解散 group=${event.groupUin}, operator=${event.operatorUid}" }
+
+            is ProtocolEvent.GroupNameChanged ->
+                logger.d { "群名变更 group=${event.groupUin}, name=${event.name}" }
+
+            is ProtocolEvent.GroupMuted ->
+                logger.d { "群禁言 group=${event.groupUin}, uid=${event.userUid}, duration=${event.durationSeconds}s" }
+
+            is ProtocolEvent.GroupWholeMuted ->
+                logger.d { "群全员禁言 group=${event.groupUin}, isMute=${event.isMute}" }
+
+            is ProtocolEvent.GroupNudge ->
+                logger.d { "群戳一戳 group=${event.groupUin}, sender=${event.senderUin}, receiver=${event.receiverUin}" }
+
+            is ProtocolEvent.GroupReactionChanged ->
+                logger.d { "群消息回应 group=${event.groupUin}, seq=${event.sequence}, code=${event.code}, isAdd=${event.isAdd}" }
+
+            is ProtocolEvent.GroupSpecialTitleGranted ->
+                logger.d { "群头衔变更 group=${event.groupUin}, user=${event.userUin}, title=${event.specialTitle}" }
         }
     }
 }

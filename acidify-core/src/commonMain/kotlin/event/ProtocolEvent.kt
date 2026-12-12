@@ -9,9 +9,12 @@ import org.ntqqrev.acidify.model.message.IncomingMessage
  * Pure, side-effect-free protocol events decoded directly from server pushes or lifecycle transitions.
  *
  * Decoding a [ProtocolEvent] never mutates caches or performs extra network RPCs.
- * Higher-level enrichment (such as fetching full join-request metadata) belongs in `acidify-bot`.
+ * Higher-level enrichment (such as resolving missing uins or fetching full join-request metadata)
+ * belongs in `acidify-bot`.
  */
 public sealed interface ProtocolEvent {
+    // ======== Lifecycle ========
+
     public data class SessionUpdated(
         public val session: SessionStore,
     ) : ProtocolEvent
@@ -21,14 +24,42 @@ public sealed interface ProtocolEvent {
         public val cause: Throwable? = null,
     ) : ProtocolEvent
 
+    // ======== Messages & Files ========
+
     public data class MessageReceived(
         public val message: IncomingMessage,
     ) : ProtocolEvent
 
+    public data class FriendFileUploaded(
+        public val senderUin: Long,
+        public val senderUid: String,
+        public val receiverUin: Long,
+        public val receiverUid: String,
+        public val isSelf: Boolean,
+        public val fileId: String,
+        public val fileName: String,
+        public val fileSize: Long,
+        public val fileHash: String? = null,
+    ) : ProtocolEvent
+
+    public data class GroupFileUploaded(
+        public val groupUin: Long,
+        public val senderUin: Long,
+        public val senderUid: String,
+        public val fileId: String,
+        public val fileName: String,
+        public val fileSize: Long,
+    ) : ProtocolEvent
+
+    // ======== Recalls & Read Receipts ========
+
     public data class MessageRecalled(
         public val peer: Peer,
         public val sequence: Long,
-        public val operatorUin: Long,
+        public val senderUin: Long? = null,
+        public val senderUid: String,
+        public val operatorUin: Long? = null,
+        public val operatorUid: String,
         public val displaySuffix: String = "",
     ) : ProtocolEvent
 
@@ -38,14 +69,134 @@ public sealed interface ProtocolEvent {
         public val readTime: Long = 0L,
     ) : ProtocolEvent
 
+    // ======== Friend & Personal Settings ========
+
+    public data class FriendRequestReceived(
+        public val initiatorUin: Long,
+        public val initiatorUid: String,
+        public val comment: String,
+        public val via: String,
+    ) : ProtocolEvent
+
+    public data class FriendNudge(
+        public val userUin: Long,
+        public val isSelfSend: Boolean,
+        public val isSelfReceive: Boolean,
+        public val displayAction: String,
+        public val displaySuffix: String,
+        public val displayActionImgUrl: String,
+    ) : ProtocolEvent
+
+    public data class FriendDoNotDisturbChanged(
+        public val friendUin: Long? = null,
+        public val friendUid: String,
+        public val enabled: Boolean,
+    ) : ProtocolEvent
+
     public data class PinChanged(
         public val peer: Peer,
         public val isPinned: Boolean,
     ) : ProtocolEvent
 
+    // ======== Group Management & Notifications ========
+
+    public data class GroupAdminChanged(
+        public val groupUin: Long,
+        public val userUin: Long? = null,
+        public val userUid: String,
+        public val isSet: Boolean,
+    ) : ProtocolEvent
+
+    public data class GroupEssenceMessageChanged(
+        public val groupUin: Long,
+        public val sequence: Long,
+        public val isSet: Boolean,
+        public val operatorUin: Long,
+        public val senderUin: Long,
+    ) : ProtocolEvent
+
+    public data class GroupMemberIncreased(
+        public val groupUin: Long,
+        public val userUin: Long? = null,
+        public val userUid: String,
+        public val operatorUin: Long? = null,
+        public val operatorUid: String? = null,
+        public val invitorUin: Long? = null,
+        public val invitorUid: String? = null,
+    ) : ProtocolEvent
+
+    public data class GroupMemberDecreased(
+        public val groupUin: Long,
+        public val userUin: Long? = null,
+        public val userUid: String,
+        public val operatorUin: Long? = null,
+        public val operatorUid: String? = null,
+    ) : ProtocolEvent
+
+    public data class GroupDisbanded(
+        public val groupUin: Long,
+        public val operatorUin: Long? = null,
+        public val operatorUid: String,
+    ) : ProtocolEvent
+
+    public data class GroupNameChanged(
+        public val groupUin: Long,
+        public val name: String,
+        public val operatorUin: Long? = null,
+        public val operatorUid: String,
+    ) : ProtocolEvent
+
+    public data class GroupMuted(
+        public val groupUin: Long,
+        public val userUin: Long? = null,
+        public val userUid: String,
+        public val operatorUin: Long? = null,
+        public val operatorUid: String,
+        public val durationSeconds: Int,
+    ) : ProtocolEvent
+
+    public data class GroupWholeMuted(
+        public val groupUin: Long,
+        public val operatorUin: Long? = null,
+        public val operatorUid: String,
+        public val isMute: Boolean,
+    ) : ProtocolEvent
+
+    public data class GroupNudge(
+        public val groupUin: Long,
+        public val senderUin: Long,
+        public val receiverUin: Long,
+        public val displayAction: String,
+        public val displaySuffix: String,
+        public val displayActionImgUrl: String,
+    ) : ProtocolEvent
+
+    public data class GroupReactionChanged(
+        public val groupUin: Long,
+        public val sequence: Long,
+        public val userUin: Long? = null,
+        public val userUid: String,
+        public val code: String,
+        public val count: Int,
+        public val isAdd: Boolean,
+        public val reactionType: Int = 0,
+    ) : ProtocolEvent
+
+    public data class GroupSpecialTitleGranted(
+        public val groupUin: Long,
+        public val userUin: Long,
+        public val specialTitle: String,
+    ) : ProtocolEvent
+
+    /**
+     * Group message notification mask change push.
+     *
+     * @property msgMask Updated mask if present in the push, or `null` when the push only
+     * signals that the group mask changed and must be fetched separately by a higher layer.
+     */
     public data class GroupMsgMaskChanged(
         public val groupUin: Long,
-        public val msgMask: GroupMsgMask,
+        public val msgMask: GroupMsgMask? = null,
     ) : ProtocolEvent
 
     /**
@@ -54,5 +205,28 @@ public sealed interface ProtocolEvent {
     public data class GroupJoinRequestPush(
         public val groupUin: Long,
         public val memberUid: String,
+        public val memberUin: Long? = null,
+        public val comment: String = "",
+    ) : ProtocolEvent
+
+    /**
+     * Raw server notification that a member invited another user into a group; does not trigger an implicit RPC.
+     */
+    public data class GroupInvitedJoinRequestPush(
+        public val groupUin: Long,
+        public val invitorUid: String,
+        public val invitorUin: Long? = null,
+        public val targetUid: String,
+        public val targetUin: Long? = null,
+    ) : ProtocolEvent
+
+    /**
+     * Raw server notification that the current account was invited to join a group; does not trigger an implicit RPC.
+     */
+    public data class GroupInvitationPush(
+        public val groupUin: Long,
+        public val invitorUid: String,
+        public val invitorUin: Long? = null,
+        public val invitationSeq: Long = 0L,
     ) : ProtocolEvent
 }

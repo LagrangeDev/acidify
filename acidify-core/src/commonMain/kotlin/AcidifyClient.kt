@@ -11,6 +11,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.serialization.json.Json
 import org.ntqqrev.acidify.api.*
 import org.ntqqrev.acidify.event.ProtocolEvent
+import org.ntqqrev.acidify.event.internal.ProtocolEventDecoder
 import org.ntqqrev.acidify.exception.ServiceException
 import org.ntqqrev.acidify.exception.UrlSignException
 import org.ntqqrev.acidify.internal.context.*
@@ -105,8 +106,11 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
         onPush = { push ->
             if (push.command == CMD_KICK_NT) {
                 handleKickPush(push.payload)
-            } else {
-                pushRouter.dispatch(push)
+            } else if (!pushRouter.dispatch(push)) {
+                val decoded = ProtocolEventDecoder.decode(this, push)
+                for (event in decoded) {
+                    eventsMut.emit(event)
+                }
             }
         },
         onDisconnect = { reason, cause ->
@@ -120,6 +124,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
     public val messages: MessageApi = MessageApi(this)
     public val contacts: ContactApi = ContactApi(this)
     public val groups: GroupApi = GroupApi(this)
+    public val files: FileApi = FileApi(this)
     public val sync: SyncApi = SyncApi(this)
     public val media: MediaApi = MediaApi(this)
     public val faces: FaceApi = FaceApi(this)
