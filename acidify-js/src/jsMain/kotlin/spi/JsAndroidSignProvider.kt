@@ -4,8 +4,6 @@ import kotlinx.coroutines.await
 import org.ntqqrev.acidify.spi.AndroidSignProvider
 import org.ntqqrev.acidify.spi.SignRequest
 import org.ntqqrev.acidify.spi.SignResult
-import kotlin.js.JsExport
-import kotlin.js.JsName
 import kotlin.js.Promise
 
 @JsExport

@@ -36,10 +36,12 @@ internal fun String.unescapeHttp(entities: Map<String, String> = builtinHttpEnti
                         // 处理十六进制 &#xA0;
                         entity.drop(2).toIntOrNull(16)?.toChar()?.toString()
                     }
+
                     entity.startsWith("#") -> {
                         // 处理十进制 &#160;
                         entity.drop(1).toIntOrNull()?.toChar()?.toString()
                     }
+
                     else -> entities[entity]
                 }
                 if (decoded != null) {

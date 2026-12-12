@@ -21,7 +21,9 @@ public class PcSessionStore(
     public var noPicSig: ByteArray = ByteArray(0),
     public var qrSig: ByteArray = ByteArray(0),
     public override var guid: ByteArray = Random.nextBytes(16),
-    public override var deviceName: String = "Acidify-${guid.take(3).joinToString("") { it.toUByte().toString(16).padStart(2, '0') }}",
+    public override var deviceName: String = "Acidify-${
+        guid.take(3).joinToString("") { it.toUByte().toString(16).padStart(2, '0') }
+    }",
     public var credentialsUpdatedAtEpochSeconds: Long? = null,
 ) : SessionStore {
     @Transient

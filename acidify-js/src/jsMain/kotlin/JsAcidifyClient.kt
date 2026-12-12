@@ -14,9 +14,6 @@ import org.ntqqrev.acidify.model.AndroidAppInfo
 import org.ntqqrev.acidify.model.AndroidSessionStore
 import org.ntqqrev.acidify.model.PcAppInfo
 import org.ntqqrev.acidify.model.PcSessionStore
-import kotlin.js.JsExport
-import kotlin.js.JsName
-import kotlin.js.JsStatic
 import kotlin.js.Promise
 
 @JsExport

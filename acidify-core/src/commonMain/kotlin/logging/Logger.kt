@@ -16,9 +16,18 @@ public class Logger(
         handler.handleLog(level, tag, message, throwable)
     }
 
-    public inline fun v(throwable: Throwable? = null, message: () -> String): Unit = log(LogLevel.VERBOSE, throwable, message)
-    public inline fun d(throwable: Throwable? = null, message: () -> String): Unit = log(LogLevel.DEBUG, throwable, message)
-    public inline fun i(throwable: Throwable? = null, message: () -> String): Unit = log(LogLevel.INFO, throwable, message)
-    public inline fun w(throwable: Throwable? = null, message: () -> String): Unit = log(LogLevel.WARN, throwable, message)
-    public inline fun e(throwable: Throwable? = null, message: () -> String): Unit = log(LogLevel.ERROR, throwable, message)
+    public inline fun v(throwable: Throwable? = null, message: () -> String): Unit =
+        log(LogLevel.VERBOSE, throwable, message)
+
+    public inline fun d(throwable: Throwable? = null, message: () -> String): Unit =
+        log(LogLevel.DEBUG, throwable, message)
+
+    public inline fun i(throwable: Throwable? = null, message: () -> String): Unit =
+        log(LogLevel.INFO, throwable, message)
+
+    public inline fun w(throwable: Throwable? = null, message: () -> String): Unit =
+        log(LogLevel.WARN, throwable, message)
+
+    public inline fun e(throwable: Throwable? = null, message: () -> String): Unit =
+        log(LogLevel.ERROR, throwable, message)
 }

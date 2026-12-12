@@ -2,8 +2,6 @@ package org.ntqqrev.acidify.js.spi
 
 import kotlinx.coroutines.await
 import org.ntqqrev.acidify.spi.IdentityResolver
-import kotlin.js.JsExport
-import kotlin.js.JsName
 import kotlin.js.Promise
 
 @JsExport

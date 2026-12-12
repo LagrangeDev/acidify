@@ -13,32 +13,32 @@ internal class BinaryReader(val bytes: ByteArray) {
     fun readUByte(): UByte = bytes[position++].toUByte()
 
     fun readShort(): Short = (
-        (bytes[position++].toInt() shl 8) or
-            (bytes[position++].toInt() and 0xff)
-        ).toShort()
+            (bytes[position++].toInt() shl 8) or
+                    (bytes[position++].toInt() and 0xff)
+            ).toShort()
 
     fun readUShort(): UShort = (
-        (bytes[position++].toInt() shl 8) or
-            (bytes[position++].toInt() and 0xff)
-        ).toUShort()
+            (bytes[position++].toInt() shl 8) or
+                    (bytes[position++].toInt() and 0xff)
+            ).toUShort()
 
     fun readInt(): Int =
         (bytes[position++].toInt() shl 24) or
-            ((bytes[position++].toInt() and 0xff) shl 16) or
-            ((bytes[position++].toInt() and 0xff) shl 8) or
-            (bytes[position++].toInt() and 0xff)
+                ((bytes[position++].toInt() and 0xff) shl 16) or
+                ((bytes[position++].toInt() and 0xff) shl 8) or
+                (bytes[position++].toInt() and 0xff)
 
     fun readUInt(): UInt = readInt().toUInt()
 
     fun readLong(): Long =
         (bytes[position++].toLong() shl 56) or
-            ((bytes[position++].toLong() and 0xff) shl 48) or
-            ((bytes[position++].toLong() and 0xff) shl 40) or
-            ((bytes[position++].toLong() and 0xff) shl 32) or
-            ((bytes[position++].toLong() and 0xff) shl 24) or
-            ((bytes[position++].toLong() and 0xff) shl 16) or
-            ((bytes[position++].toLong() and 0xff) shl 8) or
-            (bytes[position++].toLong() and 0xff)
+                ((bytes[position++].toLong() and 0xff) shl 48) or
+                ((bytes[position++].toLong() and 0xff) shl 40) or
+                ((bytes[position++].toLong() and 0xff) shl 32) or
+                ((bytes[position++].toLong() and 0xff) shl 24) or
+                ((bytes[position++].toLong() and 0xff) shl 16) or
+                ((bytes[position++].toLong() and 0xff) shl 8) or
+                (bytes[position++].toLong() and 0xff)
 
     fun readULong(): ULong = readLong().toULong()
 

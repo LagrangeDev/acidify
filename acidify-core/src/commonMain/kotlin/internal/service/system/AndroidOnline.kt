@@ -1,11 +1,7 @@
 package org.ntqqrev.acidify.internal.service.system
 
 import org.ntqqrev.acidify.exception.OnlineException
-import org.ntqqrev.acidify.internal.proto.system.DeviceInfo
-import org.ntqqrev.acidify.internal.proto.system.OnlineBusinessInfo
-import org.ntqqrev.acidify.internal.proto.system.RegisterInfo
-import org.ntqqrev.acidify.internal.proto.system.SsoInfoSyncReq
-import org.ntqqrev.acidify.internal.proto.system.SsoInfoSyncResp
+import org.ntqqrev.acidify.internal.proto.system.*
 import org.ntqqrev.acidify.internal.service.NoInputService
 import org.ntqqrev.acidify.internal.service.ServiceContext
 import org.ntqqrev.acidify.internal.util.pbDecode

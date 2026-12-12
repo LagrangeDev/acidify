@@ -3,8 +3,6 @@ package org.ntqqrev.acidify.js.api
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.promise
 import org.ntqqrev.acidify.AcidifyClient
-import kotlin.js.JsExport
-import kotlin.js.JsName
 import kotlin.js.Promise
 
 @JsExport

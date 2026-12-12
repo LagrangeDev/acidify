@@ -1,6 +1,6 @@
 package org.ntqqrev.acidify
 
-import io.ktor.client.HttpClient
+import io.ktor.client.*
 import org.ntqqrev.acidify.logging.LogHandler
 import org.ntqqrev.acidify.logging.LogLevel
 import org.ntqqrev.acidify.spi.FaceDetailProvider

@@ -1,8 +1,5 @@
 package org.ntqqrev.acidify.js.model
 
-import kotlin.js.JsExport
-import kotlin.js.JsName
-
 @JsExport
 @JsName("SendMessageOutput")
 public class JsSendMessageOutput(

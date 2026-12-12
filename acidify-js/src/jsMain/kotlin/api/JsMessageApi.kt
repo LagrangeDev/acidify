@@ -10,8 +10,6 @@ import org.ntqqrev.acidify.js.model.toKotlin
 import org.ntqqrev.acidify.model.MessageRecallReceipt
 import org.ntqqrev.acidify.model.OutgoingSegment
 import org.ntqqrev.acidify.model.SendMessageOptions
-import kotlin.js.JsExport
-import kotlin.js.JsName
 import kotlin.js.Promise
 
 @JsExport

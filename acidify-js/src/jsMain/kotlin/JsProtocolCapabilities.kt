@@ -1,8 +1,6 @@
 package org.ntqqrev.acidify.js
 
 import org.ntqqrev.acidify.ProtocolCapabilities
-import kotlin.js.JsExport
-import kotlin.js.JsName
 
 @JsExport
 @JsName("ProtocolCapabilities")

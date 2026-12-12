@@ -1,8 +1,6 @@
 package org.ntqqrev.acidify.js.model
 
 import org.ntqqrev.acidify.model.Peer
-import kotlin.js.JsExport
-import kotlin.js.JsName
 
 @JsExport
 @JsName("PeerInput")
@@ -21,5 +19,6 @@ internal fun JsPeerInput.toKotlin(): Peer = when (scene) {
         uin = uin,
         uid = uid,
     )
+
     else -> throw IllegalArgumentException("Unsupported peer scene: $scene")
 }

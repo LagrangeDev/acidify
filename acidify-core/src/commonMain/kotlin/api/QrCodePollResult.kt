@@ -16,9 +16,9 @@ public sealed interface QrCodePollResult {
             if (this === other) return true
             if (other !is Confirmed) return false
             return uin == other.uin &&
-                tgtgt.contentEquals(other.tgtgt) &&
-                encryptedA1.contentEquals(other.encryptedA1) &&
-                noPicSig.contentEquals(other.noPicSig)
+                    tgtgt.contentEquals(other.tgtgt) &&
+                    encryptedA1.contentEquals(other.encryptedA1) &&
+                    noPicSig.contentEquals(other.noPicSig)
         }
 
         override fun hashCode(): Int {

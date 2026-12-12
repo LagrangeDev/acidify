@@ -54,8 +54,22 @@ internal class MediaSourceMetadata(
                         triSha1Stream.update(buffer, 0, chunkSize)
                     } else {
                         updateIntersection(triSha1Stream, buffer, offset, chunkSize, 0L, TRI_SHA1_SLICE_SIZE.toLong())
-                        updateIntersection(triSha1Stream, buffer, offset, chunkSize, middleStart, middleStart + TRI_SHA1_SLICE_SIZE.toLong())
-                        updateIntersection(triSha1Stream, buffer, offset, chunkSize, tailStart, tailStart + TRI_SHA1_SLICE_SIZE.toLong())
+                        updateIntersection(
+                            triSha1Stream,
+                            buffer,
+                            offset,
+                            chunkSize,
+                            middleStart,
+                            middleStart + TRI_SHA1_SLICE_SIZE.toLong()
+                        )
+                        updateIntersection(
+                            triSha1Stream,
+                            buffer,
+                            offset,
+                            chunkSize,
+                            tailStart,
+                            tailStart + TRI_SHA1_SLICE_SIZE.toLong()
+                        )
                     }
 
                     offset += chunkSize

@@ -16,12 +16,12 @@ public data class SignRequest(
         if (this === other) return true
         if (other !is SignRequest) return false
         return uin == other.uin &&
-            cmd == other.cmd &&
-            seq == other.seq &&
-            payload.contentEquals(other.payload) &&
-            guid.contentEquals(other.guid) &&
-            version == other.version &&
-            qua == other.qua
+                cmd == other.cmd &&
+                seq == other.seq &&
+                payload.contentEquals(other.payload) &&
+                guid.contentEquals(other.guid) &&
+                version == other.version &&
+                qua == other.qua
     }
 
     override fun hashCode(): Int {

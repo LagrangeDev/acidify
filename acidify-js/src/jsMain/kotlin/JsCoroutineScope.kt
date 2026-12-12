@@ -4,8 +4,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlin.js.JsExport
-import kotlin.js.JsName
 
 @JsExport
 @JsName("CoroutineScope")

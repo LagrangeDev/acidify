@@ -2,8 +2,6 @@ package org.ntqqrev.acidify.js
 
 import org.ntqqrev.acidify.js.spi.JsIdentityResolver
 import org.ntqqrev.acidify.js.spi.JsSignProvider
-import kotlin.js.JsExport
-import kotlin.js.JsName
 
 @JsExport
 @JsName("PcClientOptions")

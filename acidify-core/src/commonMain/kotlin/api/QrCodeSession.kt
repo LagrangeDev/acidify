@@ -10,9 +10,9 @@ public data class QrCodeSession(
         if (this === other) return true
         if (other !is QrCodeSession) return false
         return url == other.url &&
-            png.contentEquals(other.png) &&
-            qrSig.contentEquals(other.qrSig) &&
-            qrCodeString == other.qrCodeString
+                png.contentEquals(other.png) &&
+                qrSig.contentEquals(other.qrSig) &&
+                qrCodeString == other.qrCodeString
     }
 
     override fun hashCode(): Int {

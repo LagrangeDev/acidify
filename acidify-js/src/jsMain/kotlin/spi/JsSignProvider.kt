@@ -3,8 +3,6 @@ package org.ntqqrev.acidify.js.spi
 import kotlinx.coroutines.await
 import org.ntqqrev.acidify.spi.SignProvider
 import org.ntqqrev.acidify.spi.SignResult
-import kotlin.js.JsExport
-import kotlin.js.JsName
 import kotlin.js.Promise
 
 @JsExport

@@ -12,8 +12,8 @@ public data class SignResult(
         if (this === other) return true
         if (other !is SignResult) return false
         return sign.contentEquals(other.sign) &&
-            token.contentEquals(other.token) &&
-            extra.contentEquals(other.extra)
+                token.contentEquals(other.token) &&
+                extra.contentEquals(other.extra)
     }
 
     override fun hashCode(): Int {
