@@ -1,0 +1,20 @@
+{
+  "name": "@acidify/core",
+  "type": "module",
+  "version": "2.0.0-alpha.0",
+  "description": "Kotlin Multiplatform NTQQ protocol client, exported for Node.js",
+  "main": "dist/acidify-acidify-js.mjs",
+  "typings": "dist/acidify-acidify-js.d.ts",
+  "scripts": {
+    "build": "tsdown && node scripts/copy-dts.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "files": [
+    "dist"
+  ],
+  "license": "GPL-3.0-only",
+  "devDependencies": {
+    "tsdown": "^0.23.4",
+    "typescript": "^6.0.3"
+  }
+}

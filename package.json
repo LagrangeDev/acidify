@@ -1,0 +1,13 @@
+{
+  "name": "acidify-v2",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Acidify v2 monorepo — Kotlin Multiplatform NTQQ protocol client",
+  "license": "GPL-3.0-only",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build:js": "pnpm --filter @acidify/core build"
+  }
+}
