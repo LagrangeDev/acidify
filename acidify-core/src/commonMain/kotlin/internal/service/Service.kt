@@ -3,13 +3,17 @@ package org.ntqqrev.acidify.internal.service
 /**
  * Internal SSO service contract. Invisible outside `acidify-core`.
  */
-internal interface Service<in Req, out Resp> {
-    val cmd: String
-    val requestType: RequestType
-        get() = RequestType.D2Auth
-    val encryptType: EncryptType
-        get() = EncryptType.EncryptD2Key
+internal abstract class Service<T, R>(val cmd: String) {
+    open val ssoRequestType: RequestType = RequestType.D2Auth
+    open val ssoEncryptType: EncryptType = EncryptType.WithD2Key
+    open val ssoReservedMsgTypeOverride: Int? = null
 
-    fun build(payload: Req): ByteArray
-    fun parse(response: ByteArray): Resp
+    abstract fun build(ctx: ServiceContext, payload: T): ByteArray
+    abstract fun parse(ctx: ServiceContext, payload: ByteArray): R
+}
+
+internal abstract class NoInputService<R>(cmd: String) : Service<Unit, R>(cmd)
+
+internal abstract class NoOutputService<T>(cmd: String) : Service<T, Unit>(cmd) {
+    override fun parse(ctx: ServiceContext, payload: ByteArray) = Unit
 }

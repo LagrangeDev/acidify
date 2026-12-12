@@ -1,0 +1,92 @@
+package org.ntqqrev.acidify.internal.util
+
+import org.ntqqrev.acidify.internal.crypto.hash.HashStream
+import org.ntqqrev.acidify.internal.crypto.hash.createMd5Stream
+import org.ntqqrev.acidify.internal.crypto.hash.createSha1Stream
+import org.ntqqrev.acidify.spi.MediaSource
+import org.ntqqrev.acidify.spi.readFully
+import org.ntqqrev.acidify.spi.use
+
+private const val TRI_SHA1_SAMPLE_SIZE = 30 * 1024 * 1024
+private const val TRI_SHA1_SLICE_SIZE = 10 * 1024 * 1024
+private const val DEFAULT_SCAN_BUFFER_SIZE = 64 * 1024
+private const val MD510M_SIZE = 10002432
+
+internal class MediaSourceMetadata(
+    val size: Long,
+    val md5: ByteArray,
+    val sha1: ByteArray,
+    val triSha1: ByteArray,
+    val md510M: ByteArray,
+) {
+    companion object {
+        internal suspend fun from(source: MediaSource): MediaSourceMetadata {
+            val size = source.size
+            require(size >= 0L) { "MediaSource size cannot be negative: $size" }
+
+            val md5Stream = createMd5Stream()
+            val sha1Stream = createSha1Stream()
+            val md510MStream = createMd5Stream()
+            val triSha1Stream = createSha1Stream()
+
+            val useFullTriSample = size <= TRI_SHA1_SAMPLE_SIZE.toLong()
+            val middleStart = if (useFullTriSample) 0L else (size / 2) - (TRI_SHA1_SLICE_SIZE / 2).toLong()
+            val tailStart = if (useFullTriSample) 0L else size - TRI_SHA1_SLICE_SIZE.toLong()
+
+            val buffer = ByteArray(DEFAULT_SCAN_BUFFER_SIZE)
+            var offset = 0L
+
+            source.openAsyncReader().use { reader ->
+                while (offset < size) {
+                    val chunkSize = minOf(buffer.size.toLong(), size - offset).toInt()
+                    reader.readFully(buffer, 0, chunkSize)
+
+                    md5Stream.update(buffer, 0, chunkSize)
+                    sha1Stream.update(buffer, 0, chunkSize)
+
+                    val remainingMd510MBytes = MD510M_SIZE.toLong() - offset
+                    if (remainingMd510MBytes > 0L) {
+                        val md510MChunkSize = minOf(chunkSize.toLong(), remainingMd510MBytes).toInt()
+                        md510MStream.update(buffer, 0, md510MChunkSize)
+                    }
+
+                    if (useFullTriSample) {
+                        triSha1Stream.update(buffer, 0, chunkSize)
+                    } else {
+                        updateIntersection(triSha1Stream, buffer, offset, chunkSize, 0L, TRI_SHA1_SLICE_SIZE.toLong())
+                        updateIntersection(triSha1Stream, buffer, offset, chunkSize, middleStart, middleStart + TRI_SHA1_SLICE_SIZE.toLong())
+                        updateIntersection(triSha1Stream, buffer, offset, chunkSize, tailStart, tailStart + TRI_SHA1_SLICE_SIZE.toLong())
+                    }
+
+                    offset += chunkSize
+                }
+            }
+
+            val sizeBytes = ByteArray(8) { i -> ((size shr (i * 8)) and 0xFF).toByte() }
+            triSha1Stream.update(sizeBytes, 0, sizeBytes.size)
+
+            return MediaSourceMetadata(
+                size = size,
+                md5 = md5Stream.digest(),
+                sha1 = sha1Stream.digest(),
+                triSha1 = triSha1Stream.digest(),
+                md510M = md510MStream.digest(),
+            )
+        }
+    }
+}
+
+private fun updateIntersection(
+    stream: HashStream,
+    src: ByteArray,
+    srcOffset: Long,
+    srcLength: Int,
+    rangeStart: Long,
+    rangeEnd: Long,
+) {
+    val chunkEnd = srcOffset + srcLength
+    val copyStart = maxOf(srcOffset, rangeStart)
+    val copyEnd = minOf(chunkEnd, rangeEnd)
+    if (copyStart >= copyEnd) return
+    stream.update(src, (copyStart - srcOffset).toInt(), (copyEnd - copyStart).toInt())
+}
