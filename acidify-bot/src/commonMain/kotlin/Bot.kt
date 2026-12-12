@@ -1,5 +1,7 @@
 package org.ntqqrev.acidify.bot
 
+import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -10,10 +12,15 @@ import org.ntqqrev.acidify.api.AuthApi
 import org.ntqqrev.acidify.api.PcAuthApi
 import org.ntqqrev.acidify.bot.entity.BotFriend
 import org.ntqqrev.acidify.bot.entity.BotGroup
+import org.ntqqrev.acidify.bot.entity.BotGroupMember
 import org.ntqqrev.acidify.bot.entity.internal.EntityCache
 import org.ntqqrev.acidify.bot.event.BotEvent
+import org.ntqqrev.acidify.bot.event.internal.EventEnricher
 import org.ntqqrev.acidify.bot.message.OutgoingMessageBuilder
 import org.ntqqrev.acidify.model.Peer
+import org.ntqqrev.acidify.model.face.FaceDetail
+import org.ntqqrev.acidify.model.message.OutgoingSegment
+import org.ntqqrev.acidify.model.message.SendMessageOptions
 import org.ntqqrev.acidify.model.message.SendMessageResult
 
 public typealias PcBot = Bot<PcAuthApi>
@@ -29,13 +36,20 @@ public class Bot<out A : AuthApi>(
     public val client: AcidifyClient<A>,
     public val botConfig: BotConfig = BotConfig(),
 ) {
-    private val friendCache = EntityCache<Long, BotFriend> {
-        client.contacts.fetchFriends().associate { it.uin to BotFriend(this, it) }
+    private val logger = client.createLogger("Bot")
+
+    private val friendCache: EntityCache<Long, BotFriend> = EntityCache {
+        fetchFriendsInternal()
     }
 
-    private val groupCache = EntityCache<Long, BotGroup> {
-        client.groups.fetchGroups().associate { it.uin to BotGroup(this, it) }
+    private val groupCache: EntityCache<Long, BotGroup> = EntityCache {
+        fetchGroupsInternal()
     }
+
+    public val faceCatalog: FaceCatalogCache =
+        (client.config.faceDetailProvider as? FaceCatalogCache)?.also {
+            it.attach(client)
+        } ?: FaceCatalogCache(client, botConfig.faceRefreshInterval)
 
     private val eventsMut = MutableSharedFlow<BotEvent>(
         extraBufferCapacity = 100,
@@ -43,7 +57,39 @@ public class Bot<out A : AuthApi>(
     )
     public val events: SharedFlow<BotEvent> = eventsMut.asSharedFlow()
 
+    private val eventEnricher = EventEnricher(this)
+    private val reconnectSupervisor = ReconnectSupervisor(this)
+    private val runtimeStarted = atomic(false)
+
+    public val uin: Long
+        get() = client.uin
+
+    public val uid: String
+        get() = client.uid
+
+    init {
+        val resolver = client.config.identityResolver
+        if (resolver is AutoFetchIdentityResolver) {
+            resolver.attach(this)
+        }
+        if (botConfig.autoStartRuntime) {
+            startRuntime()
+        }
+    }
+
+    public fun startRuntime() {
+        if (!runtimeStarted.compareAndSet(expect = false, update = true)) return
+        eventEnricher.start(client.scope)
+        reconnectSupervisor.start(client.scope)
+        faceCatalog.start(client.scope)
+    }
+
     public suspend fun shutdown() {
+        reconnectSupervisor.requestShutdown()
+        faceCatalog.stop()
+        eventEnricher.stop()
+        reconnectSupervisor.stop()
+        runtimeStarted.value = false
         client.close()
     }
 
@@ -59,19 +105,193 @@ public class Bot<out A : AuthApi>(
     public suspend fun getGroup(uin: Long, forceUpdate: Boolean = false): BotGroup? =
         groupCache.get(uin, forceUpdate)
 
-    public suspend fun sendFriendMessage(
-        friendUin: Long,
+    public suspend fun getGroupMembers(groupUin: Long, forceUpdate: Boolean = false): List<BotGroupMember>? =
+        getGroup(groupUin)?.getMembers(forceUpdate)
+
+    public suspend fun getGroupMember(
+        groupUin: Long,
+        memberUin: Long,
+        forceUpdate: Boolean = false,
+    ): BotGroupMember? = getGroup(groupUin)?.getMember(memberUin, forceUpdate)
+
+    public suspend fun getUinByUid(uid: String): Long =
+        resolveUin(uid) ?: throw NoSuchElementException("Unable to resolve uin for uid $uid")
+
+    public suspend fun getUidByUin(uin: Long, groupHint: Long? = null): String {
+        if (uin == client.session.uin && client.session.uid.isNotEmpty()) {
+            return client.session.uid
+        }
+        val resolver = client.config.identityResolver
+        resolver.resolveUid(uin, groupHint)?.takeIf { it.isNotEmpty() }?.let { return it }
+
+        if (resolver !is AutoFetchIdentityResolver) {
+            if (groupHint != null) {
+                val _ = getGroupMembers(groupHint)
+            } else {
+                val _ = getFriends()
+            }
+            resolver.resolveUid(uin, groupHint)?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        throw NoSuchElementException("Unable to resolve uid for uin $uin")
+    }
+
+    public suspend fun getFaceDetail(
+        faceId: String,
+        fetchIfMissing: Boolean = true,
+    ): FaceDetail? {
+        faceCatalog.getFaceDetail(faceId)?.let { return it }
+        return if (fetchIfMissing) {
+            client.faces.fetchSystemFace(faceId)
+        } else {
+            null
+        }
+    }
+
+    public suspend fun getFaceDetail(
+        faceId: Int,
+        fetchIfMissing: Boolean = true,
+    ): FaceDetail? = getFaceDetail(faceId.toString(), fetchIfMissing)
+
+    public suspend fun getFaceDetails(forceUpdate: Boolean = false): List<FaceDetail> =
+        faceCatalog.getAll(forceUpdate)
+
+    public suspend fun sendMessage(
+        peer: Peer,
+        options: SendMessageOptions = SendMessageOptions(),
         block: OutgoingMessageBuilder.() -> Unit,
     ): SendMessageResult {
         val segments = OutgoingMessageBuilder().apply(block).segments
-        return client.messages.send(Peer.Friend(friendUin), segments)
+        return sendMessage(peer, segments, options)
+    }
+
+    public suspend fun sendMessage(
+        peer: Peer,
+        segments: List<OutgoingSegment>,
+        options: SendMessageOptions = SendMessageOptions(),
+    ): SendMessageResult {
+        val resolvedPeer = when (peer) {
+            is Peer.Friend -> if (peer.uid.isNullOrEmpty()) {
+                peer.copy(uid = getUidByUin(peer.uin))
+            } else {
+                peer
+            }
+
+            else -> peer
+        }
+        return client.messages.send(resolvedPeer, segments, options)
+    }
+
+    public suspend fun sendFriendMessage(
+        friendUin: Long,
+        options: SendMessageOptions = SendMessageOptions(),
+        block: OutgoingMessageBuilder.() -> Unit,
+    ): SendMessageResult {
+        val segments = OutgoingMessageBuilder().apply(block).segments
+        return sendFriendMessage(friendUin, segments, options)
+    }
+
+    public suspend fun sendFriendMessage(
+        friendUin: Long,
+        segments: List<OutgoingSegment>,
+        options: SendMessageOptions = SendMessageOptions(),
+    ): SendMessageResult = sendMessage(Peer.Friend(friendUin), segments, options)
+
+    public suspend fun sendGroupMessage(
+        groupUin: Long,
+        options: SendMessageOptions = SendMessageOptions(),
+        block: OutgoingMessageBuilder.() -> Unit,
+    ): SendMessageResult {
+        val segments = OutgoingMessageBuilder().apply(block).segments
+        return sendGroupMessage(groupUin, segments, options)
     }
 
     public suspend fun sendGroupMessage(
         groupUin: Long,
-        block: OutgoingMessageBuilder.() -> Unit,
-    ): SendMessageResult {
-        val segments = OutgoingMessageBuilder().apply(block).segments
-        return client.messages.send(Peer.Group(groupUin), segments)
+        segments: List<OutgoingSegment>,
+        options: SendMessageOptions = SendMessageOptions(),
+    ): SendMessageResult = client.messages.send(Peer.Group(groupUin), segments, options)
+
+    internal suspend fun emitEvent(event: BotEvent) {
+        eventsMut.emit(event)
     }
+
+    internal suspend fun onOnlineCompleted() {
+        if (botConfig.faceRefreshInterval != null) {
+            faceCatalog.warmUp()
+        }
+        if (botConfig.preloadContactsOnOnline) {
+            try {
+                val friends = getFriends(forceUpdate = true)
+                val groups = getGroups(forceUpdate = true)
+                val memberCount = groups.sumOf { it.getMembers(forceUpdate = true).size }
+                logger.d {
+                    "Preloaded ${friends.size} friends, ${groups.size} groups, and $memberCount group members"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.w(e) { "Failed to preload contacts on online" }
+            }
+        }
+    }
+
+    internal suspend fun resolveUin(uid: String): Long? {
+        if (uid.isEmpty()) return null
+        if (uid == client.session.uid && client.session.uin > 0L) {
+            return client.session.uin
+        }
+        val resolver = client.config.identityResolver
+        resolver.resolveUin(uid)?.takeIf { it > 0L }?.let { return it }
+        if (resolver is AutoFetchIdentityResolver) {
+            return null
+        }
+        return try {
+            val info = client.contacts.fetchUserInfo(uid)
+            info.uin.takeIf { it > 0L }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    internal fun getCachedFriend(uin: Long): BotFriend? = friendCache.getCached(uin)
+
+    internal fun getCachedGroup(uin: Long): BotGroup? = groupCache.getCached(uin)
+
+    internal suspend fun invalidateFriend(uin: Long) {
+        friendCache.invalidateKey(uin)
+    }
+
+    internal suspend fun invalidateGroup(uin: Long) {
+        groupCache.invalidateKey(uin)
+    }
+
+    internal suspend fun invalidateGroups() {
+        groupCache.invalidate()
+    }
+
+    private suspend fun fetchFriendsInternal(): Map<Long, BotFriend> =
+        client.contacts.fetchFriends().associate { friendInfo ->
+            val existing = friendCache.getCached(friendInfo.uin)
+            val entity = if (existing != null) {
+                existing.updateInfo { friendInfo }
+                existing
+            } else {
+                BotFriend(this, friendInfo)
+            }
+            friendInfo.uin to entity
+        }
+
+    private suspend fun fetchGroupsInternal(): Map<Long, BotGroup> =
+        client.groups.fetchGroups().associate { groupInfo ->
+            val existing = groupCache.getCached(groupInfo.uin)
+            val entity = if (existing != null) {
+                existing.updateInfo { groupInfo }
+                existing
+            } else {
+                BotGroup(this, groupInfo)
+            }
+            groupInfo.uin to entity
+        }
 }
