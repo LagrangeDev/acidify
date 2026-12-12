@@ -1,7 +1,12 @@
 package org.ntqqrev.acidify.api
 
 import org.ntqqrev.acidify.AcidifyClient
-import org.ntqqrev.acidify.model.*
+import org.ntqqrev.acidify.model.Peer
+import org.ntqqrev.acidify.model.message.IncomingMessage
+import org.ntqqrev.acidify.model.message.MessageRecallReceipt
+import org.ntqqrev.acidify.model.message.OutgoingSegment
+import org.ntqqrev.acidify.model.message.SendMessageOptions
+import org.ntqqrev.acidify.model.message.SendMessageResult
 
 public class MessageApi internal constructor(
     private val client: AcidifyClient<*>,

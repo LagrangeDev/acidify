@@ -1,6 +1,6 @@
 package org.ntqqrev.acidify.bot.message
 
-import org.ntqqrev.acidify.model.OutgoingSegment
+import org.ntqqrev.acidify.model.message.OutgoingSegment
 
 @BotMessageDsl
 public class OutgoingMessageBuilder {

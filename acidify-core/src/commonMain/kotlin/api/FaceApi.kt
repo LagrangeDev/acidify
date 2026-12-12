@@ -1,7 +1,7 @@
 package org.ntqqrev.acidify.api
 
 import org.ntqqrev.acidify.AcidifyClient
-import org.ntqqrev.acidify.model.FaceDetail
+import org.ntqqrev.acidify.model.face.FaceDetail
 
 public class FaceApi internal constructor(
     private val client: AcidifyClient<*>,

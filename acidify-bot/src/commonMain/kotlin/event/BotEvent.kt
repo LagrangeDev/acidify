@@ -1,7 +1,7 @@
 package org.ntqqrev.acidify.bot.event
 
 import org.ntqqrev.acidify.event.ProtocolEvent
-import org.ntqqrev.acidify.model.IncomingMessage
+import org.ntqqrev.acidify.model.message.IncomingMessage
 
 /**
  * High-level bot events produced asynchronously from [ProtocolEvent]s.

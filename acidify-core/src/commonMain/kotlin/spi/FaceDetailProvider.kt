@@ -1,6 +1,6 @@
 package org.ntqqrev.acidify.spi
 
-import org.ntqqrev.acidify.model.FaceDetail
+import org.ntqqrev.acidify.model.face.FaceDetail
 
 /**
  * Supplies system face metadata when building outgoing face segments, without requiring

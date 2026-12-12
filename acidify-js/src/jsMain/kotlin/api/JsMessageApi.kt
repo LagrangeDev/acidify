@@ -7,9 +7,9 @@ import org.ntqqrev.acidify.js.model.JsRecallMessageInput
 import org.ntqqrev.acidify.js.model.JsSendMessageInput
 import org.ntqqrev.acidify.js.model.JsSendMessageOutput
 import org.ntqqrev.acidify.js.model.toKotlin
-import org.ntqqrev.acidify.model.MessageRecallReceipt
-import org.ntqqrev.acidify.model.OutgoingSegment
-import org.ntqqrev.acidify.model.SendMessageOptions
+import org.ntqqrev.acidify.model.message.MessageRecallReceipt
+import org.ntqqrev.acidify.model.message.OutgoingSegment
+import org.ntqqrev.acidify.model.message.SendMessageOptions
 import kotlin.js.Promise
 
 @JsExport

@@ -14,7 +14,7 @@ import org.ntqqrev.acidify.bot.entity.internal.EntityCache
 import org.ntqqrev.acidify.bot.event.BotEvent
 import org.ntqqrev.acidify.bot.message.OutgoingMessageBuilder
 import org.ntqqrev.acidify.model.Peer
-import org.ntqqrev.acidify.model.SendMessageResult
+import org.ntqqrev.acidify.model.message.SendMessageResult
 
 public typealias PcBot = Bot<PcAuthApi>
 public typealias AndroidBot = Bot<AndroidAuthApi>

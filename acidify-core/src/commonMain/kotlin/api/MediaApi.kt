@@ -1,7 +1,7 @@
 package org.ntqqrev.acidify.api
 
 import org.ntqqrev.acidify.AcidifyClient
-import org.ntqqrev.acidify.model.RecordFormat
+import org.ntqqrev.acidify.model.message.RecordFormat
 
 public class MediaApi internal constructor(
     private val client: AcidifyClient<*>,

@@ -1,9 +1,9 @@
 package org.ntqqrev.acidify.event
 
 import org.ntqqrev.acidify.model.GroupMsgMask
-import org.ntqqrev.acidify.model.IncomingMessage
 import org.ntqqrev.acidify.model.Peer
 import org.ntqqrev.acidify.model.SessionStore
+import org.ntqqrev.acidify.model.message.IncomingMessage
 
 /**
  * Pure, side-effect-free protocol events decoded directly from server pushes or lifecycle transitions.

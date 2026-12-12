@@ -1,8 +1,8 @@
 package org.ntqqrev.acidify.api
 
 import org.ntqqrev.acidify.AcidifyClient
-import org.ntqqrev.acidify.model.InfoSyncResult
-import org.ntqqrev.acidify.model.SyncCursor
+import org.ntqqrev.acidify.model.sync.InfoSyncResult
+import org.ntqqrev.acidify.model.sync.SyncCursor
 
 public class SyncApi internal constructor(
     private val client: AcidifyClient<*>,
