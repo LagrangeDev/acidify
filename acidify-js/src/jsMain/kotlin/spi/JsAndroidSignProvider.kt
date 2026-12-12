@@ -11,8 +11,22 @@ import kotlin.js.Promise
 @JsExport
 @JsName("AndroidSignProvider")
 public interface JsAndroidSignProvider : JsSignProvider {
-    public fun energy(data: String, salt: ByteArray): Promise<ByteArray>
-    public fun debugXwid(uin: Long, data: String, guid: ByteArray): Promise<ByteArray>
+    public fun energy(
+        uin: Long,
+        data: String,
+        guid: String,
+        ver: String,
+        version: String,
+        qua: String,
+    ): Promise<ByteArray>
+
+    public fun debugXwid(
+        uin: Long,
+        data: String,
+        guid: String,
+        version: String,
+        qua: String,
+    ): Promise<ByteArray>
 }
 
 internal fun JsAndroidSignProvider.asKotlin(): AndroidSignProvider = object : AndroidSignProvider {
@@ -31,9 +45,20 @@ internal fun JsAndroidSignProvider.asKotlin(): AndroidSignProvider = object : An
             SignResult(it.sign, it.token, it.extra)
         }
 
-    override suspend fun energy(data: String, salt: ByteArray): ByteArray =
-        this@asKotlin.energy(data, salt).await()
+    override suspend fun energy(
+        uin: Long,
+        data: String,
+        guid: String,
+        ver: String,
+        version: String,
+        qua: String,
+    ): ByteArray = this@asKotlin.energy(uin, data, guid, ver, version, qua).await()
 
-    override suspend fun debugXwid(uin: Long, data: String, guid: ByteArray): ByteArray =
-        this@asKotlin.debugXwid(uin, data, guid).await()
+    override suspend fun debugXwid(
+        uin: Long,
+        data: String,
+        guid: String,
+        version: String,
+        qua: String,
+    ): ByteArray = this@asKotlin.debugXwid(uin, data, guid, version, qua).await()
 }

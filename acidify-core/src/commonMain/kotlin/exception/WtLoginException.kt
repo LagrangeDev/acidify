@@ -1,6 +1,6 @@
 package org.ntqqrev.acidify.exception
 
-public open class WtLoginException internal constructor(
+public open class WtLoginException(
     public val code: Int,
     public val tag: String,
     public val msg: String,

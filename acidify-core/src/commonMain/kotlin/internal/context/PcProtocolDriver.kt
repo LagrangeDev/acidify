@@ -2,6 +2,7 @@ package org.ntqqrev.acidify.internal.context
 
 import org.ntqqrev.acidify.ProtocolCapabilities
 import org.ntqqrev.acidify.ProtocolKind
+import org.ntqqrev.acidify.internal.proto.system.DeviceInfo
 import org.ntqqrev.acidify.model.PcAppInfo
 import org.ntqqrev.acidify.model.PcSessionStore
 import org.ntqqrev.acidify.spi.SignProvider
@@ -24,6 +25,44 @@ internal class PcProtocolDriver(
     override val ntCoreVersion: Int? = null
     override val defaultSsoReservedMsgType: Int = 0
 
+    override val ntLoginDeviceType: String
+        get() = appInfo.os
+
+    override val ntLoginPlatform: Int
+        get() = when (appInfo.os.lowercase()) {
+            "windows" -> 4
+            "mac", "macos" -> 5
+            "linux" -> 7
+            else -> 0
+        }
+
+    override val ntLoginVersion: String
+        get() = appInfo.kernel
+
+    override val ntLoginSessionTicket: ByteArray?
+        get() = session.keySig
+
+    override val ntLoginSessionKey: ByteArray?
+        get() = session.exchangeKey
+
+    override var ntLoginCookie: String?
+        get() = session.unusualCookies
+        set(value) {
+            session.unusualCookies = value
+        }
+
+    override fun buildDeviceInfo(): DeviceInfo = DeviceInfo(
+        devName = session.deviceName,
+        devType = appInfo.kernel,
+        osVer = when (appInfo.os) {
+            "Windows" -> "Windows 10.0.19042"
+            "Mac" -> "macOS 14.4.1"
+            "Linux" -> "Ubuntu 22.04.4 LTS"
+            else -> ""
+        },
+        vendorOsName = appInfo.vendorOs,
+    )
+
     override suspend fun sign(cmd: String, seq: Int, payload: ByteArray): SignResult? =
         signProvider.sign(
             SignRequest(
@@ -37,7 +76,5 @@ internal class PcProtocolDriver(
             ),
         )
 
-    override suspend fun sendOnline(): Unit = TODO("BotOnline")
-    override suspend fun fetchClientKey(): String = TODO("FetchClientKey")
     override fun fallbackSKey(): String? = null
 }

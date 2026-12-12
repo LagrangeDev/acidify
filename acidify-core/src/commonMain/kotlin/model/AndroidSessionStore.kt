@@ -55,9 +55,16 @@ public class AndroidSessionStore(
         public var tlv104: ByteArray? = null,
         public var tlv547: ByteArray? = null,
         public var tlv174: ByteArray? = null,
+        public var keyExchangeSession: KeyExchangeSession? = null,
         public var cookie: String? = null,
         public var qrSig: ByteArray? = null,
-    )
+    ) {
+        @Serializable
+        public class KeyExchangeSession(
+            public var sessionTicket: ByteArray,
+            public var sessionKey: ByteArray,
+        )
+    }
 
     override val a2: ByteArray get() = wloginSigs.a2
     override val d2: ByteArray get() = wloginSigs.d2

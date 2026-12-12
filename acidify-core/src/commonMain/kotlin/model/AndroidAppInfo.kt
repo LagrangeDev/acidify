@@ -42,18 +42,18 @@ public data class AndroidAppInfo(
         if (this === other) return true
         if (other !is AndroidAppInfo) return false
         return os == other.os &&
-            kernel == other.kernel &&
-            vendorOs == other.vendorOs &&
-            qua == other.qua &&
-            currentVersion == other.currentVersion &&
-            ptVersion == other.ptVersion &&
-            ssoVersion == other.ssoVersion &&
-            packageName == other.packageName &&
-            apkSignatureMd5.contentEquals(other.apkSignatureMd5) &&
-            sdkInfo == other.sdkInfo &&
-            appId == other.appId &&
-            subAppId == other.subAppId &&
-            appClientVersion == other.appClientVersion
+                kernel == other.kernel &&
+                vendorOs == other.vendorOs &&
+                qua == other.qua &&
+                currentVersion == other.currentVersion &&
+                ptVersion == other.ptVersion &&
+                ssoVersion == other.ssoVersion &&
+                packageName == other.packageName &&
+                apkSignatureMd5.contentEquals(other.apkSignatureMd5) &&
+                sdkInfo == other.sdkInfo &&
+                appId == other.appId &&
+                subAppId == other.subAppId &&
+                appClientVersion == other.appClientVersion
     }
 
     override fun hashCode(): Int {
@@ -71,6 +71,107 @@ public data class AndroidAppInfo(
         result = 31 * result + subAppId
         result = 31 * result + appClientVersion
         return result
+    }
+
+    public object Sig {
+        public const val WLOGIN_A5: Long = 1 shl 1
+        public const val WLOGIN_RESERVED: Long = 1 shl 4
+        public const val WLOGIN_STWEB: Long = 1 shl 5
+        public const val WLOGIN_A2: Long = 1 shl 6
+        public const val WLOGIN_ST: Long = 1 shl 7
+        public const val WLOGIN_LSKEY: Long = 1 shl 9
+        public const val WLOGIN_SKEY: Long = 1 shl 12
+        public const val WLOGIN_SIG64: Long = 1 shl 13
+        public const val WLOGIN_OPENKEY: Long = 1 shl 14
+        public const val WLOGIN_TOKEN: Long = 1 shl 15
+        public const val WLOGIN_VKEY: Long = 1 shl 17
+        public const val WLOGIN_D2: Long = 1 shl 18
+        public const val WLOGIN_SID: Long = 1 shl 19
+        public const val WLOGIN_PSKEY: Long = 1 shl 20
+        public const val WLOGIN_AQSIG: Long = 1 shl 21
+        public const val WLOGIN_LHSIG: Long = 1 shl 22
+        public const val WLOGIN_PAYTOKEN: Long = 1 shl 23
+        public const val WLOGIN_PF: Long = 1 shl 24
+        public const val WLOGIN_DA2: Long = 1 shl 25
+        public const val WLOGIN_QRPUSH: Long = 1 shl 26
+        public const val WLOGIN_PT4TOKEN: Long = 1 shl 27
+    }
+
+    public object Bundled {
+        private val defaultMainSigMap: Long =
+            Sig.WLOGIN_A5 or Sig.WLOGIN_RESERVED or Sig.WLOGIN_STWEB or Sig.WLOGIN_A2 or Sig.WLOGIN_ST or
+                    Sig.WLOGIN_LSKEY or Sig.WLOGIN_SKEY or Sig.WLOGIN_SIG64 or Sig.WLOGIN_VKEY or Sig.WLOGIN_D2 or
+                    Sig.WLOGIN_SID or Sig.WLOGIN_PSKEY or Sig.WLOGIN_AQSIG or Sig.WLOGIN_LHSIG or Sig.WLOGIN_PAYTOKEN or
+                    65536L
+
+        private val defaultApkSigMd5: ByteArray = "a6b745bf24a2c277527716f6f36eb68d".hexToByteArray()
+
+        public val AndroidPhone_9_2_80: AndroidAppInfo = AndroidAppInfo(
+            os = "Android",
+            vendorOs = "android",
+            qua = "V1_AND_SQ_9.2.80_13690_YYB_D",
+            currentVersion = "9.2.80.90316290",
+            ptVersion = "9.2.80",
+            ssoVersion = 22,
+            packageName = "com.tencent.mobileqq",
+            apkSignatureMd5 = defaultApkSigMd5,
+            sdkInfo = WtLoginSdkInfo(
+                sdkBuildTime = 1757058014,
+                sdkVersion = "6.0.0.2589",
+                miscBitMap = 150470524,
+                subSigMap = 66560,
+                mainSigMap = defaultMainSigMap,
+            ),
+            appId = 16,
+            subAppId = 537348293,
+            appClientVersion = 0,
+        )
+
+        public val AndroidPad_9_2_80: AndroidAppInfo = AndroidAppInfo(
+            os = "ANDROID",
+            vendorOs = "android",
+            qua = "V1_AND_SQ_9.2.80_13690_YYB_D",
+            currentVersion = "9.2.80.90316290",
+            ptVersion = "9.2.80",
+            ssoVersion = 22,
+            packageName = "com.tencent.mobileqq",
+            apkSignatureMd5 = defaultApkSigMd5,
+            sdkInfo = WtLoginSdkInfo(
+                sdkBuildTime = 1757058014,
+                sdkVersion = "6.0.0.2589",
+                miscBitMap = 150470524,
+                subSigMap = 66560,
+                mainSigMap = defaultMainSigMap,
+            ),
+            appId = 16,
+            subAppId = 537348332,
+            appClientVersion = 0,
+        )
+
+        public val Harmony_9_2_71: AndroidAppInfo = AndroidAppInfo(
+            os = "Harmony",
+            vendorOs = "HarmonyOS",
+            qua = "",
+            currentVersion = "9.2.71",
+            ptVersion = "9.2.71",
+            ssoVersion = 22,
+            packageName = "com.tencent.mqq",
+            apkSignatureMd5 = ByteArray(0),
+            sdkInfo = WtLoginSdkInfo(
+                sdkBuildTime = 1757058014,
+                sdkVersion = "6.0.0.2589",
+                miscBitMap = 150470524,
+                subSigMap = 66560,
+                mainSigMap = defaultMainSigMap,
+            ),
+            appId = 16,
+            subAppId = 537390531,
+            appClientVersion = 0,
+        )
+
+        public val AndroidPhone: AndroidAppInfo = AndroidPhone_9_2_80
+        public val AndroidPad: AndroidAppInfo = AndroidPad_9_2_80
+        public val Harmony: AndroidAppInfo = Harmony_9_2_71
     }
 
     public companion object {

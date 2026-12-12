@@ -1,62 +1,338 @@
 package org.ntqqrev.acidify.internal.context
 
+import io.ktor.network.selector.*
+import io.ktor.network.sockets.*
+import io.ktor.utils.io.*
 import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.io.Buffer
+import kotlinx.io.IOException
 import org.ntqqrev.acidify.TransportConfig
+import org.ntqqrev.acidify.internal.proto.system.SsoSecureInfo
+import org.ntqqrev.acidify.internal.service.EncryptType
+import org.ntqqrev.acidify.internal.service.RequestType
+import org.ntqqrev.acidify.internal.util.readUInt32BE
 import org.ntqqrev.acidify.logging.Logger
 import org.ntqqrev.acidify.model.RawSsoPush
 import org.ntqqrev.acidify.model.SsoResponse
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Low-level MSF TCP/SSO transport with explicit lifecycle.
+ * Explicit-lifecycle MSF TCP/SSO transport.
  *
- * Construction performs no network I/O; callers drive [connect] and [disconnect] explicitly,
- * and transport disconnects are reported upward via [onDisconnect] rather than reconnecting silently.
+ * Construction performs no network I/O. Callers control [connect] and [disconnect] explicitly,
+ * and unexpected socket drops are reported via [onDisconnect] rather than reconnecting silently.
  */
 internal class PacketTransport(
+    private val scope: CoroutineScope,
     private val config: TransportConfig,
+    private val driver: ProtocolDriver,
     private val logger: Logger,
     private val onPush: suspend (RawSsoPush) -> Unit,
     private val onDisconnect: suspend (String, Throwable?) -> Unit,
 ) {
     private val lifecycleMutex = Mutex()
     private val sequence = atomic(Random.nextInt(0x10000, 0x20000))
-    private var connected by atomic(false)
+    private val activeSession = atomic<ActiveSession?>(null)
 
     val isConnected: Boolean
-        get() = connected
+        get() = activeSession.value?.isDisconnected == false
 
     fun nextSequence(): Int = sequence.getAndIncrement()
 
     suspend fun connect() {
         lifecycleMutex.withLock {
-            if (connected) return
-            logger.d { "Connecting transport to ${config.host}:${config.port}" }
-            // TODO: open Ktor TCP socket and start frame reader loop -> onPush / onDisconnect
-            connected = true
+            val existing = activeSession.value
+            if (existing != null && !existing.isDisconnected) return
+
+            logger.d { "Connecting to ${config.host}:${config.port}" }
+            val selectorManager = SelectorManager(scope.coroutineContext)
+            val socket = try {
+                aSocket(selectorManager).tcp().connect(config.host, config.port) {
+                    keepAlive = true
+                }
+            } catch (e: Throwable) {
+                selectorManager.close()
+                throw e
+            }
+
+            val session = ActiveSession(socket, selectorManager)
+            activeSession.value = session
+            session.readerJob = scope.launch {
+                runReceiveLoop(session)
+            }
+            logger.d { "Connected to ${config.host}:${config.port}" }
         }
     }
 
-    suspend fun disconnect(reason: String = "Disconnected by client") {
-        lifecycleMutex.withLock {
-            if (!connected) return
-            connected = false
-            logger.d { "Closing transport: $reason" }
-            // TODO: close socket and fail pending SSO requests
-            onDisconnect(reason, null)
-        }
+    suspend fun disconnect(reason: String = "Disconnected by client", cause: Throwable? = null) {
+        val session = lifecycleMutex.withLock {
+            activeSession.getAndSet(null)
+        } ?: return
+        teardownSession(session, reason, cause)
+    }
+
+    suspend fun startHeartbeat(block: suspend CoroutineScope.() -> Unit) {
+        val session = activeSession.value ?: throw IOException("Transport is not connected")
+        session.startHeartbeat(scope, block)
+    }
+
+    suspend fun stopHeartbeat() {
+        activeSession.value?.stopHeartbeat()
     }
 
     suspend fun sendPacket(
-        cmd: String,
+        command: String,
         payload: ByteArray,
+        sequence: Int = nextSequence(),
+        ssoReservedMsgType: Int = driver.defaultSsoReservedMsgType,
         timeoutMillis: Long = 10_000L,
+        requestType: RequestType = RequestType.D2Auth,
+        encryptType: EncryptType = EncryptType.WithD2Key,
+        ssoSecureInfo: SsoSecureInfo? = null,
+        authenticating: Boolean = false,
+        disconnectOnTimeout: Boolean = false,
     ): SsoResponse {
-        check(connected) { "Transport is not connected" }
-        val seq = nextSequence()
-        logger.v { "sendPacket(cmd=$cmd, seq=$seq, size=${payload.size}, timeout=${timeoutMillis}ms)" }
-        TODO("Implement SSO frame encoding/decoding over TCP socket")
+        val session = activeSession.value ?: throw IOException("Transport is not connected")
+        val packet = SsoCodec.encode(
+            parameters = packetParameters(authenticating),
+            request = PacketRequest(
+                command = command,
+                sequence = sequence,
+                payload = payload,
+                ssoReservedMsgType = ssoReservedMsgType,
+                requestType = requestType,
+                encryptType = encryptType,
+                ssoSecureInfo = ssoSecureInfo,
+            ),
+        )
+        return try {
+            withTimeout(timeoutMillis.milliseconds) {
+                session.request(sequence, packet) {
+                    logger.v { "[seq=$sequence] -> $command" }
+                }
+            }
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            val fatal = when (e) {
+                is ClosedByteChannelException,
+                is ClosedWriteChannelException,
+                is IOException -> true
+
+                is TimeoutCancellationException -> disconnectOnTimeout
+                else -> false
+            }
+            if (fatal) {
+                reportTransportFailure(session, "Transport failure while sending $command", e)
+            }
+            throw e
+        }
+    }
+
+    private fun packetParameters(authenticating: Boolean): PacketParameters {
+        val session = driver.session
+        val appInfo = driver.appInfo
+        return PacketParameters(
+            uin = session.uin,
+            uid = session.uid,
+            subAppId = appInfo.subAppId,
+            currentVersion = appInfo.currentVersion,
+            d2 = if (authenticating) ByteArray(0) else session.d2,
+            d2Key = if (authenticating) ByteArray(16) else session.d2Key,
+            a2 = if (authenticating) ByteArray(0) else session.a2,
+            guid = session.guid,
+            ntCoreVersion = driver.ntCoreVersion,
+        )
+    }
+
+    private suspend fun runReceiveLoop(session: ActiveSession) {
+        var disconnectReason = "Connection closed"
+        var disconnectCause: Throwable? = null
+        try {
+            while (currentCoroutineContext().isActive) {
+                val frame = session.readFrame()
+                val sso = SsoCodec.decode(frame, driver.session.d2Key)
+                logger.v { "[seq=${sso.sequence}] <- ${sso.command} (code=${sso.retCode})" }
+                if (session.pending.complete(sso)) continue
+                if (session.recentPushSequences.isDuplicate(sso.sequence)) {
+                    logger.v { "Ignoring duplicate push [seq=${sso.sequence}] <- ${sso.command}" }
+                    continue
+                }
+                onPush(RawSsoPush(sso.command, sso.sequence, sso.response))
+            }
+        } catch (e: CancellationException) {
+            disconnectReason = e.message ?: "Connection cancelled"
+            disconnectCause = e
+        } catch (e: Throwable) {
+            disconnectReason = e.message ?: "Receive loop failed"
+            disconnectCause = e
+        } finally {
+            if (activeSession.compareAndSet(session, null)) {
+                withContext(NonCancellable) {
+                    teardownSession(session, disconnectReason, disconnectCause, fromReader = true)
+                }
+            }
+        }
+    }
+
+    private suspend fun reportTransportFailure(session: ActiveSession, reason: String, cause: Throwable) {
+        if (activeSession.compareAndSet(session, null)) {
+            withContext(NonCancellable) {
+                teardownSession(session, reason, cause)
+            }
+        }
+    }
+
+    private suspend fun teardownSession(
+        session: ActiveSession,
+        reason: String,
+        cause: Throwable?,
+        fromReader: Boolean = false,
+    ) {
+        val error = IOException(reason, cause)
+        val firstDisconnect = session.abort(error)
+        session.stopHeartbeat()
+        if (!fromReader) {
+            session.readerJob?.cancelAndJoin()
+        }
+        session.pending.failAll(error)
+        try {
+            withTimeout(5_000L.milliseconds) {
+                session.socket.socketContext.join()
+            }
+        } catch (_: Throwable) {
+            // Best-effort wait for socket teardown.
+        } finally {
+            session.selectorManager.close()
+        }
+        if (firstDisconnect) {
+            onDisconnect(reason, cause)
+        }
+    }
+
+    private class ActiveSession(
+        val socket: Socket,
+        val selectorManager: SelectorManager,
+    ) {
+        private val input = socket.openReadChannel()
+        private val output = socket.openWriteChannel(autoFlush = true)
+        private val writeMutex = Mutex()
+        private val heartbeatMutex = Mutex()
+        private var heartbeatJob: Job? = null
+        private val failure = atomic<Throwable?>(null)
+
+        var readerJob: Job? = null
+        val pending = PendingRequests()
+        val recentPushSequences = RecentPushSequenceCache(2048)
+
+        val isDisconnected: Boolean
+            get() = failure.value != null
+
+        suspend fun readFrame(): ByteArray {
+            val packetLength = input.readByteArray(4).readUInt32BE(0)
+            if (packetLength < 4L || packetLength > Int.MAX_VALUE.toLong()) {
+                throw IOException("Invalid SSO frame length: $packetLength")
+            }
+            return input.readByteArray(packetLength.toInt() - 4)
+        }
+
+        suspend fun request(sequence: Int, packet: Buffer, onSent: () -> Unit): SsoResponse {
+            val response = pending.register(sequence)
+            try {
+                writeMutex.withLock {
+                    failure.value?.let { throw IOException("Connection closed", it) }
+                    try {
+                        output.writePacket(packet)
+                    } catch (e: Throwable) {
+                        abort(e)
+                        throw e
+                    }
+                }
+                onSent()
+                return response.await()
+            } finally {
+                withContext(NonCancellable) {
+                    pending.remove(sequence, response)
+                }
+            }
+        }
+
+        suspend fun startHeartbeat(scope: CoroutineScope, block: suspend CoroutineScope.() -> Unit) {
+            heartbeatMutex.withLock {
+                failure.value?.let { throw IOException("Connection closed", it) }
+                if (heartbeatJob?.isActive == true) return
+                heartbeatJob = scope.launch(block = block)
+            }
+        }
+
+        suspend fun stopHeartbeat() {
+            heartbeatMutex.withLock {
+                heartbeatJob?.cancelAndJoin()
+                heartbeatJob = null
+            }
+        }
+
+        fun abort(cause: Throwable): Boolean {
+            if (!failure.compareAndSet(null, cause)) return false
+            try {
+                input.cancel(cause)
+            } finally {
+                try {
+                    output.cancel(cause)
+                } finally {
+                    socket.close()
+                }
+            }
+            return true
+        }
+    }
+
+    private class PendingRequests {
+        private val mutex = Mutex()
+        private val requests = mutableMapOf<Int, CompletableDeferred<SsoResponse>>()
+        private var failure: Throwable? = null
+
+        suspend fun register(sequence: Int): CompletableDeferred<SsoResponse> = mutex.withLock {
+            failure?.let { throw it }
+            check(sequence !in requests) { "Duplicate SSO request sequence: $sequence" }
+            CompletableDeferred<SsoResponse>().also { requests[sequence] = it }
+        }
+
+        suspend fun remove(sequence: Int, response: CompletableDeferred<SsoResponse>) {
+            mutex.withLock {
+                if (requests[sequence] === response) requests.remove(sequence)
+            }
+            response.cancel()
+        }
+
+        suspend fun complete(response: SsoResponse): Boolean {
+            val deferred = mutex.withLock { requests.remove(response.sequence) } ?: return false
+            deferred.complete(response)
+            return true
+        }
+
+        suspend fun failAll(cause: Throwable) {
+            val abandoned = mutex.withLock {
+                failure = cause
+                requests.values.toList().also { requests.clear() }
+            }
+            abandoned.forEach { it.completeExceptionally(cause) }
+        }
+    }
+
+    private class RecentPushSequenceCache(private val capacity: Int) {
+        private val queue = ArrayDeque<Int>(capacity)
+        private val seen = mutableSetOf<Int>()
+
+        fun isDuplicate(sequence: Int): Boolean {
+            if (!seen.add(sequence)) return true
+            queue.addLast(sequence)
+            if (queue.size > capacity) seen.remove(queue.removeFirst())
+            return false
+        }
     }
 }
