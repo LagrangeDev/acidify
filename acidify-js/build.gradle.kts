@@ -1,5 +1,6 @@
 plugins {
     kotlin("multiplatform")
+    alias(libs.plugins.ksp)
 }
 
 group = "org.ntqqrev"
@@ -33,4 +34,8 @@ kotlin {
             languageSettings.optIn("kotlin.js.ExperimentalJsStatic")
         }
     }
+}
+
+dependencies {
+    add("kspJs", project(":acidify-js-ksp"))
 }

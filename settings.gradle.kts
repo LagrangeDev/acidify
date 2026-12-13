@@ -13,6 +13,7 @@ include(
     ":acidify-core",
     ":acidify-bot",
     ":acidify-milky-bridge",
+    ":acidify-js-ksp",
     ":acidify-js",
     ":yogurt",
 )

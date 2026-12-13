@@ -6,23 +6,10 @@ import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.AndroidClient
 import org.ntqqrev.acidify.ClientConfig
 import org.ntqqrev.acidify.PcClient
-import org.ntqqrev.acidify.js.api.JsAndroidAuthApi
-import org.ntqqrev.acidify.js.api.JsAuthApi
-import org.ntqqrev.acidify.js.api.JsContactApi
-import org.ntqqrev.acidify.js.api.JsFaceApi
-import org.ntqqrev.acidify.js.api.JsFileApi
-import org.ntqqrev.acidify.js.api.JsGroupApi
-import org.ntqqrev.acidify.js.api.JsMediaApi
-import org.ntqqrev.acidify.js.api.JsMessageApi
-import org.ntqqrev.acidify.js.api.JsPcAuthApi
-import org.ntqqrev.acidify.js.api.JsSyncApi
-import org.ntqqrev.acidify.js.api.JsWebApi
-import org.ntqqrev.acidify.js.event.JsConnectionState
-import org.ntqqrev.acidify.js.event.JsProtocolEvent
-import org.ntqqrev.acidify.js.event.toJs
-import org.ntqqrev.acidify.js.model.toLogHandler
-import org.ntqqrev.acidify.js.model.toLogLevel
+import org.ntqqrev.acidify.js.generated.*
 import org.ntqqrev.acidify.js.spi.asKotlin
+import org.ntqqrev.acidify.logging.LogHandler
+import org.ntqqrev.acidify.logging.LogLevel
 import org.ntqqrev.acidify.model.AndroidAppInfo
 import org.ntqqrev.acidify.model.AndroidSessionStore
 import org.ntqqrev.acidify.model.PcAppInfo
@@ -36,16 +23,16 @@ public class JsAcidifyClient private constructor(
     public val pcAuth: JsPcAuthApi?,
     public val androidAuth: JsAndroidAuthApi?,
 ) {
-    public val capabilities: JsProtocolCapabilities = JsProtocolCapabilities(client.capabilities)
-    public val auth: JsAuthApi = pcAuth ?: androidAuth ?: JsAuthApi(client, client.scope)
-    public val messages: JsMessageApi = JsMessageApi(client, client.scope)
-    public val contacts: JsContactApi = JsContactApi(client, client.scope)
-    public val groups: JsGroupApi = JsGroupApi(client, client.scope)
-    public val files: JsFileApi = JsFileApi(client, client.scope)
-    public val sync: JsSyncApi = JsSyncApi(client, client.scope)
-    public val media: JsMediaApi = JsMediaApi(client, client.scope)
-    public val faces: JsFaceApi = JsFaceApi(client, client.scope)
-    public val web: JsWebApi = JsWebApi(client, client.scope)
+    public val capabilities: JsProtocolCapabilities = client.capabilities.toJs()
+    public val auth: JsAuthApi = pcAuth ?: androidAuth ?: JsAuthApi(client.auth, client.scope)
+    public val messages: JsMessageApi = JsMessageApi(client.messages, client.scope)
+    public val contacts: JsContactApi = JsContactApi(client.contacts, client.scope)
+    public val groups: JsGroupApi = JsGroupApi(client.groups, client.scope)
+    public val files: JsFileApi = JsFileApi(client.files, client.scope)
+    public val sync: JsSyncApi = JsSyncApi(client.sync, client.scope)
+    public val media: JsMediaApi = JsMediaApi(client.media, client.scope)
+    public val faces: JsFaceApi = JsFaceApi(client.faces, client.scope)
+    public val web: JsWebApi = JsWebApi(client.web, client.scope)
 
     public val uin: Long
         get() = client.uin
@@ -88,12 +75,11 @@ public class JsAcidifyClient private constructor(
         public fun createPc(options: JsPcClientOptions): JsAcidifyClient {
             val appInfo = PcAppInfo.fromJson(options.appInfoJson)
             val session = options.sessionJson?.let { PcSessionStore.fromJson(it) } ?: PcSessionStore.empty()
-            val defaults = ClientConfig()
-            val config = ClientConfig(
-                identityResolver = options.identityResolver?.asKotlin() ?: defaults.identityResolver,
-                faceDetailProvider = options.faceDetailProvider?.asKotlin() ?: defaults.faceDetailProvider,
-                minLogLevel = options.minLogLevel.toLogLevel(),
-                logHandler = options.onLog.toLogHandler(),
+            val config = buildClientConfig(
+                identityResolver = options.identityResolver?.asKotlin(),
+                faceDetailProvider = options.faceDetailProvider?.asKotlin(),
+                minLogLevel = options.minLogLevel,
+                onLog = options.onLog,
             )
             val client: PcClient = AcidifyClient.pc(
                 appInfo = appInfo,
@@ -104,7 +90,7 @@ public class JsAcidifyClient private constructor(
             )
             return JsAcidifyClient(
                 client = client,
-                pcAuth = JsPcAuthApi(client, client.scope),
+                pcAuth = JsPcAuthApi(client.auth, client.scope),
                 androidAuth = null,
             )
         }
@@ -117,12 +103,11 @@ public class JsAcidifyClient private constructor(
                     uin = requireNotNull(options.uin) { "uin is required when sessionJson is omitted" },
                     password = requireNotNull(options.password) { "password is required when sessionJson is omitted" },
                 )
-            val defaults = ClientConfig()
-            val config = ClientConfig(
-                identityResolver = options.identityResolver?.asKotlin() ?: defaults.identityResolver,
-                faceDetailProvider = options.faceDetailProvider?.asKotlin() ?: defaults.faceDetailProvider,
-                minLogLevel = options.minLogLevel.toLogLevel(),
-                logHandler = options.onLog.toLogHandler(),
+            val config = buildClientConfig(
+                identityResolver = options.identityResolver?.asKotlin(),
+                faceDetailProvider = options.faceDetailProvider?.asKotlin(),
+                minLogLevel = options.minLogLevel,
+                onLog = options.onLog,
             )
             val client: AndroidClient = AcidifyClient.android(
                 appInfo = appInfo,
@@ -134,8 +119,34 @@ public class JsAcidifyClient private constructor(
             return JsAcidifyClient(
                 client = client,
                 pcAuth = null,
-                androidAuth = JsAndroidAuthApi(client, client.scope),
+                androidAuth = JsAndroidAuthApi(client.auth, client.scope),
             )
         }
     }
+}
+
+private fun buildClientConfig(
+    identityResolver: org.ntqqrev.acidify.spi.IdentityResolver?,
+    faceDetailProvider: org.ntqqrev.acidify.spi.FaceDetailProvider?,
+    minLogLevel: String?,
+    onLog: ((String, String, String, String?) -> Unit)?,
+): ClientConfig {
+    val defaults = ClientConfig()
+    val parsedLevel = minLogLevel?.let { raw ->
+        LogLevel.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
+            ?: throw IllegalArgumentException("Unsupported log level: $raw")
+    } ?: defaults.minLogLevel
+    val logHandler = if (onLog != null) {
+        LogHandler { level, tag, message, throwable ->
+            onLog(level.name, tag, message, throwable?.stackTraceToString() ?: throwable?.message)
+        }
+    } else {
+        defaults.logHandler
+    }
+    return ClientConfig(
+        identityResolver = identityResolver ?: defaults.identityResolver,
+        faceDetailProvider = faceDetailProvider ?: defaults.faceDetailProvider,
+        minLogLevel = parsedLevel,
+        logHandler = logHandler,
+    )
 }
