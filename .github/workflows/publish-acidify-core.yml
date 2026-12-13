@@ -151,14 +151,23 @@ jobs:
               npm_version = ""
               npm_tag = "rc"
           else:
-              if mode in ("release", "maven-only", "npm-only", "release-only"):
-                  if base_version.endswith("-SNAPSHOT"):
-                      print(
-                          f"Refusing to run mode '{mode}' with SNAPSHOT version '{base_version}'. "
-                          "Set a release version in gradle.properties first.",
-                          file=sys.stderr,
-                      )
-                      sys.exit(1)
+              is_stable_semver = bool(re.match(r"^\d+\.\d+\.\d+$", base_version))
+
+              if mode in ("release", "maven-only", "release-only") and not is_stable_semver:
+                  print(
+                      f"Refusing to run mode '{mode}' with non-stable version '{base_version}'. "
+                      "Maven Central only accepts formal stable releases (X.Y.Z); "
+                      "set a stable acidify.version in gradle.properties first.",
+                      file=sys.stderr,
+                  )
+                  sys.exit(1)
+
+              if mode == "npm-only" and base_version.endswith("-SNAPSHOT"):
+                  print(
+                      f"Refusing to publish SNAPSHOT version '{base_version}' to npm.",
+                      file=sys.stderr,
+                  )
+                  sys.exit(1)
 
               tag_exists = remote_tag_exists(tag)
               if mode == "release" and tag_exists:
@@ -175,16 +184,14 @@ jobs:
                       sys.exit(1)
                   major, minor, patch = map(int, semver_match.groups())
                   clean_base = f"{major}.{minor}.{patch}"
-                  already_released = (
-                      not base_version.endswith("-SNAPSHOT")
-                      and (tag_exists or npm_version_exists(clean_base))
-                  )
+                  already_released = is_stable_semver and (tag_exists or npm_version_exists(clean_base))
                   rc_base = f"{major}.{minor}.{patch + 1}" if already_released else clean_base
                   npm_version = f"{rc_base}-rc.{run_number}"
                   npm_tag = "rc"
               else:
                   npm_version = base_version
-                  npm_tag = "latest"
+                  prerelease_match = re.match(r"^\d+\.\d+\.\d+-([A-Za-z]+)", base_version)
+                  npm_tag = prerelease_match.group(1).lower() if prerelease_match else "latest"
 
           outputs = {
               "mode": mode,
@@ -210,6 +217,7 @@ jobs:
     name: Publish Kotlin libraries to Maven Central
     needs: [prepare]
     if: >-
+      github.event_name == 'workflow_dispatch' &&
       needs.prepare.outputs.skip != 'true' &&
       (needs.prepare.outputs.mode == 'release' || needs.prepare.outputs.mode == 'maven-only')
     runs-on: macos-latest
