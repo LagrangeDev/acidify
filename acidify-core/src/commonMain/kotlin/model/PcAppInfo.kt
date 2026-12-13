@@ -154,6 +154,15 @@ public data class PcAppInfo(
         public val Linux: PcAppInfo = Linux_54395
         public val Mac: PcAppInfo = Mac_52892
         public val Windows: PcAppInfo = Windows_52230
+
+        public val all: Map<String, PcAppInfo> = linkedMapOf(
+            "Linux_54395" to Linux_54395,
+            "Linux_46494" to Linux_46494,
+            "Linux_39038" to Linux_39038,
+            "Mac_52892" to Mac_52892,
+            "Mac_52194" to Mac_52194,
+            "Windows_52230" to Windows_52230,
+        )
     }
 
     public companion object {

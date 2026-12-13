@@ -172,6 +172,12 @@ public data class AndroidAppInfo(
         public val AndroidPhone: AndroidAppInfo = AndroidPhone_9_2_80
         public val AndroidPad: AndroidAppInfo = AndroidPad_9_2_80
         public val Harmony: AndroidAppInfo = Harmony_9_2_71
+
+        public val all: Map<String, AndroidAppInfo> = linkedMapOf(
+            "AndroidPhone_9_2_80" to AndroidPhone_9_2_80,
+            "AndroidPad_9_2_80" to AndroidPad_9_2_80,
+            "Harmony_9_2_71" to Harmony_9_2_71,
+        )
     }
 
     public companion object {
