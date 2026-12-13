@@ -6,7 +6,6 @@ import org.ntqqrev.acidify.js.generated.toKotlin
 import org.ntqqrev.acidify.spi.FaceDetailProvider
 import kotlin.js.Promise
 
-@JsExport
 @JsName("FaceDetailProvider")
 public external interface JsFaceDetailProvider {
     public fun getFaceDetail(faceId: String): Promise<JsFaceDetailInput?>

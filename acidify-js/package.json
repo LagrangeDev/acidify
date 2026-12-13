@@ -12,7 +12,21 @@
   "files": [
     "dist"
   ],
+  "keywords": [
+    "qq",
+    "oicq"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LagrangeDev/acidify.git"
+  },
+  "homepage": "https://acidify.ntqqrev.org/",
+  "author": "LagrangeDev",
   "license": "GPL-3.0-only",
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "ws": "^8.21.3"
+  },
   "devDependencies": {
     "tsdown": "^0.23.4",
     "typescript": "^6.0.3"

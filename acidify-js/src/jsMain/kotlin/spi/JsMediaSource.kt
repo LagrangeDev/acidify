@@ -5,14 +5,12 @@ import org.ntqqrev.acidify.spi.AsyncMediaReader
 import org.ntqqrev.acidify.spi.MediaSource
 import kotlin.js.Promise
 
-@JsExport
 @JsName("AsyncMediaReader")
 public external interface JsAsyncMediaReader {
     public fun read(maxBytes: Int): Promise<ByteArray?>
     public fun close(): Promise<Unit>
 }
 
-@JsExport
 @JsName("MediaSource")
 public external interface JsMediaSource {
     public val size: Long

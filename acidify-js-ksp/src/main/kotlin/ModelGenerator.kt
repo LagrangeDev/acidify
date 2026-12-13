@@ -241,7 +241,6 @@ internal class ModelGenerator(
             }
         }
 
-        sb.appendLine("@JsExport")
         sb.appendLine("@JsName(\"$jsName\")")
         sb.appendLine("public external interface $jsIface {")
         sb.appendLine("    public val type: String")
@@ -286,7 +285,6 @@ internal class ModelGenerator(
         jsName: String,
     ) {
         val params = decl.primaryConstructor?.parameters.orEmpty()
-        sb.appendLine("@JsExport")
         sb.appendLine("@JsName(\"$jsName\")")
         if (params.isEmpty()) {
             sb.appendLine("public external interface $jsIface")

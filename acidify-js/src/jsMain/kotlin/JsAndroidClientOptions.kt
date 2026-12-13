@@ -4,7 +4,6 @@ import org.ntqqrev.acidify.js.spi.JsAndroidSignProvider
 import org.ntqqrev.acidify.js.spi.JsFaceDetailProvider
 import org.ntqqrev.acidify.js.spi.JsIdentityResolver
 
-@JsExport
 @JsName("AndroidClientOptions")
 public external interface JsAndroidClientOptions {
     public val appInfoJson: String

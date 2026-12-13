@@ -16,6 +16,7 @@ include(
     ":acidify-js-ksp",
     ":acidify-js",
     ":yogurt",
+    ":yogurt-jvm",
 )
 
 rootProject.name = "acidify"

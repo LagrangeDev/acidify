@@ -4,4 +4,5 @@ plugins {
     alias(libs.plugins.maven.publish) apply false
     alias(libs.plugins.dokka) apply false
     alias(libs.plugins.ksp) apply false
+    alias(libs.plugins.shadow) apply false
 }
