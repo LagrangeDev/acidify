@@ -194,6 +194,7 @@ internal class ModelGenerator(
         sb.appendLine()
         sb.appendLine("package $genPkg")
         sb.appendLine()
+        sb.appendLine("import kotlinx.js.JsPlainObject")
         sb.appendLine("import ${graph.targetPackage}.spi.asKotlin")
         sb.appendLine()
 
@@ -241,6 +242,8 @@ internal class ModelGenerator(
             }
         }
 
+        sb.appendLine("@JsExport")
+        sb.appendLine("@JsPlainObject")
         sb.appendLine("@JsName(\"$jsName\")")
         sb.appendLine("public external interface $jsIface {")
         sb.appendLine("    public val type: String")
@@ -285,6 +288,8 @@ internal class ModelGenerator(
         jsName: String,
     ) {
         val params = decl.primaryConstructor?.parameters.orEmpty()
+        sb.appendLine("@JsExport")
+        sb.appendLine("@JsPlainObject")
         sb.appendLine("@JsName(\"$jsName\")")
         if (params.isEmpty()) {
             sb.appendLine("public external interface $jsIface")

@@ -1,20 +1,25 @@
 package org.ntqqrev.acidify.js.spi
 
 import kotlinx.coroutines.await
+import kotlinx.js.JsPlainObject
 import org.ntqqrev.acidify.spi.AsyncMediaReader
 import org.ntqqrev.acidify.spi.MediaSource
 import kotlin.js.Promise
 
+@JsExport
+@JsPlainObject
 @JsName("AsyncMediaReader")
 public external interface JsAsyncMediaReader {
-    public fun read(maxBytes: Int): Promise<ByteArray?>
-    public fun close(): Promise<Unit>
+    public val read: (maxBytes: Int) -> Promise<ByteArray?>
+    public val close: () -> Promise<Unit>
 }
 
+@JsExport
+@JsPlainObject
 @JsName("MediaSource")
 public external interface JsMediaSource {
     public val size: Long
-    public fun openReader(): JsAsyncMediaReader
+    public val openReader: () -> JsAsyncMediaReader
 }
 
 @JsExport

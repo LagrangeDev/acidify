@@ -1,5 +1,6 @@
 plugins {
     kotlin("multiplatform")
+    alias(libs.plugins.kotlin.js.plain.objects)
     alias(libs.plugins.ksp)
 }
 

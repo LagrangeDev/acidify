@@ -1,9 +1,12 @@
 package org.ntqqrev.acidify.js
 
+import kotlinx.js.JsPlainObject
 import org.ntqqrev.acidify.js.spi.JsAndroidSignProvider
 import org.ntqqrev.acidify.js.spi.JsFaceDetailProvider
 import org.ntqqrev.acidify.js.spi.JsIdentityResolver
 
+@JsExport
+@JsPlainObject
 @JsName("AndroidClientOptions")
 public external interface JsAndroidClientOptions {
     public val appInfoJson: String
