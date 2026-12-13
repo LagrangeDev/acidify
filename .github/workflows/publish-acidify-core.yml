@@ -7,7 +7,6 @@ on:
     paths:
       - 'acidify-core/**'
       - 'acidify-bot/**'
-      - 'acidify-milky-bridge/**'
       - 'acidify-js-ksp/**'
       - 'acidify-js/**'
       - 'buildSrc/**'
@@ -84,25 +83,17 @@ jobs:
           commit_msg = os.environ.get("COMMIT_MSG", "")
           run_number = os.environ["GITHUB_RUN_NUMBER"]
 
-          published_modules = [
-              "acidify-core/build.gradle.kts",
-              "acidify-bot/build.gradle.kts",
-              "acidify-milky-bridge/build.gradle.kts",
-          ]
+          props_file = Path("gradle.properties")
+          match = re.search(
+              r'^\s*acidify\.version\s*=\s*(\S+)\s*$',
+              props_file.read_text(encoding="utf-8"),
+              re.MULTILINE,
+          )
+          if not match:
+              print("Cannot find acidify.version in gradle.properties", file=sys.stderr)
+              sys.exit(1)
 
-          def read_gradle_version(path: str) -> str:
-              match = re.search(
-                  r'^\s*version\s*=\s*"([^"]+)"',
-                  Path(path).read_text(encoding="utf-8"),
-                  re.MULTILINE,
-              )
-              if not match:
-                  print(f"Cannot find version in {path}", file=sys.stderr)
-                  sys.exit(1)
-              return match.group(1)
-
-          versions = {m: read_gradle_version(m) for m in published_modules}
-          base_version = versions["acidify-core/build.gradle.kts"]
+          base_version = match.group(1)
           tag = f"v{base_version}"
 
           def remote_tag_exists(tag_name: str) -> bool:
@@ -131,22 +122,19 @@ jobs:
                   ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "-m", "--first-parent", "HEAD"],
                   text=True,
               ).splitlines()
-              if not changed or not set(changed).issubset(set(published_modules)):
+              if changed != ["gradle.properties"]:
                   return False
-              for path in changed:
-                  diff = subprocess.check_output(
-                      ["git", "show", "--format=", "HEAD", "--", path],
-                      text=True,
-                  )
-                  changed_lines = [
-                      line for line in diff.splitlines()
-                      if line.startswith(("+", "-")) and not line.startswith(("+++", "---"))
-                  ]
-                  if not changed_lines or not all(
-                      re.match(r'^[+-]\s*version\s*=\s*"[^"]+"$', line) for line in changed_lines
-                  ):
-                      return False
-              return True
+              diff = subprocess.check_output(
+                  ["git", "show", "--format=", "HEAD", "--", "gradle.properties"],
+                  text=True,
+              )
+              changed_lines = [
+                  line for line in diff.splitlines()
+                  if line.startswith(("+", "-")) and not line.startswith(("+++", "---"))
+              ]
+              return bool(changed_lines) and all(
+                  re.match(r'^[+-]\s*acidify\.version\s*=\s*\S+\s*$', line) for line in changed_lines
+              )
 
           skip = False
           skip_reason = ""
@@ -167,20 +155,15 @@ jobs:
                   if base_version.endswith("-SNAPSHOT"):
                       print(
                           f"Refusing to run mode '{mode}' with SNAPSHOT version '{base_version}'. "
-                          "Set a release version first.",
+                          "Set a release version in gradle.properties first.",
                           file=sys.stderr,
                       )
-                      sys.exit(1)
-              if mode in ("release", "maven-only"):
-                  unique_versions = set(versions.values())
-                  if len(unique_versions) != 1:
-                      print(f"Module versions do not match: {versions}", file=sys.stderr)
                       sys.exit(1)
 
               tag_exists = remote_tag_exists(tag)
               if mode == "release" and tag_exists:
                   print(
-                      f"Tag {tag} already exists on origin. Bump version in module build.gradle.kts first.",
+                      f"Tag {tag} already exists on origin. Bump acidify.version in gradle.properties first.",
                       file=sys.stderr,
                   )
                   sys.exit(1)
@@ -262,14 +245,13 @@ jobs:
             ${{ runner.os }}-kotlin-js-
 
       - name: Build Kotlin libraries
-        run: ./gradlew :acidify-core:build :acidify-bot:build :acidify-milky-bridge:build --no-daemon
+        run: ./gradlew :acidify-core:build :acidify-bot:build --no-daemon
 
       - name: Publish to Maven Central
         run: >-
           ./gradlew
           :acidify-core:publishAndReleaseToMavenCentral
           :acidify-bot:publishAndReleaseToMavenCentral
-          :acidify-milky-bridge:publishAndReleaseToMavenCentral
           --no-daemon
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
@@ -285,7 +267,6 @@ jobs:
             echo ""
             echo "- \`org.ntqqrev:acidify-core:${{ needs.prepare.outputs.version }}\`"
             echo "- \`org.ntqqrev:acidify-bot:${{ needs.prepare.outputs.version }}\`"
-            echo "- \`org.ntqqrev:acidify-milky-bridge:${{ needs.prepare.outputs.version }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   publish-npm:
@@ -431,7 +412,6 @@ jobs:
             Maven Central:
             - `org.ntqqrev:acidify-core:${{ needs.prepare.outputs.version }}`
             - `org.ntqqrev:acidify-bot:${{ needs.prepare.outputs.version }}`
-            - `org.ntqqrev:acidify-milky-bridge:${{ needs.prepare.outputs.version }}`
 
             npm:
             - `@acidify/core@${{ needs.prepare.outputs.version }}`

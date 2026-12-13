@@ -12,7 +12,7 @@ plugins {
 }
 
 group = "org.ntqqrev"
-version = "2.0.0-SNAPSHOT"
+version = providers.gradleProperty("acidify.version").get()
 
 kotlin {
     js {
