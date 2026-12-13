@@ -1,3 +1,5 @@
+@file:OptIn(UnsafeAcidifyApi::class)
+
 package org.ntqqrev.acidify.internal.context
 
 import io.ktor.network.selector.*
@@ -11,12 +13,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.io.Buffer
 import kotlinx.io.IOException
 import org.ntqqrev.acidify.TransportConfig
+import org.ntqqrev.acidify.UnsafeAcidifyApi
 import org.ntqqrev.acidify.internal.proto.system.SsoSecureInfo
 import org.ntqqrev.acidify.internal.service.EncryptType
 import org.ntqqrev.acidify.internal.service.RequestType
 import org.ntqqrev.acidify.internal.util.readUInt32BE
 import org.ntqqrev.acidify.logging.Logger
-import org.ntqqrev.acidify.model.RawSsoPush
+import org.ntqqrev.acidify.model.RawSsoPacket
 import org.ntqqrev.acidify.model.SsoResponse
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
@@ -32,7 +35,9 @@ internal class PacketTransport(
     private val config: TransportConfig,
     private val driver: ProtocolDriver,
     private val logger: Logger,
-    private val onPush: suspend (RawSsoPush) -> Unit,
+    private val onOutgoing: (command: String, sequence: Int, payload: ByteArray) -> Unit,
+    private val onResponse: (SsoResponse) -> Unit,
+    private val onPush: suspend (RawSsoPacket.Push) -> Unit,
     private val onDisconnect: suspend (String, Throwable?) -> Unit,
 ) {
     private val lifecycleMutex = Mutex()
@@ -114,6 +119,7 @@ internal class PacketTransport(
             withTimeout(timeoutMillis.milliseconds) {
                 session.request(sequence, packet) {
                     logger.v { "[seq=$sequence] -> $command" }
+                    onOutgoing(command, sequence, payload)
                 }
             }
         } catch (e: Exception) {
@@ -157,12 +163,15 @@ internal class PacketTransport(
                 val frame = session.readFrame()
                 val sso = SsoCodec.decode(frame, driver.session.d2Key)
                 logger.v { "[seq=${sso.sequence}] <- ${sso.command} (code=${sso.retCode})" }
-                if (session.pending.complete(sso)) continue
+                if (session.pending.complete(sso)) {
+                    onResponse(sso)
+                    continue
+                }
                 if (session.recentPushSequences.isDuplicate(sso.sequence)) {
                     logger.v { "Ignoring duplicate push [seq=${sso.sequence}] <- ${sso.command}" }
                     continue
                 }
-                onPush(RawSsoPush(sso.command, sso.sequence, sso.response))
+                onPush(RawSsoPacket.Push(sso.command, sso.sequence, sso.response))
             }
         } catch (e: CancellationException) {
             disconnectReason = e.message ?: "Connection cancelled"

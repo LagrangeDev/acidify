@@ -4,6 +4,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.ntqqrev.acidify.AcidifyClient
+import org.ntqqrev.acidify.UnsafeAcidifyApi
 import org.ntqqrev.acidify.internal.proto.message.action.C2cMsgPush
 import org.ntqqrev.acidify.internal.proto.message.action.GroupMsgPush
 import org.ntqqrev.acidify.internal.proto.system.InfoSyncPush
@@ -69,6 +70,7 @@ internal class InfoSyncContext(
     private val pendingGroupSyncs = mutableMapOf<Int, PendingGroupSync>()
     private val pendingC2cSyncs = mutableMapOf<Int, PendingC2cSync>()
 
+    @OptIn(UnsafeAcidifyApi::class)
     internal suspend fun registerWith(pushRouter: PushRouter) {
         pushRouter.registerInternal(CMD_INFO_SYNC_PUSH) { handleInfoSyncPush(it.payload) }
         pushRouter.registerInternal(CMD_PUSH_PARAMS) { handlePushParams(it.payload) }

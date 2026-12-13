@@ -1,32 +1,22 @@
+@file:OptIn(UnsafeAcidifyApi::class)
+
 package org.ntqqrev.acidify.internal.context
 
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.ntqqrev.acidify.EventBufferConfig
-import org.ntqqrev.acidify.model.RawSsoPush
+import org.ntqqrev.acidify.UnsafeAcidifyApi
+import org.ntqqrev.acidify.model.RawSsoPacket
 
-internal typealias InternalPushHandler = suspend (RawSsoPush) -> Unit
+internal typealias InternalPushHandler = suspend (RawSsoPacket.Push) -> Unit
 
 /**
  * Routes incoming SSO pushes directly to internal protocol handlers (such as RegisterProxy InfoSync)
- * before forwarding remaining pushes to the user-facing stream, preventing internal sync fragments
- * from being dropped by user event backpressure.
+ * before forwarding remaining pushes to event decoding, preventing internal sync fragments from
+ * hitting the user event buffer.
  */
-internal class PushRouter(
-    eventBuffer: EventBufferConfig,
-) {
+internal class PushRouter {
     private val mutex = Mutex()
     private val internalHandlers = mutableMapOf<String, InternalPushHandler>()
-
-    private val rawPushFlowMut = MutableSharedFlow<RawSsoPush>(
-        extraBufferCapacity = eventBuffer.extraCapacity,
-        onBufferOverflow = eventBuffer.onOverflow,
-    )
-
-    val rawPushes: SharedFlow<RawSsoPush>
-        get() = rawPushFlowMut
 
     suspend fun registerInternal(cmd: String, handler: InternalPushHandler) {
         mutex.withLock {
@@ -34,13 +24,12 @@ internal class PushRouter(
         }
     }
 
-    suspend fun dispatch(push: RawSsoPush): Boolean {
+    suspend fun dispatch(push: RawSsoPacket.Push): Boolean {
         val handler = mutex.withLock { internalHandlers[push.command] }
         if (handler != null) {
             handler(push)
             return true
         }
-        rawPushFlowMut.emit(push)
         return false
     }
 }

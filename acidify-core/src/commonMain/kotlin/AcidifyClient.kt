@@ -5,6 +5,7 @@ import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.isActive
@@ -83,33 +84,86 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
     )
     public val events: SharedFlow<ProtocolEvent> = eventsMut.asSharedFlow()
 
-    internal val pushRouter: PushRouter = PushRouter(config.eventBuffer)
+    internal val pushRouter: PushRouter = PushRouter()
 
     internal val ticket: TicketContext = TicketContext(this)
     internal val highway: HighwayContext = HighwayContext(this)
     internal val flashTransfer: FlashTransferContext = FlashTransferContext(this)
     internal val infoSync: InfoSyncContext = InfoSyncContext(this)
 
+    @OptIn(UnsafeAcidifyApi::class)
+    private val rawPacketsMut = MutableSharedFlow<RawSsoPacket>(
+        extraBufferCapacity = config.eventBuffer.extraCapacity,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
     @UnsafeAcidifyApi
-    public val rawPushes: SharedFlow<RawSsoPush>
-        get() = pushRouter.rawPushes
+    public val rawPackets: SharedFlow<RawSsoPacket> = rawPacketsMut.asSharedFlow()
+
+    @UnsafeAcidifyApi
+    public fun subscribePackets(command: String? = null): Flow<RawSsoPacket> =
+        if (command == null) rawPackets else rawPackets.filter { it.command == command }
+
+    @UnsafeAcidifyApi
+    public fun subscribePushes(command: String? = null): Flow<RawSsoPacket.Push> =
+        rawPackets.filterIsInstance<RawSsoPacket.Push>().let { flow ->
+            if (command == null) flow else flow.filter { it.command == command }
+        }
 
     internal val serviceContext: ServiceContext = object : ServiceContext {
         override val driver: ProtocolDriver = this@AcidifyClient.driver
     }
 
+    @OptIn(UnsafeAcidifyApi::class)
     internal val transport: PacketTransport = PacketTransport(
         scope = scope,
         config = config.transport,
         driver = driver,
         logger = createLogger("PacketTransport"),
+        onOutgoing = { command, sequence, payload ->
+            emitRawPacket { RawSsoPacket.Outgoing(command, sequence, payload) }
+        },
+        onResponse = { sso ->
+            emitRawPacket {
+                RawSsoPacket.Response(
+                    command = sso.command,
+                    sequence = sso.sequence,
+                    payload = sso.response,
+                    retCode = sso.retCode,
+                    extra = sso.extra,
+                )
+            }
+        },
         onPush = { push ->
             if (push.command == CMD_KICK_NT) {
+                emitRawPacket {
+                    RawSsoPacket.Push(
+                        command = push.command,
+                        sequence = push.sequence,
+                        payload = push.payload,
+                        handledInternally = true,
+                    )
+                }
                 handleKickPush(push.payload)
-            } else if (!pushRouter.dispatch(push)) {
-                val decoded = ProtocolEventDecoder.decode(this, push)
-                for (event in decoded) {
-                    eventsMut.emit(event)
+            } else {
+                val handledInternally = pushRouter.dispatch(push)
+                emitRawPacket {
+                    if (handledInternally) {
+                        RawSsoPacket.Push(
+                            command = push.command,
+                            sequence = push.sequence,
+                            payload = push.payload,
+                            handledInternally = true,
+                        )
+                    } else {
+                        push
+                    }
+                }
+                if (!handledInternally) {
+                    val decoded = ProtocolEventDecoder.decode(this, push)
+                    for (event in decoded) {
+                        eventsMut.emit(event)
+                    }
                 }
             }
         },
@@ -284,6 +338,13 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
     } catch (e: Exception) {
         logger.w(e) { "Unexpected error while signing $cmd" }
         null
+    }
+
+    @OptIn(UnsafeAcidifyApi::class)
+    private inline fun emitRawPacket(packet: () -> RawSsoPacket) {
+        if (rawPacketsMut.subscriptionCount.value > 0) {
+            val _ = rawPacketsMut.tryEmit(packet())
+        }
     }
 
     private suspend fun handleKickPush(payload: ByteArray) {

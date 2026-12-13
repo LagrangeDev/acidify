@@ -1,3 +1,5 @@
+@file:OptIn(UnsafeAcidifyApi::class)
+
 package org.ntqqrev.acidify.event.internal
 
 import io.ktor.http.parseUrl
@@ -10,6 +12,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.ntqqrev.acidify.AcidifyClient
+import org.ntqqrev.acidify.UnsafeAcidifyApi
 import org.ntqqrev.acidify.event.ProtocolEvent
 import org.ntqqrev.acidify.internal.message.MessageParser
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
@@ -33,7 +36,7 @@ import org.ntqqrev.acidify.internal.proto.message.extra.GroupReadNotify
 import org.ntqqrev.acidify.internal.proto.message.extra.GroupSpecialTitleGrant
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.model.Peer
-import org.ntqqrev.acidify.model.RawSsoPush
+import org.ntqqrev.acidify.model.RawSsoPacket
 import org.ntqqrev.acidify.model.message.IncomingSegment
 
 /**
@@ -55,7 +58,7 @@ internal object ProtocolEventDecoder {
 
     internal suspend fun decode(
         client: AcidifyClient<*>,
-        push: RawSsoPush,
+        push: RawSsoPacket.Push,
     ): List<ProtocolEvent> {
         if (push.command != CMD_MSG_PUSH) {
             return emptyList()
