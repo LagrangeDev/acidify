@@ -107,7 +107,7 @@ object YogurtApp {
             val ctx = MilkyContext(
                 application = this@embeddedServer,
                 implName = "Yogurt",
-                implVersion = "2.0.0-SNAPSHOT",
+                implVersion = "0.2.0",
                 protocolOs = config.protocol.os,
                 httpAccessToken = config.milky.http.accessToken,
                 webhookEndpoints = config.milky.webhook.endpoints.map { endpoint ->

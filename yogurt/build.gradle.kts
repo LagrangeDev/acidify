@@ -10,7 +10,7 @@ plugins {
     alias(libs.plugins.kotlinx.atomicfu)
 }
 
-version = "2.0.0-SNAPSHOT"
+version = "0.2.0"
 
 kotlin {
     explicitApi = ExplicitApiMode.Disabled
