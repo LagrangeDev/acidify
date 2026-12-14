@@ -22,12 +22,6 @@ internal object FetchPtloginCipher : NoInputOidbService<PtloginCipher>(0x773, 0)
 
     override fun parseOidb(ctx: ServiceContext, payload: ByteArray): PtloginCipher {
         val resp = payload.pbDecode<FetchPtloginCipherResp>()
-        check(resp.aesKey.size == 16) {
-            "Unexpected Oidb 0x773_0 aes_key length: ${resp.aesKey.size}"
-        }
-        check(resp.cipherTicket.isNotEmpty()) {
-            "Oidb 0x773_0 returned empty cipher_ticket"
-        }
         return PtloginCipher(
             aesKey = resp.aesKey,
             cipherTicket = resp.cipherTicket,

@@ -22,9 +22,6 @@ internal object FetchClientKey : NoInputOidbService<ClientKeyInfo>(0x102a, 1) {
 
     override fun parseOidb(ctx: ServiceContext, payload: ByteArray): ClientKeyInfo {
         val resp = payload.pbDecode<FetchClientKeyResp>()
-        check(resp.clientKey.isNotEmpty()) {
-            "Oidb 0x102a_1 returned empty client_key"
-        }
         return ClientKeyInfo(
             clientKey = resp.clientKey,
             keyIndex = if (resp.keyIndex > 0) resp.keyIndex else DEFAULT_KEY_INDEX,
