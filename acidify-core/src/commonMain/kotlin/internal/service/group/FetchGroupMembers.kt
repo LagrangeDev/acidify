@@ -55,7 +55,7 @@ internal object FetchGroupMembers : OidbService<FetchGroupMembers.Req, FetchGrou
                     lastSpokeAt = it.lastMsgTimestamp,
                     mutedUntil = it.shutUpTimestamp,
                     role = GroupMemberRole.from(it.permission),
-                    isSpecialConcerned = it.specialConcerned != 0,
+                    isSpecialConcerned = it.specialConcerned == 2,
                 )
             },
         )
