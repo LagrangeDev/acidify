@@ -1,6 +1,7 @@
 package org.ntqqrev.acidify.bot.event
 
 import org.ntqqrev.acidify.model.GroupMsgMask
+import org.ntqqrev.acidify.model.KickInfo
 import org.ntqqrev.acidify.model.Peer
 import org.ntqqrev.acidify.model.SessionStore
 import org.ntqqrev.acidify.model.message.IncomingMessage
@@ -19,6 +20,7 @@ public sealed interface BotEvent {
     public data class Offline(
         public val reason: String,
         public val cause: Throwable? = null,
+        public val kickInfo: KickInfo? = null,
     ) : BotEvent
 
     public data object Reconnected : BotEvent

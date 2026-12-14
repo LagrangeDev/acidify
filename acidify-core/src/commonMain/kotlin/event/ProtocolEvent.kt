@@ -1,6 +1,7 @@
 package org.ntqqrev.acidify.event
 
 import org.ntqqrev.acidify.model.GroupMsgMask
+import org.ntqqrev.acidify.model.KickInfo
 import org.ntqqrev.acidify.model.Peer
 import org.ntqqrev.acidify.model.SessionStore
 import org.ntqqrev.acidify.model.message.IncomingMessage
@@ -22,6 +23,8 @@ public sealed interface ProtocolEvent {
     public data class Disconnected(
         public val reason: String,
         public val cause: Throwable? = null,
+        public val kickInfo: KickInfo? = null,
+        public val reconnectable: Boolean = true,
     ) : ProtocolEvent
 
     // ======== Messages & Files ========

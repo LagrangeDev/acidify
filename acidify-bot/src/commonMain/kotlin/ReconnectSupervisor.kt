@@ -84,8 +84,10 @@ public class ReconnectSupervisor internal constructor(
         if (shutdownRequested.value) return
 
         val policy = bot.botConfig.reconnectPolicy
-        if (!wasOnline.value || !policy.enabled) {
-            bot.emitEvent(BotEvent.Offline(event.reason, event.cause))
+        if (!event.reconnectable || !wasOnline.value || !policy.enabled) {
+            wasOnline.value = false
+            reconnectJob.getAndSet(null)?.cancel()
+            bot.emitEvent(BotEvent.Offline(event.reason, event.cause, event.kickInfo))
             return
         }
 

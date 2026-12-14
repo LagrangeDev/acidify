@@ -5,10 +5,13 @@ import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.ntqqrev.acidify.api.*
 import org.ntqqrev.acidify.event.ProtocolEvent
@@ -22,6 +25,7 @@ import org.ntqqrev.acidify.internal.service.Service
 import org.ntqqrev.acidify.internal.service.ServiceContext
 import org.ntqqrev.acidify.internal.service.system.Alive
 import org.ntqqrev.acidify.internal.service.system.Heartbeat
+import org.ntqqrev.acidify.internal.service.system.Offline
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.logging.Logger
 import org.ntqqrev.acidify.model.*
@@ -167,10 +171,10 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
                 }
             }
         },
-        onDisconnect = { reason, cause ->
+        onDisconnect = { reason, cause, kickInfo, reconnectable ->
             connectionStateMut.value = ConnectionState.Disconnected
             clearSessionContexts()
-            eventsMut.emit(ProtocolEvent.Disconnected(reason, cause))
+            eventsMut.emit(ProtocolEvent.Disconnected(reason, cause, kickInfo, reconnectable))
         },
     )
 
@@ -310,7 +314,11 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
                 } catch (e: ServiceException) {
                     val reason = e.extra.ifEmpty { "Heartbeat rejected with code ${e.retCode}" }
                     logger.e(e) { "Heartbeat invalidated session: $reason" }
-                    transport.disconnect(reason, e)
+                    if (transport.markTerminalDisconnect(reason = reason, cause = e, reconnectable = false)) {
+                        scope.launch {
+                            transport.disconnect(reason = reason, cause = e, reconnectable = false)
+                        }
+                    }
                     break
                 } catch (e: Exception) {
                     logger.w(e) { "Heartbeat send failed" }
@@ -347,15 +355,55 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
         }
     }
 
-    private suspend fun handleKickPush(payload: ByteArray) {
-        val reason = try {
+    private fun handleKickPush(payload: ByteArray) {
+        val kickInfo = try {
             val kick = payload.pbDecode<KickNT>()
-            "${kick.title}: ${kick.tip}"
+            KickInfo(
+                uin = kick.uin,
+                sameDevice = kick.sameDevice == 1,
+                title = kick.title,
+                tip = kick.tip,
+                appId = kick.appId,
+                instanceId = kick.instanceId,
+                kickedType = KickedType.from(kick.kickedType),
+                securityKickedType = kick.securityKickedType,
+            )
         } catch (_: Exception) {
+            null
+        }
+        val reason = if (kickInfo != null) {
+            listOf(kickInfo.title, kickInfo.tip)
+                .filter { it.isNotEmpty() }
+                .joinToString(": ")
+                .ifEmpty { "Kicked by server" }
+        } else {
             "Kicked by server"
         }
         logger.w { "Received KickNT: $reason" }
-        transport.disconnect(reason)
+        if (!transport.markTerminalDisconnect(reason = reason, kickInfo = kickInfo, reconnectable = false)) {
+            return
+        }
+        scope.launch {
+            withContext(NonCancellable) {
+                stopHeartbeat()
+                if (transport.isConnected) {
+                    try {
+                        callService(
+                            Offline,
+                            Offline.Req(userTrigger = false),
+                            timeoutMillis = 2_000L,
+                        )
+                    } catch (e: Exception) {
+                        logger.d { "Failed to send passive UnRegister after KickNT (ignored): ${e.message}" }
+                    }
+                }
+                transport.disconnect(
+                    reason = reason,
+                    kickInfo = kickInfo,
+                    reconnectable = false,
+                )
+            }
+        }
     }
 
     public companion object {

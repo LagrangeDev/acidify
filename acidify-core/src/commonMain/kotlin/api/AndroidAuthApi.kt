@@ -100,7 +100,7 @@ public class AndroidAuthApi internal constructor(
     override suspend fun offline() {
         try {
             client.stopHeartbeat()
-            client.callService(Offline)
+            client.callService(Offline, Offline.Req(userTrigger = true))
         } finally {
             withContext(NonCancellable) {
                 client.markOffline()
