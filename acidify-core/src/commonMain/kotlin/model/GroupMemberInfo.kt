@@ -14,4 +14,5 @@ public data class GroupMemberInfo(
     public val lastSpokeAt: Long = 0L,
     public val mutedUntil: Long? = null,
     public val role: GroupMemberRole = GroupMemberRole.MEMBER,
+    public val isSpecialConcerned: Boolean = false,
 )

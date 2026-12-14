@@ -33,6 +33,7 @@ internal object FetchGroupMembers : OidbService<FetchGroupMembers.Req, FetchGrou
             lastMsgTimestamp = true,
             shutUpTimestamp = true,
             permission = true,
+            specialConcerned = true,
         ),
         cookie = payload.cookie,
     ).pbEncode()
@@ -54,6 +55,7 @@ internal object FetchGroupMembers : OidbService<FetchGroupMembers.Req, FetchGrou
                     lastSpokeAt = it.lastMsgTimestamp,
                     mutedUntil = it.shutUpTimestamp,
                     role = GroupMemberRole.from(it.permission),
+                    isSpecialConcerned = it.specialConcerned != 0,
                 )
             },
         )

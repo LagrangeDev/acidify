@@ -38,6 +38,9 @@ public class BotFriend internal constructor(
     public val categoryId: Int get() = info.categoryId
     public val categoryName: String get() = info.categoryName
     public val isDoNotDisturb: Boolean get() = info.isDoNotDisturb
+    public val isSpecialCare: Boolean get() = info.isSpecialCare
+    public val isSpecialCareZone: Boolean get() = info.isSpecialCareZone
+    public val specialCareRingId: String get() = info.specialCareRingId
 
     public fun asPeer(): Peer.Friend = Peer.Friend(uin = uin, uid = uid)
 

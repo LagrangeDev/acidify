@@ -15,4 +15,7 @@ public data class FriendInfo(
     public val categoryId: Int = 0,
     public val categoryName: String = "",
     public val isDoNotDisturb: Boolean = false,
+    public val isSpecialCare: Boolean = false,
+    public val isSpecialCareZone: Boolean = false,
+    public val specialCareRingId: String = "",
 )

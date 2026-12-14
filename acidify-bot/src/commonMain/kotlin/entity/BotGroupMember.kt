@@ -34,6 +34,7 @@ public class BotGroupMember internal constructor(
             return info.mutedUntil?.takeIf { it > current }
         }
     public val role: GroupMemberRole get() = info.role
+    public val isSpecialConcerned: Boolean get() = info.isSpecialConcerned
 
     public suspend fun setCard(card: String) {
         bot.client.groups.setMemberCard(group.uin, uin, card)

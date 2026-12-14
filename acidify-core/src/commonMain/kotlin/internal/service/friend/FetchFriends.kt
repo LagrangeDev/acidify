@@ -44,7 +44,7 @@ internal object FetchFriends : OidbService<FetchFriends.Req, FetchFriends.Resp>(
                 ),
             ),
         ),
-        extSnsFlagKey = listOf(13579),
+        extSnsFlagKey = listOf(13572, 13573, 13579, 13580),
     ).pbEncode()
 
     override fun parseOidb(ctx: ServiceContext, payload: ByteArray): Resp {
@@ -67,6 +67,19 @@ internal object FetchFriends : OidbService<FetchFriends.Req, FetchFriends.Resp>(
                     ?.value
                 val isDoNotDisturb = doNotDisturbRaw != null &&
                     (4 until doNotDisturbRaw.size).any { doNotDisturbRaw[it] == 0xff.toByte() }
+                val isSpecialCare = friend.extSnsFlagMap
+                    .lastOrNull { it.key == 13573 }
+                    ?.value
+                    ?.isNotEmpty() == true
+                val isSpecialCareZone = friend.extSnsFlagMap
+                    .lastOrNull { it.key == 13572 }
+                    ?.value
+                    ?.isNotEmpty() == true
+                val specialCareRingId = decodeRingId(
+                    friend.extSnsFlagMap
+                        .lastOrNull { it.key == 13580 }
+                        ?.value
+                )
                 FriendInfo(
                     uin = friend.uin,
                     uid = friend.uid,
@@ -80,9 +93,22 @@ internal object FetchFriends : OidbService<FetchFriends.Req, FetchFriends.Resp>(
                     categoryId = friend.categoryId,
                     categoryName = categories[friend.categoryId] ?: "",
                     isDoNotDisturb = isDoNotDisturb,
+                    isSpecialCare = isSpecialCare,
+                    isSpecialCareZone = isSpecialCareZone,
+                    specialCareRingId = specialCareRingId,
                 )
             },
             categories = categories,
         )
+    }
+
+    private fun decodeRingId(raw: ByteArray?): String {
+        if (raw == null || raw.isEmpty()) return ""
+        if (raw.size < 4) return "0"
+        val value = ((raw[0].toInt() and 0xff).toUInt() shl 24) or
+            ((raw[1].toInt() and 0xff).toUInt() shl 16) or
+            ((raw[2].toInt() and 0xff).toUInt() shl 8) or
+            (raw[3].toInt() and 0xff).toUInt()
+        return value.toString()
     }
 }

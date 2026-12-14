@@ -31,8 +31,8 @@ internal class FetchGroupMembersReq(
         @ProtoNumber(105) val field105: Boolean = false,
         @ProtoNumber(106) val field106: Boolean = false,
         @ProtoNumber(107) val permission: Boolean = false,
-        @ProtoNumber(200) val field200: Boolean = false,
-        @ProtoNumber(201) val field201: Boolean = false,
+        @ProtoNumber(200) val specialConcerned: Boolean = false,
+        @ProtoNumber(201) val specialShielded: Boolean = false,
     )
 }
 
@@ -56,6 +56,8 @@ internal class FetchGroupMembersResp(
         @ProtoNumber(101) val lastMsgTimestamp: Long = 0L,
         @ProtoNumber(102) val shutUpTimestamp: Long? = null,
         @ProtoNumber(107) val permission: Int = 0,
+        @ProtoNumber(200) val specialConcerned: Int = 0,
+        @ProtoNumber(201) val specialShielded: Int = 0,
     ) {
         @Serializable
         internal class Id(

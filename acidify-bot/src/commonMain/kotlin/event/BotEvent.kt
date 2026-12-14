@@ -102,6 +102,14 @@ public sealed interface BotEvent {
         public val enabled: Boolean,
     ) : BotEvent
 
+    public data class FriendSpecialCareChange(
+        public val friendUin: Long,
+        public val friendUid: String,
+        public val isSpecialCare: Boolean? = null,
+        public val isSpecialCareZone: Boolean? = null,
+        public val specialCareRingId: String? = null,
+    ) : BotEvent
+
     public data class PinChange(
         public val peer: Peer,
         public val isPinned: Boolean,

@@ -183,6 +183,28 @@ internal class EventEnricher(
                 )
             }
 
+            is ProtocolEvent.FriendSpecialCareChanged -> {
+                val friendUin = event.friendUin ?: resolveUinOrZero(event.friendUid)
+                if (friendUin > 0L) {
+                    bot.getCachedFriend(friendUin)?.updateInfo { current ->
+                        current.copy(
+                            isSpecialCare = event.isSpecialCare ?: current.isSpecialCare,
+                            isSpecialCareZone = event.isSpecialCareZone ?: current.isSpecialCareZone,
+                            specialCareRingId = event.specialCareRingId ?: current.specialCareRingId,
+                        )
+                    }
+                }
+                bot.emitEvent(
+                    BotEvent.FriendSpecialCareChange(
+                        friendUin = friendUin,
+                        friendUid = event.friendUid,
+                        isSpecialCare = event.isSpecialCare,
+                        isSpecialCareZone = event.isSpecialCareZone,
+                        specialCareRingId = event.specialCareRingId,
+                    ),
+                )
+            }
+
             is ProtocolEvent.PinChanged -> {
                 bot.emitEvent(
                     BotEvent.PinChange(

@@ -15,19 +15,20 @@ internal class ExtSnsFlagChange(
 
     @Serializable
     internal class Configuration(
-        @ProtoNumber(1) val body: ConfigurationBody = ConfigurationBody(),
+        @ProtoNumber(1) val bodies: List<ConfigurationBody> = emptyList(),
     ) {
         @Serializable
         internal class ConfigurationBody(
             @ProtoNumber(1) val uid: String = "",
             @ProtoNumber(2) val groupUin: Long? = null,
-            @ProtoNumber(400) val info: ConfigurationInfo = ConfigurationInfo(),
+            @ProtoNumber(3) val result: Int = 0,
+            @ProtoNumber(400) val infos: List<ConfigurationInfo> = emptyList(),
         )
     }
 
     @Serializable
     internal class ConfigurationInfo(
         @ProtoNumber(1) val extSnsFlagKey: Int = 0,
-        @ProtoNumber(2) val timestamp: ByteArray = byteArrayOf(),
+        @ProtoNumber(2) val value: ByteArray = byteArrayOf(),
     )
 }

@@ -472,39 +472,96 @@ internal object ProtocolEventDecoder {
     ): List<ProtocolEvent> {
         val content = msgContent.pbDecode<ExtSnsFlagChange>()
         val configuration = content.body.configuration ?: return emptyList()
-        val configBody = configuration.body
-        val uid = configBody.uid
-        val groupUin = configBody.groupUin
-        val isTrue = configBody.info.timestamp.isNotEmpty()
+        val events = mutableListOf<ProtocolEvent>()
 
-        return when (configBody.info.extSnsFlagKey) {
-            13569 if groupUin != null -> listOf(
-                ProtocolEvent.PinChanged(
-                    peer = Peer.Group(groupUin),
-                    isPinned = isTrue,
-                )
-            )
+        for (configBody in configuration.bodies) {
+            if (configBody.result != 0) continue
+            val uid = configBody.uid
+            val groupUin = configBody.groupUin
+            var friendUinResolved = false
+            var friendUin: Long? = null
+            suspend fun getFriendUin(): Long? {
+                if (!friendUinResolved) {
+                    friendUin = if (uid.isNotEmpty()) resolveUin(client, uid) else null
+                    friendUinResolved = true
+                }
+                return friendUin
+            }
 
-            13578 if uid.isNotEmpty() -> {
-                val uin = resolveUin(client, uid) ?: 0L
-                listOf(
-                    ProtocolEvent.PinChanged(
-                        peer = Peer.Friend(uin = uin, uid = uid),
-                        isPinned = isTrue,
+            var specialCareOpen: Boolean? = null
+            var specialCareZone: Boolean? = null
+            var specialCareRingId: String? = null
+
+            for (info in configBody.infos) {
+                val isTrue = info.value.isNotEmpty()
+                when (info.extSnsFlagKey) {
+                    13569 if groupUin != null -> events.add(
+                        ProtocolEvent.PinChanged(
+                            peer = Peer.Group(groupUin),
+                            isPinned = isTrue,
+                        )
+                    )
+
+                    13578 if uid.isNotEmpty() -> {
+                        val uin = getFriendUin() ?: 0L
+                        events.add(
+                            ProtocolEvent.PinChanged(
+                                peer = Peer.Friend(uin = uin, uid = uid),
+                                isPinned = isTrue,
+                            )
+                        )
+                    }
+
+                    13579 if uid.isNotEmpty() -> events.add(
+                        ProtocolEvent.FriendDoNotDisturbChanged(
+                            friendUin = getFriendUin(),
+                            friendUid = uid,
+                            enabled = isTrue,
+                        )
+                    )
+
+                    13573 if uid.isNotEmpty() -> {
+                        specialCareOpen = isTrue
+                    }
+
+                    13572 if uid.isNotEmpty() -> {
+                        specialCareZone = isTrue
+                        if (isTrue) {
+                            specialCareOpen = true
+                        }
+                    }
+
+                    13580 if uid.isNotEmpty() -> {
+                        specialCareRingId = decodeSpecialCareRingId(info.value)
+                    }
+                }
+            }
+
+            if (uid.isNotEmpty() &&
+                (specialCareOpen != null || specialCareZone != null || specialCareRingId != null)
+            ) {
+                events.add(
+                    ProtocolEvent.FriendSpecialCareChanged(
+                        friendUin = getFriendUin(),
+                        friendUid = uid,
+                        isSpecialCare = specialCareOpen,
+                        isSpecialCareZone = specialCareZone,
+                        specialCareRingId = specialCareRingId,
                     )
                 )
             }
-
-            13579 if uid.isNotEmpty() -> listOf(
-                ProtocolEvent.FriendDoNotDisturbChanged(
-                    friendUin = resolveUin(client, uid),
-                    friendUid = uid,
-                    enabled = isTrue,
-                )
-            )
-
-            else -> emptyList()
         }
+
+        return events
+    }
+
+    private fun decodeSpecialCareRingId(raw: ByteArray): String {
+        if (raw.size < 4) return ""
+        val value = ((raw[0].toInt() and 0xff).toUInt() shl 24) or
+            ((raw[1].toInt() and 0xff).toUInt() shl 16) or
+            ((raw[2].toInt() and 0xff).toUInt() shl 8) or
+            (raw[3].toInt() and 0xff).toUInt()
+        return value.toString()
     }
 
     private fun parseGroupReadNotify(msgContent: ByteArray): List<ProtocolEvent> {
