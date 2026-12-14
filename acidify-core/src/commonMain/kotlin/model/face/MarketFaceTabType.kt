@@ -11,7 +11,7 @@ public enum class MarketFaceTabType(public val value: Int) {
     NORMAL(0),
 
     /** Magic face package. */
-    MAGIC(3),
+    MAGIC(1),
 
     /** Small face package. */
     SMALL(4),
@@ -27,7 +27,9 @@ public enum class MarketFaceTabType(public val value: Int) {
     ;
 
     public companion object {
-        public fun from(value: Int): MarketFaceTabType =
-            entries.firstOrNull { it.value == value } ?: UNKNOWN
+        public fun from(value: Int): MarketFaceTabType = when (value) {
+            3 -> NORMAL
+            else -> entries.firstOrNull { it.value == value } ?: UNKNOWN
+        }
     }
 }
