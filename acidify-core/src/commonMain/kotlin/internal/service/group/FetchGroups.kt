@@ -31,6 +31,7 @@ internal object FetchGroups : NoInputOidbService<List<GroupInfo>>(0xfe5, 2) {
                 field18 = true,
                 question = true,
                 field20 = true,
+                description = true,
                 field22 = true,
                 field23 = true,
                 field24 = true,

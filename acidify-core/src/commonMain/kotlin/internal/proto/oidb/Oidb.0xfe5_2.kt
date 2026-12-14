@@ -33,6 +33,7 @@ internal class FetchGroupsReq(
             @ProtoNumber(18) val field18: Boolean = false,
             @ProtoNumber(19) val question: Boolean = false,
             @ProtoNumber(20) val field20: Boolean = false,
+            @ProtoNumber(21) val description: Boolean = false,
             @ProtoNumber(22) val field22: Boolean = false,
             @ProtoNumber(23) val field23: Boolean = false,
             @ProtoNumber(24) val field24: Boolean = false,
