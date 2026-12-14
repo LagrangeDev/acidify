@@ -11,8 +11,11 @@ import org.ntqqrev.acidify.exception.WebApiException
 import org.ntqqrev.acidify.internal.service.system.AndroidFetchClientKey
 import org.ntqqrev.acidify.internal.service.system.FetchClientKey
 import org.ntqqrev.acidify.internal.service.system.FetchPSKey
+import org.ntqqrev.acidify.internal.service.system.FetchPtloginCipher
 import org.ntqqrev.acidify.internal.util.RetryPolicy
 import org.ntqqrev.acidify.internal.util.withRetry
+import org.ntqqrev.acidify.model.ClientKeyInfo
+import org.ntqqrev.acidify.model.PtloginCipher
 import kotlin.time.Clock
 
 internal class TicketContext(private val client: AcidifyClient<*>) {
@@ -54,10 +57,18 @@ internal class TicketContext(private val client: AcidifyClient<*>) {
         }
     }
 
-    internal suspend fun getClientKey(): String = when (client.capabilities.kind) {
+    internal suspend fun getClientKeyInfo(): ClientKeyInfo = when (client.capabilities.kind) {
         ProtocolKind.PC -> client.callService(FetchClientKey)
-        ProtocolKind.ANDROID, ProtocolKind.HARMONY -> client.callService(AndroidFetchClientKey)
+        ProtocolKind.ANDROID, ProtocolKind.HARMONY -> ClientKeyInfo(
+            clientKey = client.callService(AndroidFetchClientKey),
+            keyIndex = 19,
+            expireTime = 1800L,
+        )
     }
+
+    internal suspend fun getClientKey(): String = getClientKeyInfo().clientKey
+
+    internal suspend fun getPtloginCipher(): PtloginCipher = client.callService(FetchPtloginCipher)
 
     internal suspend fun getSKey(): String = sKeyMutex.withLock {
         if (currentSKey.isValid()) {
