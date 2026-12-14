@@ -1,6 +1,8 @@
 package org.ntqqrev.acidify.api
 
 import org.ntqqrev.acidify.AcidifyClient
+import org.ntqqrev.acidify.model.ClientKeyInfo
+import org.ntqqrev.acidify.model.PtloginCipher
 
 /**
  * Web ticket, cookie, and CSRF token operations.
@@ -12,6 +14,17 @@ public class WebApi internal constructor(
      * Fetches a temporary client key used for web SSO jump flows.
      */
     public suspend fun getClientKey(): String = client.ticket.getClientKey()
+
+    /**
+     * Fetches a temporary web SSO client key along with its key index and lifetime.
+     */
+    public suspend fun getClientKeyInfo(): ClientKeyInfo = client.ticket.getClientKeyInfo()
+
+    /**
+     * Fetches the `OidbSvcTrpcTcp.0x773_0` AES-128 key and ticket used for the
+     * desktop web quick-login (`localhost.ptlogin2.qq.com`) relay channel.
+     */
+    public suspend fun getPtloginCipher(): PtloginCipher = client.ticket.getPtloginCipher()
 
     /**
      * Returns the account's cached or refreshed `skey`.
