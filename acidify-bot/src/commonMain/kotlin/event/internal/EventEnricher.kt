@@ -205,6 +205,18 @@ internal class EventEnricher(
                 )
             }
 
+            is ProtocolEvent.FriendCategoriesChanged -> {
+                val _ = enrichmentScope.launch {
+                    try {
+                        enrichFriendCategoriesChanged()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logger.w(e) { "Failed to enrich FriendCategoriesChanged" }
+                    }
+                }
+            }
+
             is ProtocolEvent.PinChanged -> {
                 bot.emitEvent(
                     BotEvent.PinChange(
@@ -468,6 +480,22 @@ internal class EventEnricher(
                 )
             }
         }
+    }
+
+    private suspend fun enrichFriendCategoriesChanged() {
+        bot.invalidateFriends()
+        val categories = try {
+            bot.client.contacts.fetchFriendCategories()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        bot.emitEvent(
+            BotEvent.FriendCategoriesChange(
+                categories = categories,
+            ),
+        )
     }
 
     private suspend fun enrichGroupMsgMaskChanged(event: ProtocolEvent.GroupMsgMaskChanged) {

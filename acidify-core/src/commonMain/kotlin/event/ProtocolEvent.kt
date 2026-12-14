@@ -110,6 +110,12 @@ public sealed interface ProtocolEvent {
         public val specialCareRingId: String? = null,
     ) : ProtocolEvent
 
+    /**
+     * Raw server notification that friend categories were added, deleted, renamed, reordered,
+     * or had members moved (`0x210_0x27`, `op` in `0..4`); does not trigger an implicit RPC.
+     */
+    public data object FriendCategoriesChanged : ProtocolEvent
+
     public data class PinChanged(
         public val peer: Peer,
         public val isPinned: Boolean,

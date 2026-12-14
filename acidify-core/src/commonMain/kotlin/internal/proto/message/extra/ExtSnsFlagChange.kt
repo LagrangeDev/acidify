@@ -5,7 +5,7 @@ import kotlinx.serialization.protobuf.ProtoNumber
 
 @Serializable
 internal class ExtSnsFlagChange(
-    @ProtoNumber(1) val body: Body = Body(),
+    @ProtoNumber(1) val bodies: List<Body> = emptyList(),
 ) {
     @Serializable
     internal class Body(

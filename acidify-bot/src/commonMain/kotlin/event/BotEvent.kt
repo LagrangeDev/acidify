@@ -1,5 +1,6 @@
 package org.ntqqrev.acidify.bot.event
 
+import org.ntqqrev.acidify.model.FriendCategory
 import org.ntqqrev.acidify.model.GroupMsgMask
 import org.ntqqrev.acidify.model.KickInfo
 import org.ntqqrev.acidify.model.Peer
@@ -108,6 +109,10 @@ public sealed interface BotEvent {
         public val isSpecialCare: Boolean? = null,
         public val isSpecialCareZone: Boolean? = null,
         public val specialCareRingId: String? = null,
+    ) : BotEvent
+
+    public data class FriendCategoriesChange(
+        public val categories: List<FriendCategory>? = null,
     ) : BotEvent
 
     public data class PinChange(

@@ -471,85 +471,97 @@ internal object ProtocolEventDecoder {
         msgContent: ByteArray,
     ): List<ProtocolEvent> {
         val content = msgContent.pbDecode<ExtSnsFlagChange>()
-        val configuration = content.body.configuration ?: return emptyList()
         val events = mutableListOf<ProtocolEvent>()
+        var categoryChanged = false
 
-        for (configBody in configuration.bodies) {
-            if (configBody.result != 0) continue
-            val uid = configBody.uid
-            val groupUin = configBody.groupUin
-            var friendUinResolved = false
-            var friendUin: Long? = null
-            suspend fun getFriendUin(): Long? {
-                if (!friendUinResolved) {
-                    friendUin = if (uid.isNotEmpty()) resolveUin(client, uid) else null
-                    friendUinResolved = true
-                }
-                return friendUin
+        for (body in content.bodies) {
+            if (body.type in 0..4 && body.configuration == null) {
+                categoryChanged = true
+                continue
             }
+            val configuration = body.configuration ?: continue
 
-            var specialCareOpen: Boolean? = null
-            var specialCareZone: Boolean? = null
-            var specialCareRingId: String? = null
+            for (configBody in configuration.bodies) {
+                if (configBody.result != 0) continue
+                val uid = configBody.uid
+                val groupUin = configBody.groupUin
+                var friendUinResolved = false
+                var friendUin: Long? = null
+                suspend fun getFriendUin(): Long? {
+                    if (!friendUinResolved) {
+                        friendUin = if (uid.isNotEmpty()) resolveUin(client, uid) else null
+                        friendUinResolved = true
+                    }
+                    return friendUin
+                }
 
-            for (info in configBody.infos) {
-                val isTrue = info.value.isNotEmpty()
-                when (info.extSnsFlagKey) {
-                    13569 if groupUin != null -> events.add(
-                        ProtocolEvent.PinChanged(
-                            peer = Peer.Group(groupUin),
-                            isPinned = isTrue,
-                        )
-                    )
+                var specialCareOpen: Boolean? = null
+                var specialCareZone: Boolean? = null
+                var specialCareRingId: String? = null
 
-                    13578 if uid.isNotEmpty() -> {
-                        val uin = getFriendUin() ?: 0L
-                        events.add(
+                for (info in configBody.infos) {
+                    val isTrue = info.value.isNotEmpty()
+                    when (info.extSnsFlagKey) {
+                        13569 if groupUin != null -> events.add(
                             ProtocolEvent.PinChanged(
-                                peer = Peer.Friend(uin = uin, uid = uid),
+                                peer = Peer.Group(groupUin),
                                 isPinned = isTrue,
                             )
                         )
-                    }
 
-                    13579 if uid.isNotEmpty() -> events.add(
-                        ProtocolEvent.FriendDoNotDisturbChanged(
-                            friendUin = getFriendUin(),
-                            friendUid = uid,
-                            enabled = isTrue,
+                        13578 if uid.isNotEmpty() -> {
+                            val uin = getFriendUin() ?: 0L
+                            events.add(
+                                ProtocolEvent.PinChanged(
+                                    peer = Peer.Friend(uin = uin, uid = uid),
+                                    isPinned = isTrue,
+                                )
+                            )
+                        }
+
+                        13579 if uid.isNotEmpty() -> events.add(
+                            ProtocolEvent.FriendDoNotDisturbChanged(
+                                friendUin = getFriendUin(),
+                                friendUid = uid,
+                                enabled = isTrue,
+                            )
                         )
-                    )
 
-                    13573 if uid.isNotEmpty() -> {
-                        specialCareOpen = isTrue
-                    }
+                        13573 if uid.isNotEmpty() -> {
+                            specialCareOpen = isTrue
+                        }
 
-                    13572 if uid.isNotEmpty() -> {
-                        specialCareZone = isTrue
-                        if (isTrue) {
-                            specialCareOpen = true
+                        13572 if uid.isNotEmpty() -> {
+                            specialCareZone = isTrue
+                            if (isTrue) {
+                                specialCareOpen = true
+                            }
+                        }
+
+                        13580 if uid.isNotEmpty() -> {
+                            specialCareRingId = decodeSpecialCareRingId(info.value)
                         }
                     }
+                }
 
-                    13580 if uid.isNotEmpty() -> {
-                        specialCareRingId = decodeSpecialCareRingId(info.value)
-                    }
+                if (uid.isNotEmpty() &&
+                    (specialCareOpen != null || specialCareZone != null || specialCareRingId != null)
+                ) {
+                    events.add(
+                        ProtocolEvent.FriendSpecialCareChanged(
+                            friendUin = getFriendUin(),
+                            friendUid = uid,
+                            isSpecialCare = specialCareOpen,
+                            isSpecialCareZone = specialCareZone,
+                            specialCareRingId = specialCareRingId,
+                        )
+                    )
                 }
             }
+        }
 
-            if (uid.isNotEmpty() &&
-                (specialCareOpen != null || specialCareZone != null || specialCareRingId != null)
-            ) {
-                events.add(
-                    ProtocolEvent.FriendSpecialCareChanged(
-                        friendUin = getFriendUin(),
-                        friendUid = uid,
-                        isSpecialCare = specialCareOpen,
-                        isSpecialCareZone = specialCareZone,
-                        specialCareRingId = specialCareRingId,
-                    )
-                )
-            }
+        if (categoryChanged) {
+            events.add(ProtocolEvent.FriendCategoriesChanged)
         }
 
         return events

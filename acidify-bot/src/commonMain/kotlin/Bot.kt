@@ -263,6 +263,10 @@ public class Bot<out A : AuthApi>(
         friendCache.invalidateKey(uin)
     }
 
+    internal suspend fun invalidateFriends() {
+        friendCache.invalidate()
+    }
+
     internal suspend fun invalidateGroup(uin: Long) {
         groupCache.invalidateKey(uin)
     }
