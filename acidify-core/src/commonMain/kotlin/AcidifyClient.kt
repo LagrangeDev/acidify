@@ -187,6 +187,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
     public val media: MediaApi = MediaApi(this)
     public val faces: FaceApi = FaceApi(this)
     public val web: WebApi = WebApi(this)
+    public val qzone: QzoneApi = QzoneApi(this)
 
     public val uin: Long
         get() = session.uin.takeIf { it != 0L } ?: error("Client is not authenticated")
