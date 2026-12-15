@@ -31,7 +31,9 @@ internal class StreamReq(
     @ProtoNumber(15) val directType: Int,
 ) {
     @Serializable
-    class Ext(@ProtoNumber(1) val mapInfo: Map<String, String>)
+    class Ext(
+        @ProtoNumber(1) val mapInfo: Map<String, String>,
+    )
 }
 
 @Serializable
@@ -49,7 +51,9 @@ internal class FeedsRsp(
 )
 
 @Serializable
-internal class FeedItem(@ProtoNumber(1) val feed: Feed? = null)
+internal class FeedItem(
+    @ProtoNumber(1) val feed: Feed? = null,
+)
 
 @Serializable
 internal class Feed(
@@ -89,7 +93,9 @@ internal class FeedUnionId(
 )
 
 @Serializable
-internal class UserBlock(@ProtoNumber(1) val user: User? = null)
+internal class UserBlock(
+    @ProtoNumber(1) val user: User? = null,
+)
 
 @Serializable
 internal class User(
@@ -99,7 +105,9 @@ internal class User(
 )
 
 @Serializable
-internal class ContentBlock(@ProtoNumber(1) val parts: List<ContentPart> = emptyList())
+internal class ContentBlock(
+    @ProtoNumber(1) val parts: List<ContentPart> = emptyList(),
+)
 
 @Serializable
 internal class ContentPart(
@@ -129,7 +137,9 @@ internal class Image(
 )
 
 @Serializable
-internal class SpecUrl(@ProtoNumber(2) val url: PicUrl? = null)
+internal class SpecUrl(
+    @ProtoNumber(2) val url: PicUrl? = null,
+)
 
 @Serializable
 internal class PicUrl(
