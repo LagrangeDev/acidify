@@ -80,7 +80,7 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
             if (text.pbReserve.isNotEmpty()) {
                 val attr = runCatching { text.pbReserve.pbDecode<TextResvAttr>() }.getOrNull()
                 if (attr != null) {
-                    if (ctx.scene != MessageScene.GROUP || text.attr6Buf.isNotEmpty()) {
+                    if (ctx.scene == MessageScene.GROUP && text.attr6Buf.isNotEmpty()) {
                         when (attr.atType) {
                             1 -> return IncomingSegment.Mention(
                                 uin = null,
