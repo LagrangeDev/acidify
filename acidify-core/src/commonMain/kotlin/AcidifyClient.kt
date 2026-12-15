@@ -200,12 +200,17 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
 
     public suspend fun connect() {
         infoSync.registerWith(pushRouter)
+        if (transport.isConnected) return
         connectionStateMut.value = ConnectionState.Connecting
         try {
             transport.connect()
-            connectionStateMut.value = ConnectionState.Connected
+            if (transport.isConnected && connectionStateMut.value == ConnectionState.Connecting) {
+                connectionStateMut.value = ConnectionState.Connected
+            }
         } catch (e: Throwable) {
-            connectionStateMut.value = ConnectionState.Disconnected
+            if (!transport.isConnected) {
+                connectionStateMut.value = ConnectionState.Disconnected
+            }
             throw e
         }
     }
@@ -323,7 +328,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
                     break
                 } catch (e: Exception) {
                     logger.w(e) { "Heartbeat send failed" }
-                    if (!transport.isConnected) break
+                    if (!isActive || !transport.isConnected) break
                 }
                 delay(10.seconds)
             }

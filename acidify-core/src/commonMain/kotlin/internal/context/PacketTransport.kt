@@ -47,6 +47,8 @@ internal class PacketTransport(
     ) -> Unit,
 ) {
     private val lifecycleMutex = Mutex()
+    private var lifecycleGeneration = 0L
+    private var activeConnect: ConnectAttempt? = null
     private val sequence = atomic(Random.nextInt(0x10000, 0x20000))
     private val activeSession = atomic<ActiveSession?>(null)
 
@@ -56,27 +58,109 @@ internal class PacketTransport(
     fun nextSequence(): Int = sequence.getAndIncrement()
 
     suspend fun connect() {
-        lifecycleMutex.withLock {
-            val existing = activeSession.value
-            if (existing != null && !existing.isDisconnected) return
+        val existing = activeSession.value
+        if (existing != null && !existing.isDisconnected) return
 
+        var inFlight: ConnectAttempt? = null
+        val attempt = lifecycleMutex.withLock {
+            val current = activeSession.value
+            if (current != null && !current.isDisconnected) return
+
+            val pending = activeConnect
+            if (pending != null) {
+                inFlight = pending
+                null
+            } else {
+                ConnectAttempt(++lifecycleGeneration).also { activeConnect = it }
+            }
+        }
+        inFlight?.let {
+            it.completion.await()
+            return
+        }
+        val ownedAttempt = attempt ?: return
+
+        var selectorManager: SelectorManager? = null
+        var session: ActiveSession? = null
+        var installed = false
+        var failure: Throwable? = null
+        try {
+            ownedAttempt.checkActive()
             logger.d { "Connecting to ${config.host}:${config.port}" }
-            val selectorManager = SelectorManager(scope.coroutineContext)
-            val socket = try {
-                aSocket(selectorManager).tcp().connect(config.host, config.port) {
-                    keepAlive = true
+            val manager = SelectorManager(scope.coroutineContext)
+            selectorManager = manager
+            val connectedSocket = withTimeoutOrNull(config.connectTimeoutMillis.milliseconds) {
+                coroutineScope {
+                    val connectDeferred = async {
+                        aSocket(manager).tcp().connect(config.host, config.port) {
+                            keepAlive = true
+                        }.also { ownedAttempt.recordSocket(it) }
+                    }
+                    ownedAttempt.bind(connectDeferred)
+                    connectDeferred.await()
                 }
-            } catch (e: Throwable) {
-                selectorManager.close()
-                throw e
-            }
+            } ?: throw IOException(
+                "Connection to ${config.host}:${config.port} timed out after ${config.connectTimeoutMillis}ms",
+            )
 
-            val session = ActiveSession(socket, selectorManager)
-            activeSession.value = session
-            session.readerJob = scope.launch {
-                runReceiveLoop(session)
+            ownedAttempt.checkActive()
+            val newSession = ActiveSession(connectedSocket, manager)
+            session = newSession
+            val reader = scope.launch(start = CoroutineStart.LAZY) {
+                runReceiveLoop(newSession)
             }
+            newSession.readerJob = reader
+
+            val accepted = withContext(NonCancellable) {
+                lifecycleMutex.withLock {
+                    if (activeConnect === ownedAttempt && lifecycleGeneration == ownedAttempt.generation) {
+                        activeConnect = null
+                        activeSession.value = newSession
+                        reader.start()
+                        true
+                    } else {
+                        false
+                    }
+                }
+            }
+            if (!accepted) {
+                reader.cancel()
+                throw CancellationException("Connection cancelled")
+            }
+            installed = true
+            ownedAttempt.completion.complete(Unit)
             logger.d { "Connected to ${config.host}:${config.port}" }
+        } catch (e: Throwable) {
+            failure = e
+            throw e
+        } finally {
+            if (!installed) {
+                withContext(NonCancellable) {
+                    lifecycleMutex.withLock {
+                        if (activeConnect === ownedAttempt) {
+                            activeConnect = null
+                        }
+                    }
+                    val cause = failure ?: CancellationException("Connection cancelled")
+                    val createdSession = session
+                    if (createdSession != null) {
+                        try {
+                            createdSession.abort(cause)
+                        } catch (_: Throwable) {
+                        }
+                    } else {
+                        try {
+                            ownedAttempt.closeOpenedSocket()
+                        } catch (_: Throwable) {
+                        }
+                    }
+                    try {
+                        selectorManager?.close()
+                    } catch (_: Throwable) {
+                    }
+                    ownedAttempt.completion.completeExceptionally(cause)
+                }
+            }
         }
     }
 
@@ -103,16 +187,25 @@ internal class PacketTransport(
         kickInfo: KickInfo? = null,
         reconnectable: Boolean = true,
     ) {
+        val callerJob = currentCoroutineContext()[Job]
         val session = lifecycleMutex.withLock {
+            lifecycleGeneration++
+            activeConnect?.let { attempt ->
+                activeConnect = null
+                attempt.cancel(CancellationException(reason, cause))
+            }
             activeSession.getAndSet(null)
         } ?: return
-        teardownSession(
-            session = session,
-            reason = reason,
-            cause = cause,
-            kickInfo = kickInfo,
-            reconnectable = reconnectable,
-        )
+        withContext(NonCancellable) {
+            teardownSession(
+                session = session,
+                reason = reason,
+                cause = cause,
+                kickInfo = kickInfo,
+                reconnectable = reconnectable,
+                callerJob = callerJob,
+            )
+        }
     }
 
     suspend fun startHeartbeat(block: suspend CoroutineScope.() -> Unit) {
@@ -158,7 +251,7 @@ internal class PacketTransport(
             }
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            val fatal = when (e) {
+            val fatal = session.isDisconnected || when (e) {
                 is ClosedByteChannelException,
                 is ClosedWriteChannelException,
                 is IOException -> true
@@ -227,8 +320,9 @@ internal class PacketTransport(
 
     private suspend fun reportTransportFailure(session: ActiveSession, reason: String, cause: Throwable) {
         if (activeSession.compareAndSet(session, null)) {
+            val callerJob = currentCoroutineContext()[Job]
             withContext(NonCancellable) {
-                teardownSession(session, reason, cause)
+                teardownSession(session, reason, cause, callerJob = callerJob)
             }
         }
     }
@@ -240,6 +334,7 @@ internal class PacketTransport(
         kickInfo: KickInfo? = null,
         reconnectable: Boolean = true,
         fromReader: Boolean = false,
+        callerJob: Job? = null,
     ) {
         val terminal = session.terminalDisconnectOrNull()
         val finalReason = terminal?.reason ?: reason
@@ -248,19 +343,19 @@ internal class PacketTransport(
         val finalReconnectable = terminal?.reconnectable ?: reconnectable
 
         val error = IOException(finalReason, finalCause)
-        val firstDisconnect = session.abort(error)
-        session.stopHeartbeat()
+        session.abort(error)
+        session.stopHeartbeat(join = false)
+        session.pending.failAll(error)
         if (!fromReader) {
             val reader = session.readerJob
             if (reader != null) {
-                if (reader === currentCoroutineContext()[Job]) {
+                if (reader === callerJob || reader === currentCoroutineContext()[Job]) {
                     reader.cancel()
                 } else {
                     reader.cancelAndJoin()
                 }
             }
         }
-        session.pending.failAll(error)
         try {
             withTimeout(5_000L.milliseconds) {
                 session.socket.socketContext.join()
@@ -270,8 +365,40 @@ internal class PacketTransport(
         } finally {
             session.selectorManager.close()
         }
-        if (firstDisconnect) {
+        if (session.markDisconnectReported()) {
             onDisconnect(finalReason, finalCause, finalKickInfo, finalReconnectable)
+        }
+    }
+
+    private class ConnectAttempt(
+        val generation: Long,
+    ) {
+        private val cancelCause = atomic<CancellationException?>(null)
+        private val job = atomic<Job?>(null)
+        private val openedSocket = atomic<Socket?>(null)
+        val completion: CompletableDeferred<Unit> = CompletableDeferred()
+
+        fun checkActive() {
+            cancelCause.value?.let { throw it }
+        }
+
+        fun bind(target: Job) {
+            job.value = target
+            cancelCause.value?.let { target.cancel(it) }
+        }
+
+        fun cancel(cause: CancellationException) {
+            if (cancelCause.compareAndSet(null, cause)) {
+                job.value?.cancel(cause)
+            }
+        }
+
+        fun recordSocket(socket: Socket) {
+            openedSocket.value = socket
+        }
+
+        fun closeOpenedSocket() {
+            openedSocket.getAndSet(null)?.close()
         }
     }
 
@@ -292,9 +419,15 @@ internal class PacketTransport(
         private val heartbeatMutex = Mutex()
         private var heartbeatJob: Job? = null
         private val failure = atomic<Throwable?>(null)
+        private val disconnectReported = atomic(false)
         private val terminalDisconnect = atomic<TerminalDisconnect?>(null)
+        private val readerJobRef = atomic<Job?>(null)
 
-        var readerJob: Job? = null
+        var readerJob: Job?
+            get() = readerJobRef.value
+            set(value) {
+                readerJobRef.value = value
+            }
         val pending = PendingRequests()
         val recentPushSequences = RecentPushSequenceCache(2048)
 
@@ -303,6 +436,8 @@ internal class PacketTransport(
 
         val isTerminating: Boolean
             get() = terminalDisconnect.value != null
+
+        fun markDisconnectReported(): Boolean = disconnectReported.compareAndSet(false, true)
 
         fun markTerminalDisconnect(info: TerminalDisconnect): Boolean =
             terminalDisconnect.compareAndSet(null, info)
@@ -346,19 +481,19 @@ internal class PacketTransport(
             }
         }
 
-        suspend fun stopHeartbeat() {
+        suspend fun stopHeartbeat(join: Boolean = true) {
             val currentJob = currentCoroutineContext()[Job]
-            heartbeatMutex.withLock {
+            val jobToJoin = heartbeatMutex.withLock {
                 val job = heartbeatJob
                 heartbeatJob = null
                 if (job != null) {
-                    if (job === currentJob) {
-                        job.cancel()
-                    } else {
-                        job.cancelAndJoin()
-                    }
+                    job.cancel()
+                    if (join && job !== currentJob) job else null
+                } else {
+                    null
                 }
             }
+            jobToJoin?.join()
         }
 
         fun abort(cause: Throwable): Boolean {
