@@ -14,4 +14,5 @@ public data class GroupInfo(
     public val question: String = "",
     public val announcementPreview: String = "",
     public val msgMask: GroupMsgMask = GroupMsgMask.RECEIVE_AND_NOTIFY,
+    public val isWholeMuted: Boolean = false,
 )

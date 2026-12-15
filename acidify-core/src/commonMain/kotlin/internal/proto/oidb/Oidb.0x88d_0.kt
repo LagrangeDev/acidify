@@ -16,6 +16,7 @@ internal class FetchGroupExtraInfoReq(
         @Serializable
         class Flags(
             @ProtoNumber(22) val latestMessageSeq: Boolean = false,
+            @ProtoNumber(45) val shutUpAllTimestamp: Boolean = false,
             @ProtoNumber(52) val msgMask: Boolean = false,
         )
     }
@@ -33,6 +34,7 @@ internal class FetchGroupExtraInfoResp(
         @Serializable
         class Results(
             @ProtoNumber(22) val latestMessageSeq: Long = 0L,
+            @ProtoNumber(45) val shutUpAllTimestamp: Long = 0L,
             @ProtoNumber(52) val msgMask: Int = 0,
         )
     }

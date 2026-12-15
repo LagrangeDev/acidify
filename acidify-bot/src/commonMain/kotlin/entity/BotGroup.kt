@@ -46,6 +46,7 @@ public class BotGroup internal constructor(
     public val question: String get() = info.question
     public val announcementPreview: String get() = info.announcementPreview
     public val msgMask: GroupMsgMask get() = info.msgMask
+    public val isWholeMuted: Boolean get() = info.isWholeMuted
 
     public fun asPeer(): Peer.Group = Peer.Group(uin = uin)
 
@@ -104,8 +105,14 @@ public class BotGroup internal constructor(
         bot.client.groups.setAvatar(uin, data)
     }
 
+    public suspend fun fetchWholeMute(): Boolean =
+        bot.client.groups.fetchWholeMute(uin).also { isMuted ->
+            updateInfo { it.copy(isWholeMuted = isMuted) }
+        }
+
     public suspend fun setWholeMute(isMute: Boolean) {
         bot.client.groups.setWholeMute(uin, isMute)
+        updateInfo { it.copy(isWholeMuted = isMute) }
     }
 
     public suspend fun setMsgMask(mask: GroupMsgMask) {

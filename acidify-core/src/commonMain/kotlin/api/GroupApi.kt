@@ -124,6 +124,12 @@ public class GroupApi internal constructor(
     }
 
     /**
+     * Fetches whether whole-group mute is currently enabled in [groupUin].
+     */
+    public suspend fun fetchWholeMute(groupUin: Long): Boolean =
+        client.callService(FetchGroupExtraInfo, groupUin).isWholeMuted
+
+    /**
      * Enables or disables whole-group mute in [groupUin].
      */
     public suspend fun setWholeMute(groupUin: Long, isMute: Boolean) {

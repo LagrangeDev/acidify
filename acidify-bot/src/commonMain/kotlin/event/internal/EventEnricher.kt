@@ -366,6 +366,7 @@ internal class EventEnricher(
 
             is ProtocolEvent.GroupWholeMuted -> {
                 val operatorUin = event.operatorUin ?: resolveUinOrZero(event.operatorUid)
+                bot.getCachedGroup(event.groupUin)?.updateInfo { it.copy(isWholeMuted = event.isMute) }
                 bot.emitEvent(
                     BotEvent.GroupWholeMute(
                         groupUin = event.groupUin,

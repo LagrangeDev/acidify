@@ -8,6 +8,7 @@ import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.pbEncode
 import org.ntqqrev.acidify.model.GroupInfo
 import org.ntqqrev.acidify.model.GroupMsgMask
+import kotlin.time.Clock
 
 internal object FetchGroups : NoInputOidbService<List<GroupInfo>>(0xfe5, 2) {
     override fun buildOidb(ctx: ServiceContext, payload: Unit): ByteArray = FetchGroupsReq(
@@ -20,7 +21,7 @@ internal object FetchGroups : NoInputOidbService<List<GroupInfo>>(0xfe5, 2) {
                 groupName = true,
                 field8 = true,
                 field9 = true,
-                field10 = true,
+                shutUpAllTimestamp = true,
                 field11 = true,
                 field12 = true,
                 field13 = true,
@@ -67,6 +68,7 @@ internal object FetchGroups : NoInputOidbService<List<GroupInfo>>(0xfe5, 2) {
 
     override fun parseOidb(ctx: ServiceContext, payload: ByteArray): List<GroupInfo> {
         val resp = payload.pbDecode<FetchGroupsResp>()
+        val now = Clock.System.now().epochSeconds
 
         return resp.groups.map { group ->
             GroupInfo(
@@ -80,6 +82,7 @@ internal object FetchGroups : NoInputOidbService<List<GroupInfo>>(0xfe5, 2) {
                 question = group.info.question,
                 announcementPreview = group.info.announcement,
                 msgMask = GroupMsgMask.from(group.customInfo.msgMask),
+                isWholeMuted = group.info.shutUpAllTimestamp > now,
             )
         }
     }
