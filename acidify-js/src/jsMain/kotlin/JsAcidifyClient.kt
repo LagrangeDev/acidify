@@ -33,6 +33,7 @@ public class JsAcidifyClient private constructor(
     public val media: JsMediaApi = JsMediaApi(client.media, client.scope)
     public val faces: JsFaceApi = JsFaceApi(client.faces, client.scope)
     public val web: JsWebApi = JsWebApi(client.web, client.scope)
+    public val qzone: JsQzoneApi = JsQzoneApi(client.qzone, client.scope)
 
     public val uin: Long
         get() = client.uin
