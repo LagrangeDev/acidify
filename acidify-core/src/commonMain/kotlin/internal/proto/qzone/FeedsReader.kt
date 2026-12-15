@@ -34,6 +34,57 @@ internal class FeedsRsp(
 )
 
 @Serializable
+internal class FeedDetailReq(
+    @ProtoNumber(1) val ext: StreamReq.Ext? = null,
+    @ProtoNumber(2) val feedUnionId: ByteArray? = null,
+    @ProtoNumber(3) val clientKey: String? = null,
+    @ProtoNumber(4) val shareKey: String? = null,
+    @ProtoNumber(5) val attachInfo: String? = null,
+    @ProtoNumber(6) val entryUrlSchema: String? = null,
+    @ProtoNumber(9) val cellFeedTransfer: ByteArray? = null,
+)
+
+@Serializable
+internal class FeedDetailRsp(
+    @ProtoNumber(2) val feed: FeedItem? = null,
+    @ProtoNumber(3) val attachInfo: String = "",
+    @ProtoNumber(4) val hasMore: Boolean = false,
+)
+
+@Serializable
+internal class CommentReq(
+    @ProtoNumber(1) val ext: StreamReq.Ext? = null,
+    @ProtoNumber(2) val feedUnionId: ByteArray? = null,
+    @ProtoNumber(3) val attachInfo: String? = null,
+    @ProtoNumber(4) val cellFeedTransfer: ByteArray? = null,
+)
+
+@Serializable
+internal class CommentRsp(
+    @ProtoNumber(2) val comments: CommentBlock? = null,
+    @ProtoNumber(3) val hasMore: Boolean = false,
+    @ProtoNumber(4) val attachInfo: String = "",
+)
+
+@Serializable
+internal class RepliesReq(
+    @ProtoNumber(1) val ext: StreamReq.Ext? = null,
+    @ProtoNumber(2) val feedUnionId: ByteArray? = null,
+    @ProtoNumber(3) val commentAttachInfo: String? = null,
+    @ProtoNumber(4) val comment: Comment? = null,
+    @ProtoNumber(6) val replyAttachInfo: String? = null,
+    @ProtoNumber(7) val cellFeedTransfer: ByteArray? = null,
+)
+
+@Serializable
+internal class RepliesRsp(
+    @ProtoNumber(2) val totalCount: Int = 0,
+    @ProtoNumber(3) val replies: List<Reply> = emptyList(),
+    @ProtoNumber(4) val hasMore: Boolean = false,
+    @ProtoNumber(5) val replyAttachInfo: String = "",
+)
+
+@Serializable
 internal class FeedItem(
     @ProtoNumber(1) val feed: Feed? = null,
 )
@@ -48,6 +99,7 @@ internal class Feed(
     @ProtoNumber(7) val comments: CommentBlock? = null,
     @ProtoNumber(8) val likes: LikeBlock? = null,
     @ProtoNumber(15) val origin: Origin? = null,
+    @ProtoNumber(32) val cellFeedTransfer: ByteArray? = null,
 )
 
 @Serializable
@@ -64,7 +116,7 @@ internal class FeedBase(
     @ProtoNumber(1) val appId: Int = 0,
     @ProtoNumber(3) val time: Long = 0,
     @ProtoNumber(4) val feedId: String = "",
-    @ProtoNumber(15) val unionId: FeedUnionId = FeedUnionId(),
+    @ProtoNumber(15) val rawUnionId: ByteArray = byteArrayOf(),
 )
 
 @Serializable
@@ -159,6 +211,8 @@ internal class Comment(
     @ProtoNumber(3) val content: List<ContentPart> = emptyList(),
     @ProtoNumber(4) val time: Long = 0,
     @ProtoNumber(5) val replies: List<Reply> = emptyList(),
+    @ProtoNumber(6) val replyCount: Long = 0,
+    @ProtoNumber(7) val clientKey: String = "",
 )
 
 @Serializable
@@ -167,5 +221,6 @@ internal class Reply(
     @ProtoNumber(2) val user: User? = null,
     @ProtoNumber(3) val content: List<ContentPart> = emptyList(),
     @ProtoNumber(4) val time: Long = 0,
+    @ProtoNumber(5) val clientKey: String = "",
     @ProtoNumber(6) val target: User? = null,
 )

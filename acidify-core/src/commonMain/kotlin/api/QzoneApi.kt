@@ -1,9 +1,11 @@
 package org.ntqqrev.acidify.api
 
 import org.ntqqrev.acidify.AcidifyClient
+import org.ntqqrev.acidify.internal.service.qzone.FetchQzoneComments
+import org.ntqqrev.acidify.internal.service.qzone.FetchQzoneFeedDetail
 import org.ntqqrev.acidify.internal.service.qzone.FetchQzoneFeeds
-import org.ntqqrev.acidify.model.qzone.QzoneFeedCursor
-import org.ntqqrev.acidify.model.qzone.QzoneFeedPage
+import org.ntqqrev.acidify.internal.service.qzone.FetchQzoneReplies
+import org.ntqqrev.acidify.model.qzone.*
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
@@ -57,6 +59,69 @@ public class QzoneApi internal constructor(private val client: AcidifyClient<*>)
             nextCursor = resp.nextAttachInfo
                 ?.takeIf { it != cursor?.attachInfo }
                 ?.let { QzoneFeedCursor(it, refreshId) },
+        )
+    }
+
+    public suspend fun fetchFeedDetail(
+        feed: QzoneFeedRef? = null,
+        clientKey: String? = null,
+        shareKey: String? = null,
+        entryUrlSchema: String? = null,
+        attachInfo: String? = null,
+    ): QzoneFeedDetail {
+        val resp = client.callService(
+            FetchQzoneFeedDetail,
+            FetchQzoneFeedDetail.Req(
+                feed = feed,
+                clientKey = clientKey,
+                shareKey = shareKey,
+                entryUrlSchema = entryUrlSchema,
+                attachInfo = attachInfo,
+            ),
+        )
+        return QzoneFeedDetail(
+            feed = resp.feed,
+            nextAttachInfo = resp.nextAttachInfo?.takeIf { it != attachInfo },
+        )
+    }
+
+    public suspend fun fetchComments(
+        feed: QzoneFeedRef,
+        attachInfo: String? = null,
+    ): QzoneCommentPage {
+        val resp = client.callService(
+            FetchQzoneComments,
+            FetchQzoneComments.Req(
+                feed = feed,
+                attachInfo = attachInfo,
+            ),
+        )
+        return QzoneCommentPage(
+            totalCount = resp.totalCount,
+            comments = resp.comments,
+            nextAttachInfo = resp.nextAttachInfo?.takeIf { it != attachInfo },
+        )
+    }
+
+    public suspend fun fetchReplies(
+        feed: QzoneFeedRef,
+        comment: QzoneCommentRef,
+        attachInfo: String? = null,
+        commentAttachInfo: String? = null,
+    ): QzoneReplyPage {
+        val resp = client.callService(
+            FetchQzoneReplies,
+            FetchQzoneReplies.Req(
+                feed = feed,
+                comment = comment,
+                attachInfo = attachInfo,
+                commentAttachInfo = commentAttachInfo,
+            ),
+        )
+        return QzoneReplyPage(
+            totalCount = resp.totalCount,
+            replies = resp.replies,
+            nextAttachInfo = resp.nextAttachInfo?.takeIf { it != attachInfo },
         )
     }
 }

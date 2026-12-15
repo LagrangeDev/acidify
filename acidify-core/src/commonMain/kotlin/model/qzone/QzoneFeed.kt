@@ -15,6 +15,43 @@ public data class QzoneFeedPage(
 )
 
 @Serializable
+public data class QzoneFeedRef(
+    public val feedId: String = "",
+    public val ugcId: String = "",
+    public val ufKey: String = "",
+    public val rawUnionId: String? = null,
+    public val cellFeedTransfer: String? = null,
+)
+
+@Serializable
+public data class QzoneFeedDetail(
+    public val feed: QzoneFeed?,
+    public val nextAttachInfo: String?,
+)
+
+@Serializable
+public data class QzoneCommentRef(
+    public val id: String,
+    public val author: QzoneUser? = null,
+    public val time: Long = 0,
+    public val clientKey: String = "",
+)
+
+@Serializable
+public data class QzoneCommentPage(
+    public val totalCount: Int,
+    public val comments: List<QzoneComment>,
+    public val nextAttachInfo: String?,
+)
+
+@Serializable
+public data class QzoneReplyPage(
+    public val totalCount: Int,
+    public val replies: List<QzoneComment>,
+    public val nextAttachInfo: String?,
+)
+
+@Serializable
 public data class QzoneFeed(
     public val feedId: String,
     public val ugcId: String,
@@ -31,6 +68,11 @@ public data class QzoneFeed(
     public val likes: List<QzoneUser>,
     public val commentCount: Int,
     public val comments: List<QzoneComment>,
+    public val ref: QzoneFeedRef = QzoneFeedRef(
+        feedId = feedId,
+        ugcId = ugcId,
+        ufKey = ufKey,
+    ),
 )
 
 @Serializable
@@ -72,4 +114,13 @@ public data class QzoneComment(
     public val time: Long,
     public val replyTo: QzoneUser?,
     public val replies: List<QzoneComment>,
-)
+    public val replyCount: Int = replies.size,
+    public val clientKey: String = "",
+) {
+    public fun toRef(): QzoneCommentRef = QzoneCommentRef(
+        id = id,
+        author = author,
+        time = time,
+        clientKey = clientKey,
+    )
+}

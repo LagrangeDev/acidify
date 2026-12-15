@@ -1,10 +1,14 @@
 package org.ntqqrev.acidify.internal.service.qzone
 
-import org.ntqqrev.acidify.internal.proto.qzone.*
+import org.ntqqrev.acidify.internal.proto.qzone.FeedsRsp
+import org.ntqqrev.acidify.internal.proto.qzone.MainPageReq
+import org.ntqqrev.acidify.internal.proto.qzone.StreamReq
+import org.ntqqrev.acidify.internal.qzone.isAdvertisement
+import org.ntqqrev.acidify.internal.qzone.toModel
 import org.ntqqrev.acidify.internal.service.ServiceContext
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.pbEncode
-import org.ntqqrev.acidify.model.qzone.*
+import org.ntqqrev.acidify.model.qzone.QzoneFeed
 
 internal abstract class FetchQzoneFeeds<T>(
     method: String,
@@ -20,7 +24,7 @@ internal abstract class FetchQzoneFeeds<T>(
         val page = payload.pbDecode<FeedsRsp>()
         val feeds = page.feeds.mapNotNull { item ->
             item.feed
-                ?.takeIf { feed -> feed.base.unionId.advId == null }
+                ?.takeIf { !it.isAdvertisement() }
                 ?.toModel()
         }
         return Resp(
@@ -80,88 +84,3 @@ internal abstract class FetchQzoneFeeds<T>(
         ).pbEncode()
     }
 }
-
-private fun User?.toModel(): QzoneUser = QzoneUser(
-    uin = this?.uin?.toLongOrNull() ?: 0L,
-    uid = this?.uid.orEmpty(),
-    nickname = this?.nick.orEmpty(),
-)
-
-private fun ContentPart.toModel(): QzoneContentPart = QzoneContentPart(
-    type = type,
-    content = content,
-    name = name,
-    url = url,
-    uin = uin.toLongOrNull() ?: 0L,
-)
-
-private fun Feed.toModel(): QzoneFeed = QzoneFeed(
-    feedId = base.unionId.feedId.ifEmpty { base.feedId },
-    ugcId = base.unionId.ugcId,
-    ufKey = base.unionId.ufKey,
-    appId = base.appId,
-    time = base.time,
-    author = user?.user.toModel(),
-    title = title?.parts.orEmpty().map { it.toModel() },
-    summary = summary?.parts.orEmpty().map { it.toModel() },
-    media = media?.items.orEmpty()
-        .ifEmpty {
-            listOfNotNull(media?.albumCover?.let { MediaItem(image = it) })
-        }
-        .map {
-            val picture = it.video?.cover ?: it.image
-            val specUrls = picture?.urls.orEmpty().mapNotNull { it.url }
-            val defaultUrls = listOfNotNull(picture?.defaultUrl)
-            val images = (specUrls + defaultUrls)
-                .filter { it.url.isNotBlank() }
-                .distinctBy { it.url }
-                .map {
-                    QzoneImage(
-                        url = it.url,
-                        width = it.width,
-                        height = it.height,
-                    )
-                }
-            val videoUrl = it.video?.url.orEmpty().ifEmpty {
-                it.video?.urls?.firstOrNull()?.url?.url.orEmpty()
-            }
-            QzoneMedia(
-                images = images,
-                isVideo = it.video != null,
-                videoUrl = videoUrl,
-                duration = it.video?.duration ?: 0,
-            )
-        },
-    origin = origin?.let {
-        Feed(
-            base = it.base,
-            user = it.user,
-            title = it.title,
-            summary = it.summary,
-            media = it.media,
-        ).toModel()
-    },
-    likeCount = likes?.count ?: 0,
-    liked = likes?.liked ?: false,
-    likes = likes?.users.orEmpty().mapNotNull { it.user?.toModel() },
-    commentCount = comments?.count ?: 0,
-    comments = comments?.comments.orEmpty().map {
-        QzoneComment(
-            id = it.id,
-            author = it.user.toModel(),
-            content = it.content.map { it.toModel() },
-            time = it.time,
-            replyTo = null,
-            replies = it.replies.map { reply ->
-                QzoneComment(
-                    id = reply.id,
-                    author = reply.user.toModel(),
-                    content = reply.content.map { part -> part.toModel() },
-                    time = reply.time,
-                    replyTo = reply.target?.toModel(),
-                    replies = emptyList(),
-                )
-            },
-        )
-    },
-)
