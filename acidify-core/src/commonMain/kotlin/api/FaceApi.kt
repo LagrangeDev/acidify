@@ -8,11 +8,15 @@ import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.exception.WebApiException
 import org.ntqqrev.acidify.internal.json.MarketFacePackageJson
 import org.ntqqrev.acidify.internal.service.system.*
+import org.ntqqrev.acidify.internal.util.MediaSourceMetadata
+import org.ntqqrev.acidify.model.face.AddCustomFaceResult
 import org.ntqqrev.acidify.model.face.CustomFace
 import org.ntqqrev.acidify.model.face.FaceDetail
 import org.ntqqrev.acidify.model.face.MarketFace
 import org.ntqqrev.acidify.model.face.MarketFacePackage
 import org.ntqqrev.acidify.model.face.MarketFaceTabType
+import org.ntqqrev.acidify.spi.MediaSource
+import org.ntqqrev.acidify.spi.MediaSource.Companion.toMediaSource
 
 /**
  * System face, favorite custom face, and market face operations.
@@ -42,6 +46,53 @@ public class FaceApi internal constructor(
      */
     public suspend fun fetchCustomFaces(): List<CustomFace> =
         client.callService(FetchCustomFace)
+
+    /**
+     * Adds an arbitrary image from [source] to the account's favorited custom faces.
+     *
+     * Performs the NTQQ `ImgStore.BDHExpressionRoam` upload ticket request followed by a
+     * Highway BDH upload (`commandId = 9`) unless the server reports the face already exists.
+     */
+    public suspend fun addCustomFace(
+        source: MediaSource,
+        onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
+    ): AddCustomFaceResult {
+        val metadata = MediaSourceMetadata.from(source)
+        require(metadata.size > 0L) { "Custom face image data must not be empty" }
+
+        val applyResp = client.callService(
+            ApplyFavEmojiUpload,
+            ApplyFavEmojiUpload.Req(
+                fileMd5 = metadata.md5,
+                fileSize = metadata.size,
+            ),
+        )
+        if (!applyResp.fileExists) {
+            client.highway.uploadCustomFace(
+                imageSource = source,
+                imageSize = metadata.size,
+                imageMd5 = metadata.md5,
+                upUkey = applyResp.upUkey,
+                svrResId = applyResp.svrResId,
+                onProgress = onProgress,
+            )
+        }
+        return AddCustomFaceResult(
+            resId = applyResp.svrResId,
+            alreadyExists = applyResp.fileExists,
+        )
+    }
+
+    /**
+     * Adds an arbitrary image from raw [data] to the account's favorited custom faces.
+     */
+    public suspend fun addCustomFace(
+        data: ByteArray,
+        onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
+    ): AddCustomFaceResult = addCustomFace(
+        source = data.toMediaSource(),
+        onProgress = onProgress,
+    )
 
     /**
      * Fetches installed market face packages, optionally filtered by [tabType].

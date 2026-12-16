@@ -20,6 +20,7 @@ import kotlinx.io.Buffer
 import kotlinx.io.readByteArray
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.internal.proto.message.media.*
+import org.ntqqrev.acidify.internal.proto.misc.FavEmojiBdhExtInfo
 import org.ntqqrev.acidify.internal.service.system.FetchHighwayInfo
 import org.ntqqrev.acidify.internal.util.md5
 import org.ntqqrev.acidify.internal.util.pbDecode
@@ -61,6 +62,8 @@ internal class HighwayContext(
 
     companion object {
         const val MAX_BLOCK_SIZE = 1024 * 1024 // 1MB
+        private const val CUSTOM_FACE_BLOCK_SIZE = 512 * 1024 // 512KB
+        private const val DEFAULT_APP_ID = 1600001604
         const val DEFAULT_CONCURRENCY = 3
         const val MAX_CONCURRENCY = 5
         const val MAX_WINDOW_DIFF = 10
@@ -133,6 +136,10 @@ internal class HighwayContext(
         dataSize: Long,
         md5: ByteArray,
         extendInfo: ByteArray,
+        serviceTicket: ByteArray? = null,
+        loginSig: ByteArray = ByteArray(0),
+        appId: Int = DEFAULT_APP_ID,
+        blockSize: Int = MAX_BLOCK_SIZE,
         concurrency: Int = DEFAULT_CONCURRENCY,
         timeout: Long = DEFAULT_UPLOAD_TIMEOUT_MS,
         chunkTimeout: Long = DEFAULT_CHUNK_TIMEOUT_MS,
@@ -141,13 +148,15 @@ internal class HighwayContext(
         val sessionInfo = ensureSession()
         uploadWithTransport(
             servers = sessionInfo.servers,
-            sigSession = sessionInfo.sigSession,
+            sigSession = serviceTicket ?: sessionInfo.sigSession,
             cmd = cmd,
             source = source,
             dataSize = dataSize,
             md5 = md5,
             extendInfo = extendInfo,
-            blockSize = MAX_BLOCK_SIZE,
+            loginSig = loginSig,
+            appId = appId,
+            blockSize = blockSize,
             concurrency = concurrency,
             maxSliceRetries = DEFAULT_MAX_SLICE_RETRIES,
             maxResets = DEFAULT_MAX_RESETS,
@@ -167,6 +176,8 @@ internal class HighwayContext(
         dataSize: Long,
         md5: ByteArray,
         extendInfo: ByteArray,
+        loginSig: ByteArray = ByteArray(0),
+        appId: Int = DEFAULT_APP_ID,
         blockSize: Int = MAX_BLOCK_SIZE,
         concurrency: Int = DEFAULT_CONCURRENCY,
         maxSliceRetries: Int = DEFAULT_MAX_SLICE_RETRIES,
@@ -193,6 +204,8 @@ internal class HighwayContext(
             dataSize = dataSize,
             md5 = md5,
             extendInfo = extendInfo,
+            loginSig = loginSig,
+            appId = appId,
             blockSize = blockSize,
             concurrency = concurrency.coerceIn(1, MAX_CONCURRENCY),
             maxSliceRetries = maxSliceRetries.coerceAtLeast(0),
@@ -370,6 +383,29 @@ internal class HighwayContext(
         upload(3000, imageSource, imageSource.size, imageMd5, extra)
     }
 
+    internal suspend fun uploadCustomFace(
+        imageSource: MediaSource,
+        imageSize: Long,
+        imageMd5: ByteArray,
+        upUkey: ByteArray,
+        svrResId: String,
+        onProgress: ((Long, Long) -> Unit)? = null,
+    ) {
+        val ext = FavEmojiBdhExtInfo(svrResId = svrResId).pbEncode()
+        upload(
+            cmd = 9,
+            source = imageSource,
+            dataSize = imageSize,
+            md5 = imageMd5,
+            extendInfo = ext,
+            serviceTicket = upUkey,
+            loginSig = client.session.a2,
+            appId = client.appInfo.subAppId,
+            blockSize = CUSTOM_FACE_BLOCK_SIZE,
+            onProgress = onProgress,
+        )
+    }
+
     internal suspend fun uploadPrivateFile(
         receiverUin: Long,
         fileName: String,
@@ -506,6 +542,8 @@ internal class HighwayContext(
         private val dataSize: Long,
         private val md5: ByteArray,
         private val extendInfo: ByteArray,
+        private val loginSig: ByteArray,
+        private val appId: Int,
         private val blockSize: Int,
         private val concurrency: Int,
         private val maxSliceRetries: Int,
@@ -1069,7 +1107,7 @@ internal class HighwayContext(
                     command = command,
                     seq = seq,
                     retryTimes = retryTimes,
-                    appId = 1600001604,
+                    appId = appId,
                     dataFlag = 16,
                     commandId = cmd,
                 ),
@@ -1088,7 +1126,8 @@ internal class HighwayContext(
                 timestamp = 0L,
                 msgLoginSigHead = LoginSigHead(
                     uint32LoginSigType = 8,
-                    appId = 1600001604,
+                    bytesLoginSig = loginSig,
+                    appId = appId,
                 ),
             ).pbEncode()
         }
