@@ -1,6 +1,5 @@
 package org.ntqqrev.acidify.internal.context
 
-import io.ktor.client.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
@@ -63,7 +62,6 @@ internal class HighwayContext(
     companion object {
         const val MAX_BLOCK_SIZE = 1024 * 1024 // 1MB
         private const val CUSTOM_FACE_BLOCK_SIZE = 512 * 1024 // 512KB
-        private const val DEFAULT_APP_ID = 1600001604
         const val DEFAULT_CONCURRENCY = 3
         const val MAX_CONCURRENCY = 5
         const val MAX_WINDOW_DIFF = 10
@@ -138,7 +136,7 @@ internal class HighwayContext(
         extendInfo: ByteArray,
         serviceTicket: ByteArray? = null,
         loginSig: ByteArray = ByteArray(0),
-        appId: Int = DEFAULT_APP_ID,
+        appId: Int = client.appInfo.appId,
         blockSize: Int = MAX_BLOCK_SIZE,
         concurrency: Int = DEFAULT_CONCURRENCY,
         timeout: Long = DEFAULT_UPLOAD_TIMEOUT_MS,
@@ -177,7 +175,7 @@ internal class HighwayContext(
         md5: ByteArray,
         extendInfo: ByteArray,
         loginSig: ByteArray = ByteArray(0),
-        appId: Int = DEFAULT_APP_ID,
+        appId: Int = client.appInfo.appId,
         blockSize: Int = MAX_BLOCK_SIZE,
         concurrency: Int = DEFAULT_CONCURRENCY,
         maxSliceRetries: Int = DEFAULT_MAX_SLICE_RETRIES,
@@ -400,7 +398,6 @@ internal class HighwayContext(
             extendInfo = ext,
             serviceTicket = upUkey,
             loginSig = client.session.a2,
-            appId = client.appInfo.subAppId,
             blockSize = CUSTOM_FACE_BLOCK_SIZE,
             onProgress = onProgress,
         )
