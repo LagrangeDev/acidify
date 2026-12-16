@@ -2,15 +2,14 @@ package org.ntqqrev.acidify.model
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlin.random.Random
 
-/**
- * Serializable session tickets and device identity for an Android / Harmony NTQQ account.
- */
 @Serializable
 public class AndroidSessionStore(
     public override var uin: Long,
-    public var password: String,
+    public var password: String = "",
     public override var uid: String = "",
     public var state: State = State(),
     public var wloginSigs: WLoginSigs = WLoginSigs(),
@@ -75,7 +74,16 @@ public class AndroidSessionStore(
         state = State()
     }
 
-    override fun toJson(): String = json.encodeToString(this)
+    /** 默认导出时自动剔除明文 password；如需包含明文密码可调用 `toJson(includePassword = true)`。 */
+    override fun toJson(): String = toJson(includePassword = false)
+
+    public fun toJson(includePassword: Boolean): String {
+        if (includePassword) {
+            return json.encodeToString(this)
+        }
+        val obj = json.encodeToJsonElement(serializer(), this).jsonObject
+        return json.encodeToString(JsonObject.serializer(), JsonObject(obj - "password"))
+    }
 
     public companion object {
         private val json = Json { ignoreUnknownKeys = true }

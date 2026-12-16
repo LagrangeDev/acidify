@@ -61,7 +61,7 @@ const getBinaryPath = () => {
 
 const binaryPath = getBinaryPath();
 
-const child = spawn(binaryPath, [], {
+const child = spawn(binaryPath, process.argv.slice(2), {
   stdio: 'inherit',
 });
 

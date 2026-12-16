@@ -40,6 +40,7 @@ import org.ntqqrev.acidify.spi.MediaSource.Companion.toMediaSource
 public class GroupApi internal constructor(
     private val client: AcidifyClient<*>,
 ) {
+    private val logger = client.createLogger("GroupApi")
     private val announcementJson = Json {
         ignoreUnknownKeys = true
         coerceInputValues = true
@@ -56,12 +57,21 @@ public class GroupApi internal constructor(
      */
     public suspend fun fetchMembers(groupUin: Long): List<GroupMemberInfo> {
         var cookie: ByteArray? = null
+        var pageCount = 0
         val memberDataResult = mutableListOf<GroupMemberInfo>()
         do {
             val resp = client.callService(FetchGroupMembers, FetchGroupMembers.Req(groupUin, cookie))
-            cookie = resp.cookie
+            val prevCookie = cookie
+            val nextCookie = resp.cookie?.takeIf { it.isNotEmpty() }
             memberDataResult += resp.memberDataList
-        } while (cookie != null)
+            if (nextCookie != null && prevCookie != null && nextCookie.contentEquals(prevCookie)) break
+            if (resp.memberDataList.isEmpty() && nextCookie != null) break
+            cookie = nextCookie
+            pageCount++
+        } while (cookie != null && pageCount < 500)
+        if (cookie != null && pageCount >= 500) {
+            logger.w { "fetchMembers($groupUin) 达到 500 页上限，提前截断（已取 ${memberDataResult.size} 名成员）" }
+        }
         client.config.identityResolver.recordAll(memberDataResult.map { it.uin to it.uid })
         return memberDataResult
     }

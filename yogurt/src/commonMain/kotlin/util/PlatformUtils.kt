@@ -13,14 +13,6 @@ data class CommandResult(
     val stderr: String,
 )
 
-/**
- * Converts the path component of a `file://` URI, already decoded from percent-encoding, into a
- * local filesystem path.
- *
- * A Windows file URI keeps the leading slash of the URI (`file:///C:/dir/file.png` decodes to
- * `/C:/dir/file.png`), which is not part of the Windows path, so it is dropped there. POSIX paths
- * are valid as-is and are returned unchanged.
- */
 internal expect fun normalizeFileUriPath(path: String): String
 
 internal fun stripWindowsDrivePrefix(path: String): String =
@@ -35,6 +27,13 @@ internal fun stripWindowsDrivePrefix(path: String): String =
     }
 
 expect fun executeCommand(vararg args: String): CommandResult
+
+expect fun getEnvValue(name: String): String?
+
+expect fun restrictFilePermissions(path: Path)
+
+/** 解析主机名的全部地址。返回 null 表示解析失败/不可用（调用方应 fail-closed 拒绝请求）。 */
+expect fun resolveHostAddresses(host: String): List<String>?
 
 inline fun <R> withCommandTempFile(
     block: (stdout: Path, stderr: Path) -> R,

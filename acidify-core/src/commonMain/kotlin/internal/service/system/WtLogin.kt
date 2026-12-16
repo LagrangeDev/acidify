@@ -294,7 +294,8 @@ internal abstract class WtLogin<T, R>(
         ) {
             fun readSmsInfo(): Triple<String, String, String> {
                 val smsUrl = tlvPack[0x204u]?.decodeToString().orEmpty()
-                val tlv178Reader = tlvPack[0x178u]!!.reader()
+                val tlv178 = tlvPack[0x178u] ?: return Triple("", "", smsUrl)
+                val tlv178Reader = tlv178.reader()
                 val countryCode = tlv178Reader.readPrefixedString(Prefix.UINT_16 or Prefix.LENGTH_ONLY)
                 val phone = tlv178Reader.readPrefixedString(Prefix.UINT_16 or Prefix.LENGTH_ONLY)
                 return Triple(countryCode, phone, smsUrl)

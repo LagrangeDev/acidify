@@ -13,9 +13,6 @@ import org.ntqqrev.acidify.model.AndroidSessionStore
 import org.ntqqrev.acidify.model.PcSessionStore
 import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * Opinionated PC login flow: existing tickets -> EasyLogin renewal -> QR code fallback.
- */
 public suspend fun PcBot.login(
     queryIntervalMillis: Long = 3_000L,
     expectedUin: Long? = null,
@@ -42,7 +39,6 @@ public suspend fun PcBot.login(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // Fall through to EasyLogin renewal.
         }
     }
 
@@ -60,7 +56,6 @@ public suspend fun PcBot.login(
             }
 
             is TicketRenewalResult.Rejected -> {
-                // Fall through to QR code login.
             }
         }
     }
@@ -124,10 +119,6 @@ private suspend fun PcBot.whilePollingQrCode(
     }
 }
 
-/**
- * Opinionated Android / Harmony login flow wrapping [org.ntqqrev.acidify.api.AndroidAuthApi]
- * step primitives into callback-driven verification for CLI / bot hosts.
- */
 public suspend fun AndroidBot.login(
     onRequireCaptchaTicket: suspend (captchaUrl: String) -> String,
     onRequireSmsCode: suspend (countryCode: String, phone: String, smsUrl: String) -> String,
@@ -164,7 +155,12 @@ public suspend fun AndroidBot.login(
             is PasswordLoginStep.NeedDeviceLock -> {
                 val fetched = client.auth.requestSmsCode()
                 if (fetched is PasswordLoginStep.NeedSms) {
-                    val code = onRequireSmsCode(step.countryCode, step.phone, step.smsUrl)
+                    // 优先使用 requestSmsCode 返回的最新字段，缺省时回退到设备锁步骤中的手机号与链接
+                    val code = onRequireSmsCode(
+                        fetched.countryCode.ifEmpty { step.countryCode },
+                        fetched.phone.ifEmpty { step.phone },
+                        fetched.smsUrl.ifEmpty { step.smsUrl },
+                    )
                     client.auth.submitSmsCode(code)
                 } else {
                     fetched
@@ -180,3 +176,4 @@ public suspend fun AndroidBot.login(
         }
     }
 }
+

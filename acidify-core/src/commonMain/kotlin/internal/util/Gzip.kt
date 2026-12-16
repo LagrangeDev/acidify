@@ -8,12 +8,12 @@ private const val GZIP_ID1: Byte = 0x1f
 private const val GZIP_ID2: Byte = 0x8b.toByte()
 private const val GZIP_CM_DEFLATE: Byte = 0x08
 
-// FLG bits
-private const val FTEXT = 1 shl 0
 private const val FHCRC = 1 shl 1
 private const val FEXTRA = 1 shl 2
 private const val FNAME = 1 shl 3
 private const val FCOMMENT = 1 shl 4
+
+internal const val DEFAULT_MAX_DECOMPRESSED_BYTES: Int = 32 * 1024 * 1024
 
 internal fun gzipCompress(input: ByteArray): ByteArray {
     val crc = Crc32()
@@ -25,19 +25,23 @@ internal fun gzipCompress(input: ByteArray): ByteArray {
         writeByte(GZIP_ID1)
         writeByte(GZIP_ID2)
         writeByte(GZIP_CM_DEFLATE)
-        writeByte(0) // FLG = 0 (no extra fields)
-        writeIntLe(0) // MTIME = 0
-        writeByte(0) // XFL = 0
-        writeByte(0xff.toByte()) // OS = 255 (unknown)
+        writeByte(0)
+        writeIntLe(0)
+        writeByte(0)
+        writeByte(0xff.toByte())
         transferFrom(deflated)
         writeIntLe(crcValue)
-        writeIntLe(input.size) // ISIZE mod 2^32; Int is fine
+        writeIntLe(input.size)
     }
 
     return out.readByteArray()
 }
 
-internal fun gzipUncompress(gz: ByteArray): ByteArray {
+internal fun gzipUncompress(
+    gz: ByteArray,
+    maxBytes: Int = DEFAULT_MAX_DECOMPRESSED_BYTES,
+): ByteArray {
+    require(gz.size >= 18) { "Not a valid gzip stream (too short: ${gz.size})" }
     val gzBuf = Buffer().apply { writeBytes(gz) }
     val id1 = gzBuf.readByte()
     val id2 = gzBuf.readByte()
@@ -52,12 +56,12 @@ internal fun gzipUncompress(gz: ByteArray): ByteArray {
     }
 
     val flg = gzBuf.readByte().toInt()
-    gzBuf.skip(6) // MTIME(4) + XFL(1) + OS(1)
+    gzBuf.skip(6)
 
-    // Optional fields
     if ((flg and FEXTRA) != 0) {
-        val xlen = gzBuf.readShortLe()
-        gzBuf.skip(xlen.toLong())
+        val xlen = gzBuf.readUShortLe().toLong()
+        require(gzBuf.size >= xlen + 8) { "Truncated gzip FEXTRA" }
+        gzBuf.skip(xlen)
     }
     if ((flg and FNAME) != 0) {
         gzBuf.skipUntilZero()
@@ -66,21 +70,18 @@ internal fun gzipUncompress(gz: ByteArray): ByteArray {
         gzBuf.skipUntilZero()
     }
     if ((flg and FHCRC) != 0) {
-        // header CRC16 present (we don't validate; just consume)
+        require(gzBuf.size >= 10) { "Truncated gzip FHCRC" }
         gzBuf.skip(2)
     }
 
+    require(gzBuf.size >= 8) { "Truncated gzip trailer" }
     val compressed = Buffer()
     gzBuf.readTo(compressed, byteCount = gzBuf.size - 8)
-    val uncompressed = compressed.inflating().buffered().use { source ->
-        source.readByteArray()
-    }
+    val uncompressed = inflateRawBounded(compressed, maxBytes)
 
-    // Read trailer
     val expectedCrc = gzBuf.readIntLe()
     val expectedISize = gzBuf.readIntLe()
 
-    // Verify CRC32
     val crc = Crc32()
     crc.update(uncompressed)
     val actualCrc = crc.value()
@@ -92,7 +93,6 @@ internal fun gzipUncompress(gz: ByteArray): ByteArray {
         )
     }
 
-    // Verify ISIZE (mod 2^32)
     if (uncompressed.size != expectedISize) {
         throw IllegalArgumentException(
             "GZip ISIZE mismatch: expected=$expectedISize, actual=${uncompressed.size}"
@@ -100,6 +100,62 @@ internal fun gzipUncompress(gz: ByteArray): ByteArray {
     }
 
     return uncompressed
+}
+
+/**
+ * 带最大输出上限的 RFC 1950 Zlib 解压（防止对端构造压缩炸弹触发 OOM）。
+ */
+internal fun zlibInflateBounded(
+    zlibBytes: ByteArray,
+    maxBytes: Int = DEFAULT_MAX_DECOMPRESSED_BYTES,
+): ByteArray {
+    require(zlibBytes.size >= 6) { "Zlib stream too short: ${zlibBytes.size}" }
+    val cmf = zlibBytes[0].toInt() and 0xFF
+    val flg = zlibBytes[1].toInt() and 0xFF
+    require((cmf and 0x0F) == 8 && ((cmf ushr 4) <= 7) && (((cmf shl 8) or flg) % 31 == 0)) {
+        "Invalid zlib header"
+    }
+    require((flg and 0x20) == 0) { "Zlib preset dictionary is not supported" }
+
+    val rawDeflate = Buffer().apply {
+        write(zlibBytes, startIndex = 2, endIndex = zlibBytes.size - 4)
+    }
+    val uncompressed = inflateRawBounded(rawDeflate, maxBytes)
+
+    val expectedAdler = zlibBytes.readUInt32BE(zlibBytes.size - 4).toInt()
+    val actualAdler = computeAdler32(uncompressed)
+    require(actualAdler == expectedAdler) {
+        "Zlib Adler32 mismatch: expected=0x${expectedAdler.toUInt().toString(16)}, actual=0x${
+            actualAdler.toUInt().toString(16)
+        }"
+    }
+    return uncompressed
+}
+
+private fun inflateRawBounded(compressed: Buffer, maxBytes: Int): ByteArray {
+    val out = Buffer()
+    var total = 0L
+    compressed.inflating().use { source ->
+        while (true) {
+            val read = source.readAtMostTo(out, 8192L)
+            if (read == -1L) break
+            total += read
+            if (total > maxBytes.toLong()) {
+                throw IllegalArgumentException("Decompressed payload exceeds limit ($maxBytes bytes)")
+            }
+        }
+    }
+    return out.readByteArray()
+}
+
+private fun computeAdler32(data: ByteArray): Int {
+    var s1 = 1L
+    var s2 = 0L
+    for (b in data) {
+        s1 = (s1 + (b.toInt() and 0xFF)) % 65521L
+        s2 = (s2 + s1) % 65521L
+    }
+    return ((s2 shl 16) or s1).toInt()
 }
 
 private fun Source.skipUntilZero() {
@@ -135,3 +191,4 @@ private class Crc32 {
         }
     }
 }
+

@@ -1,6 +1,5 @@
 package org.ntqqrev.acidify.internal.message
 
-import dev.karmakrafts.kompress.Inflater
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -24,6 +23,7 @@ import org.ntqqrev.acidify.internal.proto.message.media.MsgInfo
 import org.ntqqrev.acidify.internal.service.message.RecvLongMsg
 import org.ntqqrev.acidify.internal.util.BinaryReader
 import org.ntqqrev.acidify.internal.util.pbDecode
+import org.ntqqrev.acidify.internal.util.zlibInflateBounded
 import org.ntqqrev.acidify.model.message.ImageSubType
 import org.ntqqrev.acidify.model.message.IncomingSegment
 import org.ntqqrev.acidify.model.message.MessageScene
@@ -37,14 +37,16 @@ internal fun ByteArray.attr6BufMentionUin(): Long? {
         (this[10].toLong() and 0xFF)
 }
 
+private const val MAX_LIGHT_APP_PAYLOAD_BYTES: Int = 2 * 1024 * 1024
+
 internal fun decompressLightAppPayload(bytes: ByteArray): String? {
     if (bytes.isEmpty()) return null
     return when (bytes[0].toInt()) {
-        0 -> bytes.decodeToString(startIndex = 1)
+        0 -> if (bytes.size - 1 <= MAX_LIGHT_APP_PAYLOAD_BYTES) bytes.decodeToString(startIndex = 1) else null
         1 -> runCatching {
-            Inflater.inflate(
+            zlibInflateBounded(
                 bytes.sliceArray(1 until bytes.size),
-                raw = false,
+                maxBytes = MAX_LIGHT_APP_PAYLOAD_BYTES,
             ).decodeToString()
         }.getOrNull()
 

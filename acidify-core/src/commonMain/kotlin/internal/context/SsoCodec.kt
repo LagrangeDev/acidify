@@ -1,6 +1,5 @@
 package org.ntqqrev.acidify.internal.context
 
-import dev.karmakrafts.kompress.Inflater
 import kotlinx.io.Buffer
 import kotlinx.io.Sink
 import kotlinx.io.readByteArray
@@ -35,6 +34,8 @@ internal data class PacketRequest(
 )
 
 internal object SsoCodec {
+    private const val MAX_SSO_DECOMPRESSED_BYTES: Int = 32 * 1024 * 1024
+
     private val buildSsoFixedBytes = byteArrayOf(
         0x02, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00,
@@ -50,8 +51,8 @@ internal object SsoCodec {
         val rawReader = packet.reader()
         val protocol = rawReader.readUInt()
         val authFlag = rawReader.readByte()
-        rawReader.readByte() // dummy
-        rawReader.readPrefixedString(Prefix.UINT_32 or Prefix.INCLUDE_PREFIX) // uin
+        rawReader.readByte()
+        rawReader.readPrefixedString(Prefix.UINT_32 or Prefix.INCLUDE_PREFIX)
         if (protocol != 12u && protocol != 13u) {
             throw IllegalStateException("Unrecognized SSO protocol: $protocol")
         }
@@ -64,18 +65,18 @@ internal object SsoCodec {
         }
 
         val reader = decrypted.reader()
-        reader.readUInt() // headLen
+        reader.readUInt()
         val sequence = reader.readUInt()
         val retCode = reader.readInt()
         val extra = reader.readPrefixedString(Prefix.UINT_32 or Prefix.INCLUDE_PREFIX)
         val command = reader.readPrefixedString(Prefix.UINT_32 or Prefix.INCLUDE_PREFIX)
-        reader.readPrefixedBytes(Prefix.UINT_32 or Prefix.INCLUDE_PREFIX) // messageCookie
+        reader.readPrefixedBytes(Prefix.UINT_32 or Prefix.INCLUDE_PREFIX)
         val isCompressed = reader.readInt() == 1
-        reader.readPrefixedBytes(Prefix.UINT_32) // reservedField
+        reader.readPrefixedBytes(Prefix.UINT_32)
         var payload = reader.readPrefixedBytes(Prefix.UINT_32 or Prefix.INCLUDE_PREFIX)
 
         if (isCompressed) {
-            payload = Inflater.inflate(payload, raw = false)
+            payload = zlibInflateBounded(payload, maxBytes = MAX_SSO_DECOMPRESSED_BYTES)
         }
 
         return if (retCode == 0) {
@@ -113,7 +114,7 @@ internal object SsoCodec {
                 barrier(Prefix.UINT_32 or Prefix.INCLUDE_PREFIX) {
                     writeInt(request.sequence)
                     writeInt(subAppId)
-                    writeInt(2052) // locale id
+                    writeInt(2052)
                     writeBytes(buildSsoFixedBytes)
                     writeBytes(a2, Prefix.UINT_32 or Prefix.INCLUDE_PREFIX)
                     writeString(request.command, Prefix.UINT_32 or Prefix.INCLUDE_PREFIX)
@@ -142,7 +143,7 @@ internal object SsoCodec {
             val sso = Buffer().apply {
                 barrier(Prefix.UINT_32 or Prefix.INCLUDE_PREFIX) {
                     writeString(request.command, Prefix.UINT_32 or Prefix.INCLUDE_PREFIX)
-                    writeInt(4) // uint 32 with prefix, ByteArray(0)
+                    writeInt(4)
                     writeBytes(
                         buildSsoReserved(request.ssoReservedMsgType, request.ssoSecureInfo),
                         Prefix.UINT_32 or Prefix.INCLUDE_PREFIX,

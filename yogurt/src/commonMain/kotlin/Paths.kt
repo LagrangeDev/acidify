@@ -8,4 +8,5 @@ object Paths {
     val pcSessionStore: Path = Path("session-store.json")
     val androidSessionStore: Path = Path("session-store-android.json")
     val customAppInfo: Path = Path("app-info.json")
+    val media: Path = Path("media")
 }

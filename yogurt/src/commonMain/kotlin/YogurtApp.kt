@@ -13,9 +13,15 @@ import io.ktor.server.plugins.cors.routing.*
 import io.ktor.server.routing.*
 import io.ktor.server.sse.*
 import io.ktor.server.websocket.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.io.IOException
 import kotlinx.io.files.Path
+import org.ntqqrev.acidify.exception.OnlineException
+import org.ntqqrev.acidify.exception.ServiceException
+import org.ntqqrev.acidify.exception.UrlSignException
 import org.ntqqrev.acidify.milky.MilkyContext
 import org.ntqqrev.acidify.milky.configureMilky
 import org.ntqqrev.ktfs.withFs
@@ -26,6 +32,7 @@ import org.ntqqrev.yogurt.config.YogurtConfig
 import org.ntqqrev.yogurt.debug.configureDebugFaceDetailsApi
 import org.ntqqrev.yogurt.util.*
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 object YogurtApp {
     val config: YogurtConfig = YogurtConfig.loadOrCreate()
@@ -65,27 +72,31 @@ object YogurtApp {
                 """.trimIndent(),
             )
 
+            SecretInspector.printSecretsSummary(t, config)
+
             if (
                 !config.security.skipOnLaunchListenAddressCheck &&
-                config.milky.http.host == "0.0.0.0" &&
-                config.milky.http.accessToken.isEmpty() &&
-                !isDockerEnv
+                (config.milky.http.host == "0.0.0.0" || config.milky.http.host == "::") &&
+                config.milky.http.accessToken.isEmpty()
             ) {
                 t.println(
                     TextColors.brightYellow(
                         """
-                        警告：你可能正在将 Yogurt 的 Milky 服务暴露在公网环境下，且未设置 accessToken。
-                        这可能导致你的 QQ 账号被他人恶意使用，造成损失。
-                        请在设置中配置 accessToken，或将 host 设置为 127.0.0.1 或其他内网 IP 地址。
-                        如果你明确知道自己在做什么，可以在配置文件中将 skipOnLaunchListenAddressCheck 设置为 true 以跳过此检查。
-                        程序将在 10 秒后继续运行...
+                        警告：当前监听 ${config.milky.http.host} 且未设置 milky.http.accessToken！
+                        为防止远程伪造 Host 劫持 Bot，未配置 accessToken 时将严格仅放行本机回环 IP (127.0.0.1 / ::1)。
+                        若你在 Docker 容器内跨容器或通过宿主机端口映射连接，请务必在 ${Paths.config} 中设置 milky.http.accessToken。
                         """.trimIndent(),
                     ),
                 )
-                delay(10_000.milliseconds)
+                if (!isDockerEnv) {
+                    t.println(TextColors.brightYellow("程序将在 10 秒后继续运行..."))
+                    delay(10_000.milliseconds)
+                }
             }
 
-            initializeBot()
+            withFs { Paths.media.createDirectories() }
+
+            val bot = initializeBot()
 
             install(ContentNegotiation) {
                 json(milkyJsonModule)
@@ -116,6 +127,9 @@ object YogurtApp {
                 reportSelfMessage = config.milky.reportSelfMessage,
                 uriResolver = ::resolveUri,
                 codec = FFmpegCodec,
+                httpHost = config.milky.http.host,
+                allowEventQueryToken = config.milky.http.allowEventQueryToken,
+                initialBot = bot,
             )
 
             context(ctx) {
@@ -140,8 +154,38 @@ object YogurtApp {
                 configureEventLogging()
 
                 launch {
-                    runBotLogin()
+                    var backoff = 3.seconds
+                    var attempt = 0
+                    while (isActive && !shutdownRequested()) {
+                        attempt++
+                        try {
+                            runBotLogin()
+                            break
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            val retryable = config.protocol.autoRenewSession && (
+                                e is IOException ||
+                                    e is UrlSignException ||
+                                    e is ServiceException ||
+                                    e is OnlineException
+                                )
+                            if (!retryable) {
+                                t.println(TextColors.brightRed("启动登录失败，进程即将退出：${e.message ?: e}"))
+                                runCatching { bot.shutdown() }
+                                halt(1)
+                            }
+                            t.println(
+                                TextColors.brightYellow(
+                                    "首次启动登录遇到临时异常 (第 $attempt 次): ${e.message}，将在 $backoff 后重试...",
+                                ),
+                            )
+                            delay(backoff)
+                            backoff = (backoff * 2).coerceAtMost(30.seconds)
+                        }
+                    }
                 }
             }
         }
 }
+

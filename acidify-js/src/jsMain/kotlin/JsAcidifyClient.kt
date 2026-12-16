@@ -44,7 +44,10 @@ public class JsAcidifyClient private constructor(
     public val connectionState: JsConnectionState
         get() = client.connectionState.value.toJs()
 
-    public fun sessionJson(): String = client.session.toJson()
+    public fun sessionJson(includePassword: Boolean = false): String = when (val s = client.session) {
+        is AndroidSessionStore -> s.toJson(includePassword = includePassword)
+        else -> s.toJson()
+    }
 
     public fun onEvent(handler: (JsProtocolEvent) -> Unit): () -> Unit {
         val job = client.scope.launch {
@@ -99,11 +102,12 @@ public class JsAcidifyClient private constructor(
         @JsStatic
         public fun createAndroid(options: JsAndroidClientOptions): JsAcidifyClient {
             val appInfo = AndroidAppInfo.fromJson(options.appInfoJson)
-            val session = options.sessionJson?.let { AndroidSessionStore.fromJson(it) }
-                ?: AndroidSessionStore.empty(
-                    uin = requireNotNull(options.uin) { "uin is required when sessionJson is omitted" },
-                    password = requireNotNull(options.password) { "password is required when sessionJson is omitted" },
-                )
+            val session = options.sessionJson?.let { AndroidSessionStore.fromJson(it) }?.also { restored ->
+                options.password?.let { restored.password = it }
+            } ?: AndroidSessionStore.empty(
+                uin = requireNotNull(options.uin) { "uin is required when sessionJson is omitted" },
+                password = requireNotNull(options.password) { "password is required when sessionJson is omitted" },
+            )
             val config = buildClientConfig(
                 identityResolver = options.identityResolver?.asKotlin(),
                 faceDetailProvider = options.faceDetailProvider?.asKotlin(),
@@ -151,3 +155,4 @@ private fun buildClientConfig(
         logHandler = logHandler,
     )
 }
+

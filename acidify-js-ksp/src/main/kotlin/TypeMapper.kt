@@ -100,6 +100,9 @@ internal class TypeMapper(
         val nonNull = type.makeNotNullable()
         val convertNonNull: (String) -> String = { v ->
             when {
+                // Android session 导出默认剔除密码，与 yogurt/JS 桥的安全默认一致；
+                // 需要含密码的 JSON 时走 JsAcidifyClient.sessionJson(includePassword = true)
+                qName == "org.ntqqrev.acidify.model.AndroidSessionStore" -> "$v.toJson(includePassword = false)"
                 qName in TypeGraphBuilder.sessionStoreTypes -> "$v.toJson()"
                 qName == TypeGraphBuilder.THROWABLE_QNAME -> "($v.message ?: $v.toString())"
                 qName == "kotlin.collections.List" ||

@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import org.ntqqrev.ktfs.withFs
 import org.ntqqrev.yogurt.Paths
+import org.ntqqrev.yogurt.util.restrictFilePermissions
 
 @Serializable
 data class YogurtConfig(
@@ -31,9 +32,12 @@ data class YogurtConfig(
             if (!Paths.config.exists) {
                 val defaultConfig = YogurtConfig()
                 Paths.config.writeText(json.encodeToString(defaultConfig))
+                restrictFilePermissions(Paths.config)
                 println("配置文件已生成于 ${Paths.config.absolute}")
                 println("请根据需要进行修改，修改完成后按 Enter 键继续...")
                 val _ = readlnOrNull()
+            } else {
+                restrictFilePermissions(Paths.config)
             }
 
             val element = json.parseToJsonElement(Paths.config.readText())
@@ -48,3 +52,4 @@ data class YogurtConfig(
         }
     }
 }
+

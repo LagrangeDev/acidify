@@ -11,8 +11,10 @@ import org.ntqqrev.milky.ApiGeneralResponse
 internal fun Route.apiLoginProtect() {
     val _ = install(createRouteScopedPlugin("ProtectNotLoggedIn") {
         onCall { call ->
-            val bot = this@apiLoginProtect.application.dependencies.resolve<Bot<*>>()
-            if (bot.client.connectionState.value !is ConnectionState.Online) {
+            val bot = runCatching {
+                this@apiLoginProtect.application.dependencies.resolve<Bot<*>>()
+            }.getOrNull()
+            if (bot == null || bot.client.connectionState.value !is ConnectionState.Online) {
                 call.respond(
                     ApiGeneralResponse(
                         status = "failed",
@@ -25,3 +27,4 @@ internal fun Route.apiLoginProtect() {
         }
     })
 }
+

@@ -75,9 +75,15 @@ internal class TransformUnknownSegmentListSerializer(private val elementSerializ
             out += try {
                 decoder.json.decodeFromJsonElement(elementSerializer, e)
             } catch (_: SerializationException) {
+                val segType = (e as? JsonObject)
+                    ?.get("type")
+                    ?.let { it as? JsonPrimitive }
+                    ?.contentOrNull
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: "unknown"
                 IncomingSegment.Text(
                     data = IncomingSegment.Text.Data(
-                        text = "[${e.jsonObject["type"]!!.jsonPrimitive.content}]"
+                        text = "[$segType]"
                     )
                 )
             }

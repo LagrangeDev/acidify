@@ -7,6 +7,8 @@ import org.ntqqrev.acidify.model.file.GroupFileEntry
 import org.ntqqrev.acidify.model.file.GroupFolderEntry
 import org.ntqqrev.milky.*
 
+private const val MAX_GROUP_FILE_PAGES: Int = 200
+
 internal val UploadPrivateFile = ApiEndpoint.UploadPrivateFile.define {
     val source = resolveUri(it.fileUri)
     val fileId = bot.getFriend(it.userId)?.uploadFile(
@@ -48,20 +50,35 @@ internal val GetGroupFileDownloadUrl = ApiEndpoint.GetGroupFileDownloadUrl.defin
 internal val GetGroupFiles = ApiEndpoint.GetGroupFiles.define {
     var isEnd = false
     var currentIndex = 0
+    var pageCount = 0
     val batchSize = 100
+    val seenFileIds = HashSet<String>()
+    val seenFolderIds = HashSet<String>()
     val allFiles = mutableListOf<GroupFileEntry>()
     val allFolders = mutableListOf<GroupFolderEntry>()
-    while (!isEnd) {
+    while (!isEnd && pageCount < MAX_GROUP_FILE_PAGES) {
         val resp = bot.client.files.listGroupFiles(
             groupUin = it.groupId,
             parentFolderId = it.parentFolderId,
             startIndex = currentIndex,
             limit = batchSize,
         )
-        allFiles += resp.files
-        allFolders += resp.folders
-        isEnd = resp.isEnd || (resp.files.isEmpty() && resp.folders.isEmpty())
-        currentIndex += batchSize
+        var addedInPage = 0
+        for (file in resp.files) {
+            if (seenFileIds.add(file.fileId)) {
+                allFiles += file
+                addedInPage++
+            }
+        }
+        for (folder in resp.folders) {
+            if (seenFolderIds.add(folder.folderId)) {
+                allFolders += folder
+                addedInPage++
+            }
+        }
+        isEnd = resp.isEnd || addedInPage == 0
+        currentIndex += (resp.files.size + resp.folders.size).coerceAtLeast(batchSize)
+        pageCount++
     }
     GetGroupFilesOutput(
         files = allFiles.map { file -> file.toMilkyEntity(it.groupId) },
@@ -103,3 +120,4 @@ internal val DeleteGroupFolder = ApiEndpoint.DeleteGroupFolder.define {
     bot.client.files.deleteGroupFolder(it.groupId, it.folderId)
     DeleteGroupFolderOutput()
 }
+

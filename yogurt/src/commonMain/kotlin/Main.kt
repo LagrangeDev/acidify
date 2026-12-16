@@ -7,11 +7,23 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.ntqqrev.yogurt.YogurtApp.config
 import org.ntqqrev.yogurt.YogurtApp.t
+import org.ntqqrev.yogurt.util.SecretInspector
 import org.ntqqrev.yogurt.util.isCausedByAddrInUse
 import kotlin.jvm.JvmName
 import kotlin.time.Duration.Companion.milliseconds
 
-fun main() {
+fun main(args: Array<String>) {
+    if ("--show-secrets" in args || "-S" in args) {
+        SecretInspector.printSecretsSummary(t, config, forceReveal = true)
+        return
+    }
+    if ("--help" in args || "-h" in args) {
+        t.println("用法: yogurt [选项]")
+        t.println("  --show-secrets, -S   明文打印当前配置文件中的密码、Token 及本地会话状态后退出")
+        t.println("  --help, -h           显示帮助信息")
+        return
+    }
+
     val server = YogurtApp.createServer()
     try {
         server.start(wait = false)
@@ -35,3 +47,4 @@ fun main() {
         throw e
     }
 }
+

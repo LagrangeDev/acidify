@@ -1,12 +1,17 @@
 package org.ntqqrev.acidify.milky.api
 
+import io.ktor.http.*
+import io.ktor.server.application.*
 import io.ktor.server.plugins.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import io.ktor.utils.io.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.io.Buffer
+import kotlinx.io.readByteArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
@@ -22,6 +27,39 @@ import org.ntqqrev.milky.milkyJsonModule
 import kotlin.time.DurationUnit
 import kotlin.time.measureTime
 
+private const val MAX_API_REQUEST_BODY_BYTES: Long = 64L * 1024 * 1024
+
+private class PayloadTooLargeException(message: String) : Exception(message)
+
+private suspend fun ApplicationCall.receiveBoundedJsonElement(maxBytes: Long): JsonElement {
+    val declaredLen = request.contentLength()
+    if (declaredLen != null && declaredLen > maxBytes) {
+        throw PayloadTooLargeException("Request body exceeds limit ($declaredLen > $maxBytes bytes)")
+    }
+    val buffer = Buffer()
+    var total = 0L
+    receiveChannel().asSource().use { source ->
+        while (true) {
+            val read = source.readAtMostTo(buffer, 8192L)
+            if (read == -1L) break
+            total += read
+            if (total > maxBytes) {
+                throw PayloadTooLargeException("Request body exceeds limit ($maxBytes bytes)")
+            }
+        }
+    }
+    val text = buffer.readByteArray().decodeToString()
+    return try {
+        if (text.isBlank()) {
+            milkyJsonModule.parseToJsonElement("{}")
+        } else {
+            milkyJsonModule.parseToJsonElement(text)
+        }
+    } catch (e: Exception) {
+        throw BadRequestException("Invalid JSON request body", e)
+    }
+}
+
 internal inline fun <reified T : Any, reified R : Any> ApiEndpoint<T, R>.define(
     noinline handler: suspend context(MediaSourceScope) MilkyContext.(T) -> R,
 ): MilkyApiHandler<T, R> = MilkyApiHandler(
@@ -36,7 +74,7 @@ private fun <T : Any, R : Any> Route.serve(handler: MilkyApiHandler<T, R>) {
     val _ = post(handler.path) {
         val logger = ctx.bot.client.createLogger("HttpModule")
         try {
-            val rawPayload = call.receive<JsonElement>()
+            val rawPayload = call.receiveBoundedJsonElement(MAX_API_REQUEST_BODY_BYTES)
             call.respond(
                 try {
                     var result: JsonElement
@@ -95,6 +133,16 @@ private fun <T : Any, R : Any> Route.serve(handler: MilkyApiHandler<T, R>) {
                         )
                     }
                 }
+            )
+        } catch (e: PayloadTooLargeException) {
+            logger.w { "${call.request.local.remoteAddress} 调用 API ${handler.path}（请求体过大：${e.message}）" }
+            call.respond(
+                HttpStatusCode.PayloadTooLarge,
+                ApiGeneralResponse(
+                    status = "failed",
+                    retcode = -413,
+                    message = e.message,
+                ),
             )
         } catch (e: BadRequestException) {
             logger.w { "${call.request.local.remoteAddress} 调用 API ${handler.path}（Bad Request）" }
@@ -200,3 +248,4 @@ internal fun Route.apiRoutes() {
         serve(it)
     }
 }
+

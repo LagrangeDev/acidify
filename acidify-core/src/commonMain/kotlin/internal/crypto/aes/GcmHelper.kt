@@ -211,22 +211,27 @@ internal object GcmHelper {
     class GCMContext {
         private val keySchedule = AesCore.KeySchedule()
         private val ghash = GHashMultiplier()
-        private val H = ByteArray(16)      // Hash subkey
-        private val J0 = ByteArray(16)     // Pre-counter block
-        private val counter = ByteArray(16) // Current counter
-        private val authTag = ByteArray(16) // Authentication accumulator
+        private val H = ByteArray(16)
+        private val J0 = ByteArray(16)
+        private val counter = ByteArray(16)
+        private val authTag = ByteArray(16)
+        private val aadBuffer = ByteArray(16)
+        private val ctGhashBuffer = ByteArray(16)
+        private val keystream = ByteArray(16)
+        private var aadBufPos = 0
+        private var ctGhashBufPos = 0
+        private var keystreamPos = 16
+        private var aadFinalized = false
         private var aadLen: Long = 0
         private var ctLen: Long = 0
         private var initialized = false
+        private var finalizedTag: ByteArray? = null
 
         fun init(key: ByteArray) {
             keySchedule.expandKey(key)
-
-            // Generate hash subkey H = E(K, 0^128)
             H.fill(0)
             AesCore.encryptBlock(H, 0, H, 0, keySchedule)
             ghash.setHashKey(H)
-
             initialized = true
         }
 
@@ -235,39 +240,92 @@ internal object GcmHelper {
 
             aadLen = 0
             ctLen = 0
+            aadBufPos = 0
+            ctGhashBufPos = 0
+            keystreamPos = 16
+            aadFinalized = false
             authTag.fill(0)
+            aadBuffer.fill(0)
+            ctGhashBuffer.fill(0)
+            keystream.fill(0)
+            finalizedTag = null
 
             if (iv.size == 12) {
-                // If IV is 96 bits, J0 = IV || 0^31 || 1
                 iv.copyInto(J0, 0, 0, 12)
                 J0[12] = 0
                 J0[13] = 0
                 J0[14] = 0
                 J0[15] = 1
             } else {
-                // Otherwise, J0 = GHASH(IV || 0^s || len(IV))
                 J0.fill(0)
                 ghash.ghash(J0, 0, iv, 0, iv.size)
-
-                // Append length block
                 val lenBlock = ByteArray(16)
                 val bitLen = iv.size.toLong() * 8
-                // Store length in big-endian format in the last 8 bytes
                 for (i in 7 downTo 0) {
                     lenBlock[15 - i] = (bitLen shr (i * 8)).toByte()
                 }
                 ghash.ghash(J0, 0, lenBlock, 0, 16)
             }
 
-            // Set initial counter
             J0.copyInto(counter, 0, 0, 16)
             incrementCounter(counter)
         }
 
+        private fun finalizeAadIfNeeded() {
+            if (!aadFinalized) {
+                if (aadBufPos > 0) {
+                    ghash.ghash(authTag, 0, aadBuffer, 0, aadBufPos)
+                    aadBufPos = 0
+                }
+                aadFinalized = true
+            }
+        }
+
+        private fun absorbCiphertextByte(b: Byte) {
+            ctGhashBuffer[ctGhashBufPos++] = b
+            if (ctGhashBufPos == 16) {
+                ghash.ghash(authTag, 0, ctGhashBuffer, 0, 16)
+                ctGhashBufPos = 0
+            }
+        }
+
+        private fun nextKeystreamByte(): Byte {
+            if (keystreamPos >= 16) {
+                AesCore.encryptBlock(counter, 0, keystream, 0, keySchedule)
+                incrementCounter(counter)
+                keystreamPos = 0
+            }
+            return keystream[keystreamPos++]
+        }
+
         fun updateAad(aad: ByteArray) {
             if (!initialized || aad.isEmpty()) return
+            check(!aadFinalized) { "Cannot update AAD after payload processing has started" }
+            check(finalizedTag == null) { "GCM context already finalized" }
 
-            ghash.ghash(authTag, 0, aad, 0, aad.size)
+            var offset = 0
+            var remaining = aad.size
+            if (aadBufPos > 0) {
+                val copyLen = minOf(remaining, 16 - aadBufPos)
+                aad.copyInto(aadBuffer, aadBufPos, offset, offset + copyLen)
+                aadBufPos += copyLen
+                offset += copyLen
+                remaining -= copyLen
+                if (aadBufPos == 16) {
+                    ghash.ghash(authTag, 0, aadBuffer, 0, 16)
+                    aadBufPos = 0
+                }
+            }
+            val fullBlocksLen = (remaining / 16) * 16
+            if (fullBlocksLen > 0) {
+                ghash.ghash(authTag, 0, aad, offset, fullBlocksLen)
+                offset += fullBlocksLen
+                remaining -= fullBlocksLen
+            }
+            if (remaining > 0) {
+                aad.copyInto(aadBuffer, 0, offset, offset + remaining)
+                aadBufPos = remaining
+            }
             aadLen += aad.size
         }
 
@@ -276,18 +334,17 @@ internal object GcmHelper {
             plaintextOffset: Int,
             ciphertext: ByteArray,
             ciphertextOffset: Int,
-            len: Int
+            len: Int,
         ) {
             if (!initialized || len == 0) return
+            check(finalizedTag == null) { "GCM context already finalized" }
+            finalizeAadIfNeeded()
 
-            // Encrypt using GCTR
-            gctr(plaintext, plaintextOffset, ciphertext, ciphertextOffset, len, counter, keySchedule)
-
-            // Update authentication tag with ciphertext
-            ghash.ghash(authTag, 0, ciphertext, ciphertextOffset, len)
-
-            // Update counter
-            incrementCounterBy(counter, 0, (len + 15) / 16)
+            for (i in 0 until len) {
+                val ctByte = plaintext[plaintextOffset + i] xor nextKeystreamByte()
+                ciphertext[ciphertextOffset + i] = ctByte
+                absorbCiphertextByte(ctByte)
+            }
             ctLen += len
         }
 
@@ -296,53 +353,59 @@ internal object GcmHelper {
             ciphertextOffset: Int,
             plaintext: ByteArray,
             plaintextOffset: Int,
-            len: Int
+            len: Int,
         ) {
             if (!initialized || len == 0) return
+            check(finalizedTag == null) { "GCM context already finalized" }
+            finalizeAadIfNeeded()
 
-            // Update authentication tag with ciphertext before decryption
-            ghash.ghash(authTag, 0, ciphertext, ciphertextOffset, len)
-
-            // Decrypt using GCTR
-            gctr(ciphertext, ciphertextOffset, plaintext, plaintextOffset, len, counter, keySchedule)
-
-            // Update counter
-            incrementCounterBy(counter, 0, (len + 15) / 16)
+            for (i in 0 until len) {
+                val ctByte = ciphertext[ciphertextOffset + i]
+                absorbCiphertextByte(ctByte)
+                plaintext[plaintextOffset + i] = ctByte xor nextKeystreamByte()
+            }
             ctLen += len
         }
 
         fun finish(tag: ByteArray, tagOffset: Int = 0) {
             if (!initialized) return
+            require(tagOffset >= 0 && tagOffset <= tag.size) { "Invalid tag offset" }
 
-            // Append length block [len(A)]64 || [len(C)]64
-            val lenBlock = ByteArray(16)
-            val aadBits = aadLen * 8
-            val ctBits = ctLen * 8
+            val finalTag = finalizedTag ?: run {
+                finalizeAadIfNeeded()
+                if (ctGhashBufPos > 0) {
+                    ghash.ghash(authTag, 0, ctGhashBuffer, 0, ctGhashBufPos)
+                    ctGhashBufPos = 0
+                }
 
-            // Store lengths in big-endian format
-            for (i in 7 downTo 0) {
-                lenBlock[7 - i] = (aadBits shr (i * 8)).toByte()
-                lenBlock[15 - i] = (ctBits shr (i * 8)).toByte()
+                val lenBlock = ByteArray(16)
+                val aadBits = aadLen * 8
+                val ctBits = ctLen * 8
+                for (i in 7 downTo 0) {
+                    lenBlock[7 - i] = (aadBits shr (i * 8)).toByte()
+                    lenBlock[15 - i] = (ctBits shr (i * 8)).toByte()
+                }
+                ghash.ghash(authTag, 0, lenBlock, 0, 16)
+
+                val computed = ByteArray(16)
+                gctr(authTag, 0, computed, 0, 16, J0, keySchedule)
+                finalizedTag = computed
+                computed
             }
 
-            ghash.ghash(authTag, 0, lenBlock, 0, 16)
-
-            // T = GCTR(J0, S)
-            val finalTag = ByteArray(16)
-            gctr(authTag, 0, finalTag, 0, 16, J0, keySchedule)
-
-            // Copy requested tag length
             val tagLen = minOf(tag.size - tagOffset, 16)
             finalTag.copyInto(tag, tagOffset, 0, tagLen)
         }
 
         fun verify(tag: ByteArray, tagOffset: Int = 0): Boolean {
+            if (!initialized) return false
+            val tagLen = tag.size - tagOffset
+            if (tagOffset < 0 || tagLen < 12 || tagLen > 16) return false
+
             val computedTag = ByteArray(16)
             finish(computedTag)
 
-            // Constant-time comparison
             var diff = 0
-            val tagLen = minOf(tag.size - tagOffset, 16)
             for (i in 0 until tagLen) {
                 diff = diff or (tag[tagOffset + i].toInt() xor computedTag[i].toInt())
             }
