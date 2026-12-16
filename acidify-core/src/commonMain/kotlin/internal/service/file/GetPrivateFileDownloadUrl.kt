@@ -7,7 +7,7 @@ import org.ntqqrev.acidify.internal.service.ServiceContext
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.pbEncode
 
-internal object GetPrivateFileDownloadUrl : OidbService<GetPrivateFileDownloadUrl.Req, String>(0xe37, 1200, true) {
+internal object GetPrivateFileDownloadUrl : OidbService<GetPrivateFileDownloadUrl.Req, String>(0xe37, 1200) {
     class Req(
         val fileUuid: String,
         val fileHash: String,
