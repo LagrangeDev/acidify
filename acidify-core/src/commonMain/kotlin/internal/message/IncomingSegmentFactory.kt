@@ -320,7 +320,7 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
             return IncomingSegment.Record(
                 fileId = index.fileUuid,
                 duration = info.time,
-            )
+            ).apply { fileInfo = info }
         }
     }
 

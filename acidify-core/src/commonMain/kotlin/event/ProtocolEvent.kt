@@ -33,6 +33,13 @@ public sealed interface ProtocolEvent {
         public val message: IncomingMessage,
     ) : ProtocolEvent
 
+    public data class VoiceTranscribed(
+        public val requestId: Long,
+        public val senderUin: Long,
+        public val fileId: String,
+        public val text: String,
+    ) : ProtocolEvent
+
     public data class FriendFileUploaded(
         public val senderUin: Long,
         public val senderUid: String,

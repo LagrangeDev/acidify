@@ -58,6 +58,8 @@ internal class EventEnricher(
                 // Handled by ReconnectSupervisor.
             }
 
+            is ProtocolEvent.VoiceTranscribed -> Unit // Consumed by MessageApi.transcribeVoice.
+
             is ProtocolEvent.SessionUpdated -> {
                 bot.emitEvent(BotEvent.SessionUpdated(event.session))
             }

@@ -1,6 +1,12 @@
 package org.ntqqrev.acidify.api
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.withTimeout
 import org.ntqqrev.acidify.AcidifyClient
+import org.ntqqrev.acidify.event.ProtocolEvent
 import org.ntqqrev.acidify.internal.message.MessageBuildingContext
 import org.ntqqrev.acidify.internal.message.MessageParser
 import org.ntqqrev.acidify.internal.message.parseForwardedMessage
@@ -15,10 +21,12 @@ import org.ntqqrev.acidify.internal.service.message.RecvLongMsg
 import org.ntqqrev.acidify.internal.service.message.ReportMessageRead
 import org.ntqqrev.acidify.internal.service.message.SendFriendMessage
 import org.ntqqrev.acidify.internal.service.message.SendGroupMessage
+import org.ntqqrev.acidify.internal.service.message.TranscribeVoice
 import org.ntqqrev.acidify.model.Peer
 import org.ntqqrev.acidify.model.message.ForwardedMessage
 import org.ntqqrev.acidify.model.message.HistoryMessages
 import org.ntqqrev.acidify.model.message.IncomingMessage
+import org.ntqqrev.acidify.model.message.IncomingSegment
 import org.ntqqrev.acidify.model.message.InlineKeyboardClickResult
 import org.ntqqrev.acidify.model.message.MessageRecallReceipt
 import org.ntqqrev.acidify.model.message.MessageScene
@@ -212,6 +220,32 @@ public class MessageApi internal constructor(
         } ?: return null
 
         return MessageParser.parseIncoming(client, raw)
+    }
+
+    /** Recognizes a single recording using its original QQ message and media metadata. */
+    public suspend fun transcribeVoice(peer: Peer, sequence: Long): String = withTimeout(30_000L) {
+        val message = fetchMessage(peer, sequence) ?: throw NoSuchElementException("Voice message not found")
+        val record = message.segments.filterIsInstance<IncomingSegment.Record>().single()
+        require(message.senderUin > 0 && message.peerUin > 0 && record.fileId.isNotBlank())
+        // QQ echoes the recording's random field, which can be absent from history.
+        val id = (message.random and Int.MAX_VALUE).takeIf { it != 0 } ?: Random.nextInt(1, Int.MAX_VALUE)
+        val service = if (message.peer is Peer.Group) TranscribeVoice.Group else TranscribeVoice.Friend
+        // Subscribe before sending: a push may arrive before the empty synchronous reply.
+        val pushed = async(start = CoroutineStart.UNDISPATCHED) {
+            client.events.mapNotNull { event ->
+                check(event !is ProtocolEvent.Disconnected) { "Disconnected during voice transcription" }
+                event as? ProtocolEvent.VoiceTranscribed
+            }.first {
+                it.requestId == id.toLong() && it.text.isNotBlank() &&
+                    (it.senderUin == 0L || it.senderUin == message.senderUin) &&
+                    (it.fileId.isEmpty() || it.fileId == record.fileId)
+            }.text
+        }
+        try {
+            client.callService(service, TranscribeVoice.Req(message, record, id)).ifBlank { pushed.await() }
+        } finally {
+            pushed.cancel()
+        }
     }
 
     public suspend fun fetchFriendLatestSequence(friendUin: Long): Long {
