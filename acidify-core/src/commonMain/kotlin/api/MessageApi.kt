@@ -15,16 +15,19 @@ import org.ntqqrev.acidify.internal.service.message.RecvLongMsg
 import org.ntqqrev.acidify.internal.service.message.ReportMessageRead
 import org.ntqqrev.acidify.internal.service.message.SendFriendMessage
 import org.ntqqrev.acidify.internal.service.message.SendGroupMessage
+import org.ntqqrev.acidify.internal.service.message.TranscribeVoice
 import org.ntqqrev.acidify.model.Peer
 import org.ntqqrev.acidify.model.message.ForwardedMessage
 import org.ntqqrev.acidify.model.message.HistoryMessages
 import org.ntqqrev.acidify.model.message.IncomingMessage
+import org.ntqqrev.acidify.model.message.IncomingSegment
 import org.ntqqrev.acidify.model.message.InlineKeyboardClickResult
 import org.ntqqrev.acidify.model.message.MessageRecallReceipt
 import org.ntqqrev.acidify.model.message.MessageScene
 import org.ntqqrev.acidify.model.message.OutgoingSegment
 import org.ntqqrev.acidify.model.message.SendMessageOptions
 import org.ntqqrev.acidify.model.message.SendMessageResult
+import org.ntqqrev.acidify.model.message.VoiceTranscriptionRequestResult
 import kotlin.random.Random
 
 public class MessageApi internal constructor(
@@ -212,6 +215,54 @@ public class MessageApi internal constructor(
         } ?: return null
 
         return MessageParser.parseIncoming(client, raw)
+    }
+
+    /**
+     * Submits a voice-to-text transcription request for a friend or group message containing a
+     * single recording.
+     *
+     * This call does not wait for the asynchronous server push. If the server returns a transcript
+     * immediately (for example from cache), [VoiceTranscriptionRequestResult.text] is populated;
+     * otherwise the transcript is delivered via [org.ntqqrev.acidify.event.ProtocolEvent.VoiceTranscribed].
+     *
+     * @param peer Target friend or group peer.
+     * @param sequence Message sequence number.
+     * @param requestId Optional positive correlation ID echoed back in
+     *   [org.ntqqrev.acidify.event.ProtocolEvent.VoiceTranscribed.requestId]. Supplying one up
+     *   front avoids races where the push arrives before this call returns.
+     */
+    public suspend fun requestVoiceTranscription(
+        peer: Peer,
+        sequence: Long,
+        requestId: Long? = null,
+    ): VoiceTranscriptionRequestResult {
+        if (requestId != null) {
+            require(requestId > 0L) { "requestId must be positive" }
+        }
+        val message = fetchMessage(peer, sequence)
+            ?: throw NoSuchElementException("Voice message not found")
+        val record = message.segments.filterIsInstance<IncomingSegment.Record>().single()
+        require(message.senderUin > 0L && message.peerUin > 0L && record.fileId.isNotBlank()) {
+            "Invalid voice message metadata"
+        }
+        // QQ echoes the recording's random field, which can be absent from history.
+        val resolvedRequestId = requestId
+            ?: (message.random and Int.MAX_VALUE).takeIf { it != 0 }?.toLong()
+            ?: Random.nextInt(1, Int.MAX_VALUE).toLong()
+        val service = when (message.peer) {
+            is Peer.Group -> TranscribeVoice.Group
+            is Peer.Friend -> TranscribeVoice.Friend
+            is Peer.Temp -> throw IllegalArgumentException("Unsupported message scene: TEMP")
+        }
+        val text = client.callService(
+            service,
+            TranscribeVoice.Req(message, record, resolvedRequestId),
+        ).takeIf { it.isNotBlank() }
+        return VoiceTranscriptionRequestResult(
+            requestId = resolvedRequestId,
+            fileId = record.fileId,
+            text = text,
+        )
     }
 
     public suspend fun fetchFriendLatestSequence(friendUin: Long): Long {

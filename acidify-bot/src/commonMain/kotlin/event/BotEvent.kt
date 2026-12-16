@@ -36,6 +36,13 @@ public sealed interface BotEvent {
         public val message: IncomingMessage,
     ) : BotEvent
 
+    public data class VoiceTranscribed(
+        public val requestId: Long,
+        public val senderUin: Long,
+        public val fileId: String,
+        public val text: String,
+    ) : BotEvent
+
     public data class MessageRecall(
         public val peer: Peer,
         public val sequence: Long,

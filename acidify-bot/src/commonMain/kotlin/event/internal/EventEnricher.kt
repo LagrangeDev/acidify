@@ -82,6 +82,17 @@ internal class EventEnricher(
                 bot.emitEvent(BotEvent.MessageReceive(msg))
             }
 
+            is ProtocolEvent.VoiceTranscribed -> {
+                bot.emitEvent(
+                    BotEvent.VoiceTranscribed(
+                        requestId = event.requestId,
+                        senderUin = event.senderUin,
+                        fileId = event.fileId,
+                        text = event.text,
+                    ),
+                )
+            }
+
             is ProtocolEvent.MessageRecalled -> {
                 val peer = resolveFriendPeer(event.peer)
                 val senderUin = event.senderUin ?: resolveUinOrZero(event.senderUid)

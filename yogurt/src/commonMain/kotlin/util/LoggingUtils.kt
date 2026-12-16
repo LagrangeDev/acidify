@@ -150,6 +150,11 @@ fun Application.configureEventLogging() = launch {
                 logger.d { "$prefix $content" }
             }
 
+            is BotEvent.VoiceTranscribed -> {
+                val text = event.text.joinToSingleLine().shorten(50)
+                logger.d { "语音转文字完成 (requestId=${event.requestId}, sender=${event.senderUin}, fileId=${event.fileId}): $text" }
+            }
+
             is BotEvent.MessageRecall -> {
                 val b = StringBuilder()
                 when (val peer = event.peer) {

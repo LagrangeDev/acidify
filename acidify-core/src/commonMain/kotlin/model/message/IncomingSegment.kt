@@ -1,5 +1,7 @@
 package org.ntqqrev.acidify.model.message
 
+import org.ntqqrev.acidify.internal.proto.message.media.FileInfo
+
 /**
  * Segment inside a received message.
  */
@@ -79,6 +81,8 @@ public sealed interface IncomingSegment {
         public val fileId: String,
         public val duration: Int,
     ) : IncomingSegment {
+        internal var fileInfo: FileInfo? = null
+
         override fun toString(): String = "[语音 ${duration}s]"
     }
 

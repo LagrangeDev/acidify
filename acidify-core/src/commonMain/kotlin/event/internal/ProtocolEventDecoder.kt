@@ -18,6 +18,7 @@ import org.ntqqrev.acidify.internal.message.MessageParser
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 import org.ntqqrev.acidify.internal.proto.message.PushMsg
 import org.ntqqrev.acidify.internal.proto.message.RoutingHead
+import org.ntqqrev.acidify.internal.proto.message.action.PttTransPush
 import org.ntqqrev.acidify.internal.proto.message.extra.ExtSnsFlagChange
 import org.ntqqrev.acidify.internal.proto.message.extra.FriendReadNotify
 import org.ntqqrev.acidify.internal.proto.message.extra.FriendRecall
@@ -107,6 +108,7 @@ internal object ProtocolEventDecoder {
             0x210 -> when (contentHead.subType) {
                 8 -> parseFriendReadNotify(client, msgContent)
                 35 -> parseFriendRequest(client, routingHead, msgContent)
+                61 -> parseVoiceTranscribed(msgContent)
                 290 -> parseFriendNudge(client, routingHead, msgContent)
                 138, 139 -> parseFriendRecall(client, contentHead.subType, msgContent)
                 39 -> parseExtSnsFlagChange(client, msgContent)
@@ -406,6 +408,18 @@ internal object ProtocolEventDecoder {
                 comment = body.message,
                 via = via,
             )
+        )
+    }
+
+    private fun parseVoiceTranscribed(msgContent: ByteArray): List<ProtocolEvent> {
+        val item = msgContent.pbDecode<PttTransPush>().item ?: return emptyList()
+        return listOf(
+            ProtocolEvent.VoiceTranscribed(
+                requestId = item.msgId,
+                senderUin = item.senderUin,
+                fileId = item.uuid,
+                text = item.text,
+            ),
         )
     }
 
