@@ -385,7 +385,7 @@ internal class HighwayContext(
                     uploadBlock(block, offset)
                     val uploaded = offset + blockSize.toLong()
                     val progress = uploaded * 100L / dataSize
-                    logger.d { "Highway upload progress: $progress%" }
+                    logger.v { "Highway upload progress: $progress%" }
                     if (onProgress != null) {
                         onProgress(uploaded, dataSize)
                     }

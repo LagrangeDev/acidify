@@ -201,7 +201,7 @@ internal class SliceUploadContext(
                 completedBytes.coerceAtMost(size)
             }
             val pct = progressSnapshot * 100L / size
-            logger.d { "SliceUpload progress: $pct% ($progressSnapshot/$size)" }
+            logger.v { "SliceUpload progress: $pct% ($progressSnapshot/$size)" }
             onProgress?.invoke(progressSnapshot, size)
         }
 
@@ -405,12 +405,12 @@ internal class SliceUploadContext(
             HttpStatusCode.NoContent.value,
             HttpStatusCode.ResetContent.value,
             -> {
-                logger.d { "SliceUpload chunk [$start..$end] completed with HTTP $statusCode" }
+                logger.v { "SliceUpload chunk [$start..$end] completed with HTTP $statusCode" }
                 return ParsedSliceOutcome()
             }
 
             HttpStatusCode.NotModified.value -> {
-                logger.d { "SliceUpload chunk [$start..$end] already present on server (HTTP 304)" }
+                logger.v { "SliceUpload chunk [$start..$end] already present on server (HTTP 304)" }
                 return ParsedSliceOutcome()
             }
 
@@ -419,7 +419,7 @@ internal class SliceUploadContext(
             -> {
                 if (responseBytes.isEmpty()) {
                     if (statusCode == HttpStatusCode.PartialContent.value) {
-                        logger.d { "SliceUpload chunk [$start..$end] resume ack (HTTP 206, empty body)" }
+                        logger.v { "SliceUpload chunk [$start..$end] resume ack (HTTP 206, empty body)" }
                         return ParsedSliceOutcome()
                     }
                     logger.e { "SliceUpload chunk [$start..$end] returned HTTP 200 with empty body" }
