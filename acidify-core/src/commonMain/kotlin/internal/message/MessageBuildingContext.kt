@@ -34,6 +34,9 @@ import org.ntqqrev.acidify.internal.proto.message.extra.QBigFaceExtra
 import org.ntqqrev.acidify.internal.proto.message.extra.QSmallFaceExtra
 import org.ntqqrev.acidify.internal.proto.message.extra.SourceMsgResvAttr
 import org.ntqqrev.acidify.internal.proto.message.extra.TextResvAttr
+import org.ntqqrev.acidify.internal.proto.message.media.FileId
+import org.ntqqrev.acidify.internal.proto.message.media.MsgInfo
+import org.ntqqrev.acidify.internal.proto.message.media.UploadResp
 import org.ntqqrev.acidify.internal.service.message.FetchFriendMessages
 import org.ntqqrev.acidify.internal.service.message.FetchGroupMessages
 import org.ntqqrev.acidify.internal.service.message.RichMediaUpload
@@ -41,9 +44,12 @@ import org.ntqqrev.acidify.internal.service.message.SendLongMsg
 import org.ntqqrev.acidify.internal.service.system.FetchFaceDetail
 import org.ntqqrev.acidify.internal.service.system.FetchUserInfo
 import org.ntqqrev.acidify.internal.util.MediaSourceMetadata
+import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.pbEncode
 import org.ntqqrev.acidify.model.message.MessageScene
 import org.ntqqrev.acidify.model.message.OutgoingSegment
+import org.ntqqrev.acidify.spi.MediaSource
+import kotlin.io.encoding.Base64
 import kotlin.random.Random
 
 internal class MessageBuildingContext(
@@ -129,6 +135,57 @@ internal class MessageBuildingContext(
         }
 
         else -> segmentCallback ?: contextCallback
+    }
+
+    private fun resolveSliceUploadAppId(
+        uploadResp: UploadResp,
+        subFileType: Int,
+        fallbackAppId: Int,
+    ): Int {
+        if (uploadResp.msgInfoBuf.isEmpty()) return fallbackAppId
+        return runCatching {
+            val msgInfo = uploadResp.msgInfoBuf.pbDecode<MsgInfo>()
+            val body = msgInfo.msgInfoBody.firstOrNull { it.index.subType == subFileType }
+                ?: if (subFileType == 0) msgInfo.msgInfoBody.firstOrNull() else null
+            val index = body?.index ?: return@runCatching fallbackAppId
+            if (index.appId > 0) return@runCatching index.appId
+            if (index.fileUuid.isNotEmpty()) {
+                val remainder = index.fileUuid.length % 4
+                val paddedLen = if (remainder == 0) index.fileUuid.length else index.fileUuid.length + (4 - remainder)
+                val normalized = index.fileUuid
+                    .replace('-', '+')
+                    .replace('_', '/')
+                    .padEnd(paddedLen, '=')
+                val decoded = Base64.decode(normalized).pbDecode<FileId>()
+                if (decoded.appId > 0) return@runCatching decoded.appId
+            }
+            fallbackAppId
+        }.getOrDefault(fallbackAppId)
+    }
+
+    private suspend fun uploadRichMediaWithFallback(
+        label: String,
+        uKey: String,
+        appId: Int,
+        source: MediaSource,
+        size: Long,
+        onProgress: ((Long, Long) -> Unit)? = null,
+        highwayFallback: suspend () -> Unit,
+    ) {
+        try {
+            client.sliceUpload.uploadFile(
+                uKey = uKey,
+                appId = appId,
+                source = source,
+                size = size,
+                onProgress = onProgress,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.w(e) { "$label SliceUpload failed (appId=$appId), falling back to Highway BDH upload" }
+            highwayFallback()
+        }
     }
 
     private fun OutgoingSegment.Text.build() = addAsync {
@@ -372,16 +429,32 @@ internal class MessageBuildingContext(
             }
 
             if (uploadResp.uKey.isNotEmpty()) {
-                client.highway.uploadImage(
-                    imageSource = raw,
-                    imageSize = metadata.size,
-                    imageMd5 = metadata.md5,
-                    imageSha1 = metadata.sha1,
+                val appId = resolveSliceUploadAppId(
                     uploadResp = uploadResp,
-                    messageScene = scene,
+                    subFileType = 0,
+                    fallbackAppId = if (scene == MessageScene.FRIEND) 1406 else 1407,
                 )
+                uploadRichMediaWithFallback(
+                    label = "Image",
+                    uKey = uploadResp.uKey,
+                    appId = appId,
+                    source = raw,
+                    size = metadata.size,
+                    onProgress = onProgress,
+                ) {
+                    client.highway.uploadImage(
+                        imageSource = raw,
+                        imageSize = metadata.size,
+                        imageMd5 = metadata.md5,
+                        imageSha1 = metadata.sha1,
+                        uploadResp = uploadResp,
+                        messageScene = scene,
+                        onProgress = onProgress,
+                    )
+                }
             } else {
                 logger.d { "Image uKey is empty; server already has this asset, skipping upload" }
+                onProgress?.invoke(metadata.size, metadata.size)
             }
 
             val msgInfoBuf = uploadResp.msgInfoBuf
@@ -441,16 +514,32 @@ internal class MessageBuildingContext(
             }
 
             if (uploadResp.uKey.isNotEmpty()) {
-                client.highway.uploadRecord(
-                    recordSource = rawSilk,
-                    recordSize = metadata.size,
-                    recordMd5 = metadata.md5,
-                    recordSha1 = metadata.sha1,
+                val appId = resolveSliceUploadAppId(
                     uploadResp = uploadResp,
-                    messageScene = scene,
+                    subFileType = 0,
+                    fallbackAppId = if (scene == MessageScene.FRIEND) 1402 else 1403,
                 )
+                uploadRichMediaWithFallback(
+                    label = "Record",
+                    uKey = uploadResp.uKey,
+                    appId = appId,
+                    source = rawSilk,
+                    size = metadata.size,
+                    onProgress = onProgress,
+                ) {
+                    client.highway.uploadRecord(
+                        recordSource = rawSilk,
+                        recordSize = metadata.size,
+                        recordMd5 = metadata.md5,
+                        recordSha1 = metadata.sha1,
+                        uploadResp = uploadResp,
+                        messageScene = scene,
+                        onProgress = onProgress,
+                    )
+                }
             } else {
                 logger.d { "Record uKey is empty; server already has this asset, skipping upload" }
+                onProgress?.invoke(metadata.size, metadata.size)
             }
 
             val msgInfoBuf = uploadResp.msgInfoBuf
@@ -520,15 +609,28 @@ internal class MessageBuildingContext(
             }
 
             if (uploadResp.uKey.isNotEmpty()) {
-                val success = client.flashTransfer.uploadFile(
+                val videoAppId = resolveSliceUploadAppId(
+                    uploadResp = uploadResp,
+                    subFileType = 0,
+                    fallbackAppId = if (scene == MessageScene.FRIEND) 1413 else 1415,
+                )
+                uploadRichMediaWithFallback(
+                    label = "Video",
                     uKey = uploadResp.uKey,
-                    appId = if (scene == MessageScene.FRIEND) 1413 else 1415,
+                    appId = videoAppId,
                     source = raw,
                     size = videoMetadata.size,
                     onProgress = progressCallback,
-                )
-                if (!success) {
-                    throw IllegalStateException("Video file upload failed")
+                ) {
+                    client.highway.uploadVideo(
+                        videoSource = raw,
+                        videoSize = videoMetadata.size,
+                        videoMd5 = videoMetadata.md5,
+                        videoSha1 = videoMetadata.sha1,
+                        uploadResp = uploadResp,
+                        messageScene = scene,
+                        onProgress = progressCallback,
+                    )
                 }
             } else {
                 logger.d { "Video uKey is empty; server already has this asset, skipping upload" }
@@ -537,15 +639,29 @@ internal class MessageBuildingContext(
                 }
             }
 
-            if (uploadResp.subFileInfos.firstOrNull()?.uKey?.isNotEmpty() == true) {
-                client.highway.uploadVideoThumbnail(
-                    thumbnailSource = thumb,
-                    thumbnailSize = thumbMetadata.size,
-                    thumbnailMd5 = thumbMetadata.md5,
-                    thumbnailSha1 = thumbMetadata.sha1,
+            val thumbUKey = uploadResp.subFileInfos.firstOrNull()?.uKey.orEmpty()
+            if (thumbUKey.isNotEmpty()) {
+                val thumbAppId = resolveSliceUploadAppId(
                     uploadResp = uploadResp,
-                    messageScene = scene,
+                    subFileType = 100,
+                    fallbackAppId = if (scene == MessageScene.FRIEND) 1414 else 1416,
                 )
+                uploadRichMediaWithFallback(
+                    label = "Video thumbnail",
+                    uKey = thumbUKey,
+                    appId = thumbAppId,
+                    source = thumb,
+                    size = thumbMetadata.size,
+                ) {
+                    client.highway.uploadVideoThumbnail(
+                        thumbnailSource = thumb,
+                        thumbnailSize = thumbMetadata.size,
+                        thumbnailMd5 = thumbMetadata.md5,
+                        thumbnailSha1 = thumbMetadata.sha1,
+                        uploadResp = uploadResp,
+                        messageScene = scene,
+                    )
+                }
             } else {
                 logger.d { "Video thumbnail uKey is empty; server already has this asset, skipping upload" }
             }

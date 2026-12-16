@@ -117,6 +117,7 @@ internal class HighwayContext(
         imageSha1: ByteArray,
         uploadResp: UploadResp,
         messageScene: MessageScene,
+        onProgress: ((Long, Long) -> Unit)? = null,
     ) {
         val cmd = if (messageScene == MessageScene.FRIEND) 1003 else 1004
         upload(
@@ -125,6 +126,7 @@ internal class HighwayContext(
             dataSize = imageSize,
             md5 = imageMd5,
             extendInfo = buildExtendInfo(uploadResp, imageSha1),
+            onProgress = onProgress,
         )
     }
 
@@ -135,6 +137,7 @@ internal class HighwayContext(
         recordSha1: ByteArray,
         uploadResp: UploadResp,
         messageScene: MessageScene,
+        onProgress: ((Long, Long) -> Unit)? = null,
     ) {
         upload(
             cmd = if (messageScene == MessageScene.FRIEND) 1007 else 1008,
@@ -142,6 +145,7 @@ internal class HighwayContext(
             dataSize = recordSize,
             md5 = recordMd5,
             extendInfo = buildExtendInfo(uploadResp, recordSha1),
+            onProgress = onProgress,
         )
     }
 
@@ -152,6 +156,7 @@ internal class HighwayContext(
         videoSha1: ByteArray,
         uploadResp: UploadResp,
         messageScene: MessageScene,
+        onProgress: ((Long, Long) -> Unit)? = null,
     ) {
         upload(
             cmd = if (messageScene == MessageScene.FRIEND) 1001 else 1005,
@@ -159,6 +164,7 @@ internal class HighwayContext(
             dataSize = videoSize,
             md5 = videoMd5,
             extendInfo = buildExtendInfo(uploadResp, videoSha1),
+            onProgress = onProgress,
         )
     }
 
@@ -169,6 +175,7 @@ internal class HighwayContext(
         thumbnailSha1: ByteArray,
         uploadResp: UploadResp,
         messageScene: MessageScene,
+        onProgress: ((Long, Long) -> Unit)? = null,
     ) {
         upload(
             cmd = if (messageScene == MessageScene.FRIEND) 1002 else 1006,
@@ -176,6 +183,7 @@ internal class HighwayContext(
             dataSize = thumbnailSize,
             md5 = thumbnailMd5,
             extendInfo = buildExtendInfo(uploadResp, thumbnailSha1, subFileInfoIdx = 0),
+            onProgress = onProgress,
         )
     }
 

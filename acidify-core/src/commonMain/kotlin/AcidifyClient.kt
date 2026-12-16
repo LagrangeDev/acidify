@@ -92,7 +92,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
 
     internal val ticket: TicketContext = TicketContext(this)
     internal val highway: HighwayContext = HighwayContext(this)
-    internal val flashTransfer: FlashTransferContext = FlashTransferContext(this)
+    internal val sliceUpload: SliceUploadContext = SliceUploadContext(this)
     internal val infoSync: InfoSyncContext = InfoSyncContext(this)
 
     @OptIn(UnsafeAcidifyApi::class)
