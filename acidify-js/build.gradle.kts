@@ -18,6 +18,7 @@ kotlin {
         compilerOptions {
             freeCompilerArgs.add("-Xes-long-as-bigint")
             freeCompilerArgs.add("-Xenable-implementing-interfaces-from-typescript")
+            freeCompilerArgs.add("-Xir-minimized-member-names=false")
         }
     }
 
