@@ -273,7 +273,9 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
                 },
                 senderUin = senderUin,
                 senderName = reply.srcMsg?.let {
-                    runCatching { it.pbDecode<CommonMessage>() }.getOrNull()?.routingHead?.group?.groupCard
+                    val head = runCatching { it.pbDecode<CommonMessage>() }.getOrNull()?.routingHead
+                    head?.group?.groupCard?.takeIf { name -> name.isNotEmpty() }
+                        ?: head?.commonC2C?.name?.takeIf { name -> name.isNotEmpty() }
                 },
                 timestamp = reply.time,
                 segments = buildSegments(

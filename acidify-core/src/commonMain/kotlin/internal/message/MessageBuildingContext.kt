@@ -62,6 +62,7 @@ internal class MessageBuildingContext(
     private val uploadSemaphore: Semaphore = Semaphore(4),
     private val onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
     private val forwardAvatarCache: ForwardAvatarCache = ForwardAvatarCache(),
+    private val forwardSourceGroupUin: Long? = null,
 ) {
     var rootForwardResId: String? = null
         private set
@@ -288,10 +289,121 @@ internal class MessageBuildingContext(
         }
     }
 
+    private suspend fun buildForwardReplyElem(
+        sequence: Long,
+        quote: OutgoingSegment.Reply.Quote,
+    ): Elem {
+        val quoteSegments = quote.segments.mapNotNull { seg ->
+            when (seg) {
+                is OutgoingSegment.Reply -> null
+                is OutgoingSegment.Forward -> OutgoingSegment.Text(seg.prompt.ifEmpty { "[聊天记录]" })
+                else -> seg
+            }
+        }
+        val quotedElems = if (quoteSegments.isEmpty()) {
+            emptyList()
+        } else {
+            MessageBuildingContext(
+                client = client,
+                scene = scene,
+                peerUin = peerUin,
+                peerUid = peerUid,
+                segments = quoteSegments,
+                nestedForwardCollector = nestedForwardCollector,
+                uploadSemaphore = uploadSemaphore,
+                onProgress = onProgress,
+                forwardAvatarCache = forwardAvatarCache,
+                forwardSourceGroupUin = forwardSourceGroupUin,
+            ).build()
+        }
+
+        val senderUin = quote.senderUin.coerceAtLeast(0L)
+        val quotedSenderUid = when {
+            !quote.senderUid.isNullOrEmpty() -> quote.senderUid
+            senderUin == client.uin && client.session.uid.isNotEmpty() -> client.uid
+            senderUin > 0L -> try {
+                client.config.identityResolver.resolveUid(
+                    uin = senderUin,
+                    groupHint = forwardSourceGroupUin ?: if (scene == MessageScene.GROUP) peerUin else null,
+                ).orEmpty()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ""
+            }
+
+            else -> ""
+        }
+
+        val normalizedSeq = sequence.coerceAtLeast(0L)
+        val normalizedTime = quote.timestamp.coerceAtLeast(0L)
+        val friendSequence = if (scene == MessageScene.FRIEND) normalizedSeq else 0L
+        val pbReserve = if (quotedSenderUid.isNotEmpty() || friendSequence > 0L) {
+            SourceMsg.PbReserve(
+                senderUid = quotedSenderUid,
+                friendSequence = friendSequence,
+            ).pbEncode()
+        } else {
+            byteArrayOf()
+        }
+
+        val senderName = quote.senderName?.takeIf { it.isNotEmpty() }
+        val embeddedSrcMsg = senderName?.let { name ->
+            CommonMessage(
+                routingHead = RoutingHead(
+                    fromUin = senderUin,
+                    fromUid = quotedSenderUid,
+                    commonC2C = if (scene == MessageScene.FRIEND) {
+                        RoutingHead.CommonC2C(name = name)
+                    } else {
+                        null
+                    },
+                    group = if (scene == MessageScene.GROUP) {
+                        RoutingHead.CommonGroup(
+                            groupCode = peerUin,
+                            groupCard = name,
+                            groupCardType = 2,
+                        )
+                    } else {
+                        null
+                    },
+                ),
+                contentHead = ContentHead(
+                    type = when (scene) {
+                        MessageScene.FRIEND -> 166
+                        MessageScene.GROUP -> 82
+                        MessageScene.TEMP -> 141
+                    },
+                    sequence = normalizedSeq,
+                    time = normalizedTime,
+                    clientSequence = normalizedSeq,
+                ),
+            ).pbEncode()
+        }
+
+        return Elem(
+            srcMsg = SourceMsg(
+                origSeqs = if (normalizedSeq > 0L) listOf(normalizedSeq) else emptyList(),
+                senderUin = senderUin,
+                time = normalizedTime,
+                flag = 0,
+                elems = quotedElems,
+                pbReserve = pbReserve,
+                srcMsg = embeddedSrcMsg,
+            )
+        )
+    }
+
     private fun OutgoingSegment.Reply.build() = addMultipleAsync {
         if (nestedForwardCollector != null) {
-            logger.w { "Nested forward does not support quoting original message sequence; ignoring Reply(seq=$sequence)" }
-            return@addMultipleAsync emptyList()
+            val quoteSnapshot = quote
+            if (quoteSnapshot == null) {
+                logger.w {
+                    "Nested forward does not support quoting original message sequence without a quote snapshot; ignoring Reply(seq=$sequence)"
+                }
+                return@addMultipleAsync emptyList()
+            }
+            return@addMultipleAsync listOf(buildForwardReplyElem(sequence, quoteSnapshot))
         }
         val rawReplied = when (scene) {
             MessageScene.FRIEND -> client.callService(
@@ -831,9 +943,10 @@ internal class MessageBuildingContext(
                     uploadSemaphore = ctx.uploadSemaphore,
                     onProgress = ctx.onProgress,
                     forwardAvatarCache = ctx.forwardAvatarCache,
+                    forwardSourceGroupUin = sourceGroupUin,
                 )
                 val subElems = subCtx.build()
-                val fakeSequence = Random.nextInt(1000000, 9999999).toLong()
+                val nodeSequence = sequence?.takeIf { it > 0L } ?: Random.nextInt(1000000, 9999999).toLong()
                 val explicitAvatarUrl = avatarUrl?.takeIf { it.isNotEmpty() }
                 val fromUid = when {
                     !senderUid.isNullOrEmpty() -> senderUid
@@ -902,10 +1015,10 @@ internal class MessageBuildingContext(
                             MessageScene.TEMP -> 141
                         },
                         random = Random.nextInt(1, Int.MAX_VALUE),
-                        sequence = fakeSequence,
+                        sequence = nodeSequence,
                         time = timestamp,
                         pkgNum = 1,
-                        clientSequence = fakeSequence,
+                        clientSequence = nodeSequence,
                         msgUid = Random.nextLong(1000000000000, 9999999999999),
                         forwardExt = forwardExt,
                     ),

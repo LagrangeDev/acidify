@@ -94,6 +94,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
     internal val highway: HighwayContext = HighwayContext(this)
     internal val sliceUpload: SliceUploadContext = SliceUploadContext(this)
     internal val infoSync: InfoSyncContext = InfoSyncContext(this)
+    internal val weiyunCollector: WeiyunCollectorTransport = WeiyunCollectorTransport(this)
 
     @OptIn(UnsafeAcidifyApi::class)
     private val rawPacketsMut = MutableSharedFlow<RawSsoPacket>(
@@ -188,6 +189,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
     public val faces: FaceApi = FaceApi(this)
     public val web: WebApi = WebApi(this)
     public val qzone: QzoneApi = QzoneApi(this)
+    public val collections: CollectionApi = CollectionApi(this)
 
     public val uin: Long
         get() = session.uin.takeIf { it != 0L } ?: error("Client is not authenticated")

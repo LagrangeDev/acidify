@@ -36,6 +36,27 @@ public class OutgoingMessageBuilder {
         segmentsMut += OutgoingSegment.Reply(sequence)
     }
 
+    public fun reply(
+        sequence: Long,
+        senderUin: Long = 0L,
+        senderName: String? = null,
+        senderUid: String? = null,
+        timestamp: Long = 0L,
+        block: OutgoingMessageBuilder.() -> Unit,
+    ) {
+        val builder = OutgoingMessageBuilder().apply(block)
+        segmentsMut += OutgoingSegment.Reply(
+            sequence = sequence,
+            quote = OutgoingSegment.Reply.Quote(
+                senderUin = senderUin,
+                senderName = senderName,
+                senderUid = senderUid,
+                timestamp = timestamp,
+                segments = builder.segments,
+            ),
+        )
+    }
+
     public fun image(
         source: MediaSource,
         format: ImageFormat,

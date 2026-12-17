@@ -25,6 +25,7 @@ public class ForwardBlockBuilder {
         senderUid: String? = null,
         avatarUrl: String? = null,
         sourceGroupUin: Long? = null,
+        sequence: Long? = null,
         block: OutgoingMessageBuilder.() -> Unit,
     ) {
         val builder = OutgoingMessageBuilder().apply(block)
@@ -36,6 +37,7 @@ public class ForwardBlockBuilder {
             senderUid = senderUid,
             avatarUrl = avatarUrl,
             sourceGroupUin = sourceGroupUin,
+            sequence = sequence,
         )
     }
 }

@@ -39,11 +39,27 @@ public sealed interface OutgoingSegment {
 
     /**
      * Quoted reply segment referencing a message sequence.
+     *
+     * In regular messages, [sequence] is fetched from the target conversation and [quote] is ignored.
+     * Inside a [Forward.Node], [quote] supplies the self-contained quoted message snapshot because
+     * the target conversation does not contain the original message.
      */
     public data class Reply(
         public val sequence: Long,
+        public val quote: Quote? = null,
     ) : OutgoingSegment {
         override fun toString(): String = "[引用消息]"
+
+        /**
+         * Self-contained snapshot of a quoted message for [Reply] inside a [Forward.Node].
+         */
+        public data class Quote(
+            public val senderUin: Long = 0L,
+            public val senderName: String? = null,
+            public val senderUid: String? = null,
+            public val timestamp: Long = 0L,
+            public val segments: List<OutgoingSegment> = emptyList(),
+        )
     }
 
     /**
@@ -152,6 +168,7 @@ public sealed interface OutgoingSegment {
             public val senderUid: String? = null,
             public val avatarUrl: String? = null,
             public val sourceGroupUin: Long? = null,
+            public val sequence: Long? = null,
         )
     }
 
