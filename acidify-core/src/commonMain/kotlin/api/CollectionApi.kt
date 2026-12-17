@@ -5,9 +5,10 @@ import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.exception.ServiceException
 import org.ntqqrev.acidify.internal.proto.collection.*
 import org.ntqqrev.acidify.model.collection.*
+import kotlin.time.Clock
 
 /**
- * Read-only QQ Collection ("收藏") operations backed by the Weiyun Collector protocol
+ * QQ Collection ("收藏") operations backed by the Weiyun Collector protocol
  * (`https://collector.weiyun.com/collector.fcg`).
  */
 public class CollectionApi internal constructor(
@@ -232,7 +233,179 @@ public class CollectionApi internal constructor(
         )
     }
 
+    /**
+     * Creates a plain-text / note collection item via `cmd 20009`.
+     *
+     * Local media uploads ([mediaUploads]) are reserved for future Weiyun upload pipeline
+     * support and currently throw [UnsupportedOperationException].
+     */
+    public suspend fun createTextItem(
+        text: String,
+        title: String = "",
+        customGroupId: Int = 0,
+        needShareUrl: Boolean = false,
+        mediaUploads: List<CollectionMediaAttachment> = emptyList(),
+    ): CollectionCreateResult {
+        require(text.isNotEmpty() || title.isNotEmpty()) { "text and title cannot both be empty" }
+        ensureNoUnsupportedMediaUploads(mediaUploads)
+        val escapedHtml = escapeCollectionHtml(text)
+        val rawData = "<div class=\"section last\">$escapedHtml</div>"
+        val brief = text.ifEmpty { title }
+        val commonInfo = buildDefaultCommonInfo(
+            category = DEFAULT_CREATE_CATEGORY,
+            customGroupId = customGroupId,
+        )
+        val rspBody = client.weiyunCollector.request(
+            cmd = WeiyunCollectorCmd.ADD_RICH_MEDIA_COLLECTION,
+            reqBody = WeiyunReqMsgBody(
+                addRichMediaCollection = AddRichMediaCollectionReq(
+                    commonInfo = commonInfo,
+                    richMediaSummary = CollectionRichMediaSummaryReqPb(
+                        title = title,
+                        subTitle = "",
+                        brief = brief,
+                        picList = emptyList(),
+                        contentType = 1,
+                        originalUri = "",
+                        publisher = "",
+                        richMediaVersion = 1,
+                    ),
+                    richMediaContent = CollectionRichMediaContentReqPb(
+                        rawData = rawData,
+                        bizDataList = emptyList(),
+                        picList = emptyList(),
+                        fileList = emptyList(),
+                    ),
+                    needShareUrl = needShareUrl,
+                ),
+            ),
+        )
+        val rsp = rspBody.addRichMediaCollection ?: AddRichMediaCollectionRsp()
+        return CollectionCreateResult(
+            cid = rsp.cid,
+            modifyTime = rsp.modifyTime,
+            shareUrl = rsp.shareUrl,
+        )
+    }
+
+    /**
+     * Reserved entry point for creating an image, file, video, or audio collection item by
+     * uploading local media to Weiyun (`cmd 20010` + Weiyun chunked upload + `20006/20007/20009/20028`).
+     *
+     * Media upload is not implemented yet; this method always throws [UnsupportedOperationException].
+     */
+    public suspend fun createMediaItem(
+        media: CollectionMediaAttachment,
+        customGroupId: Int = 0,
+    ): CollectionCreateResult {
+        ensureNoUnsupportedMediaUploads(listOf(media))
+        throw UnsupportedOperationException(MEDIA_UPLOAD_UNSUPPORTED_MESSAGE)
+    }
+
+    /**
+     * Modifies an existing collection item's metadata, summary, and content (`cmd 20012`).
+     *
+     * Local media uploads ([CollectionEditDraft.mediaUploads]) are reserved for future
+     * Weiyun upload pipeline support and currently throw [UnsupportedOperationException].
+     */
+    public suspend fun editItem(
+        item: CollectionItem,
+        content: CollectionContent,
+        mediaUploads: List<CollectionMediaAttachment> = emptyList(),
+    ): CollectionEditResult {
+        require(item.cid.isNotEmpty()) { "cid must not be empty" }
+        ensureNoUnsupportedMediaUploads(mediaUploads)
+        val rspBody = client.weiyunCollector.request(
+            cmd = WeiyunCollectorCmd.MOD_COLLECTION,
+            reqBody = WeiyunReqMsgBody(
+                modCollection = ModCollectionReq(
+                    info = item.toReqPb(),
+                    content = content.toReqPb(),
+                ),
+            ),
+        )
+        val rsp = rspBody.modCollection ?: ModCollectionRsp()
+        return CollectionEditResult(modifyTime = rsp.modifyTime)
+    }
+
+    /**
+     * Deletes one or more collection items by [cids] (`cmd 20002`).
+     */
+    public suspend fun deleteItems(cids: List<String>): CollectionDeleteResult {
+        if (cids.isEmpty()) return CollectionDeleteResult(emptyList())
+        val rspBody = client.weiyunCollector.request(
+            cmd = WeiyunCollectorCmd.DEL_COLLECTION,
+            reqBody = WeiyunReqMsgBody(
+                delCollection = DelCollectionReq(cidList = cids),
+            ),
+        )
+        val rsp = rspBody.delCollection ?: DelCollectionRsp()
+        return CollectionDeleteResult(results = rsp.results)
+    }
+
+    private fun buildDefaultCommonInfo(
+        category: Int,
+        customGroupId: Int,
+        bizDataList: List<String> = emptyList(),
+    ): CollectionCommonInfoReqPb {
+        val nowMs = Clock.System.now().toEpochMilliseconds()
+        return CollectionCommonInfoReqPb(
+            bid = DEFAULT_BID,
+            category = category,
+            author = CollectionAuthorReqPb(
+                type = AUTHOR_TYPE_UIN,
+                numId = client.uin,
+                strId = "",
+                groupId = 0L,
+                groupName = "",
+                uid = client.uid,
+            ),
+            createTime = nowMs,
+            collectTime = nowMs,
+            bizKey = "",
+            bizDataList = bizDataList,
+            customGroupId = customGroupId,
+            flag = 0,
+            qzoneUgcKey = "",
+        )
+    }
+
     internal companion object {
+        internal const val DEFAULT_BID: Int = 1
+        internal const val DEFAULT_CREATE_CATEGORY: Int = 2 // kQQCreate
+        internal const val AUTHOR_TYPE_UIN: Int = 1 // kUin
+        internal const val MEDIA_UPLOAD_UNSUPPORTED_MESSAGE: String =
+            "Uploading collection media files is not supported yet"
+
+        internal fun ensureNoUnsupportedMediaUploads(uploads: List<CollectionMediaAttachment>) {
+            if (uploads.isNotEmpty()) {
+                throw UnsupportedOperationException(MEDIA_UPLOAD_UNSUPPORTED_MESSAGE)
+            }
+        }
+
+        internal fun escapeCollectionHtml(text: String): String = buildString(text.length) {
+            var i = 0
+            while (i < text.length) {
+                when (val ch = text[i]) {
+                    '&' -> append("&amp;")
+                    '<' -> append("&lt;")
+                    '>' -> append("&gt;")
+                    '"' -> append("&quot;")
+                    '\'' -> append("&#39;")
+                    '\r' -> {
+                        if (i + 1 < text.length && text[i + 1] == '\n') {
+                            i++
+                        }
+                        append("<br/>")
+                    }
+
+                    '\n' -> append("<br/>")
+                    else -> append(ch)
+                }
+                i++
+            }
+        }
+
         internal fun buildFileDownloadInfo(
             rsp: ApplyDownloadFileRsp,
             fileName: String,
@@ -455,6 +628,155 @@ private fun CollectionContentPb.toModel(): CollectionContent = CollectionContent
             bizDataList = content.bizDataList,
             picList = content.picList.map { it.toModel() },
             fileList = content.fileList.map { it.toModel() },
+        )
+    },
+)
+
+internal fun CollectionFileInfo.toReqPb(): CollectionFileInfoReqPb = CollectionFileInfoReqPb(
+    src = src,
+    uid = uid,
+    bid = bid,
+    fid = fid,
+    name = name,
+    size = size,
+    md5 = md5.hexToBytes(),
+    sha1 = sha1.hexToBytes(),
+    category = category,
+    ntUid = ntUid,
+)
+
+internal fun CollectionAuthor.toReqPb(): CollectionAuthorReqPb = CollectionAuthorReqPb(
+    type = type,
+    numId = numId,
+    strId = strId,
+    groupId = groupId,
+    groupName = groupName,
+    uid = uid,
+)
+
+internal fun CollectionPicInfo.toReqPb(): CollectionPicInfoReqPb = CollectionPicInfoReqPb(
+    uri = uri,
+    md5 = md5.hexToBytes(),
+    sha1 = sha1.hexToBytes(),
+    name = name,
+    note = note,
+    width = width,
+    height = height,
+    size = size,
+    type = type,
+    owner = owner?.toReqPb(),
+    picId = picId,
+)
+
+internal fun CollectionSummary.toReqPb(): CollectionSummaryReqPb = CollectionSummaryReqPb(
+    textSummary = text?.let {
+        CollectionTextSummaryReqPb(brief = it.brief, hasEmoji = it.hasEmoji)
+    },
+    linkSummary = link?.let {
+        CollectionLinkSummaryReqPb(
+            url = it.url,
+            title = it.title,
+            publisher = it.publisher,
+            brief = it.brief,
+            picList = it.picList.map { pic -> pic.toReqPb() },
+            type = it.type,
+            resourceUrl = it.resourceUrl,
+        )
+    },
+    gallerySummary = gallery?.let {
+        CollectionGallerySummaryReqPb(
+            picList = it.picList.map { pic -> pic.toReqPb() },
+            notes = it.notes,
+        )
+    },
+    audioSummary = audio?.let {
+        CollectionAudioSummaryReqPb(
+            duration = it.duration,
+            stt = it.stt,
+            note = it.note,
+        )
+    },
+    videoSummary = video?.let {
+        CollectionVideoSummaryReqPb(
+            title = it.title,
+            duration = it.duration,
+            format = it.format,
+            category = it.category,
+            previewType = it.previewType,
+            previewPicInfo = it.previewPicInfo?.toReqPb(),
+            storeType = it.storeType,
+            storeFileInfo = it.storeFileInfo?.toReqPb(),
+        )
+    },
+    fileSummary = file?.let {
+        CollectionFileSummaryReqPb(
+            fileInfo = it.fileInfo?.toReqPb(),
+            srcFileInfo = it.srcFileInfo?.toReqPb(),
+        )
+    },
+    locationSummary = location?.let {
+        CollectionLocationSummaryReqPb(
+            name = it.name,
+            latitude = it.latitude,
+            longitude = it.longitude,
+            altitude = it.altitude,
+            address = it.address,
+            note = it.note,
+        )
+    },
+    richMediaSummary = richMedia?.let {
+        CollectionRichMediaSummaryReqPb(
+            title = it.title,
+            subTitle = it.subTitle,
+            brief = it.brief,
+            picList = it.picList.map { pic -> pic.toReqPb() },
+            contentType = it.contentType,
+            originalUri = it.originalUri,
+            publisher = it.publisher,
+            richMediaVersion = it.richMediaVersion,
+        )
+    },
+)
+
+internal fun CollectionItem.toReqPb(): CollectionInfoReqPb = CollectionInfoReqPb(
+    cid = cid,
+    type = if (rawType != 0) rawType else type.rawValue,
+    status = status,
+    author = author.toReqPb(),
+    bid = bid,
+    subBid = 0,
+    ext = "",
+    category = category,
+    createTime = createTime,
+    collectTime = collectTime,
+    modifyTime = modifyTime,
+    sequence = sequence,
+    bizKey = bizKey,
+    bizDataList = bizDataList,
+    summary = summary?.toReqPb(),
+    isFavorite = false,
+    extTime = 0L,
+    shareUrl = shareUrl,
+    shareStatus = 0,
+    customGroupId = customGroupId,
+    securityBeat = if (securityBeat) 1 else 0,
+    qzoneUgcKey = qzoneUgcKey,
+)
+
+internal fun CollectionContent.toReqPb(): CollectionContentReqPb = CollectionContentReqPb(
+    textContent = text?.let {
+        CollectionTextContentReqPb(data = it.data, hasEmoji = it.hasEmoji)
+    },
+    audioContent = audio?.let {
+        CollectionAudioContentReqPb(data = it.data)
+    },
+    locationContent = null,
+    richMediaContent = richMedia?.let {
+        CollectionRichMediaContentReqPb(
+            rawData = it.rawData,
+            bizDataList = it.bizDataList,
+            picList = it.picList.map { pic -> pic.toReqPb() },
+            fileList = it.fileList.map { file -> file.toReqPb() },
         )
     },
 )

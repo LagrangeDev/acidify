@@ -1,6 +1,7 @@
 package org.ntqqrev.acidify.model.collection
 
 import kotlinx.serialization.Serializable
+import org.ntqqrev.acidify.spi.MediaSource
 
 /**
  * Type of a QQ collection item (`CollectionInfo.type`).
@@ -305,4 +306,45 @@ public data class CollectionFileDownloadInfo(
     public val downloadHost: String,
     public val downloadPort: Int,
     public val isHttps: Boolean,
+)
+
+/**
+ * Reserved media attachment kind for future Weiyun collection upload support
+ * (`cmd 20010` FastUploadResource + chunked upload pipeline).
+ */
+@Serializable
+public enum class CollectionMediaKind {
+    IMAGE,
+    FILE,
+    VIDEO,
+    AUDIO,
+}
+
+/**
+ * Reserved local media upload descriptor for creating or editing collections with binary attachments.
+ *
+ * Media upload is not implemented yet; passing any [CollectionMediaAttachment] currently throws
+ * [UnsupportedOperationException].
+ */
+public data class CollectionMediaAttachment(
+    public val kind: CollectionMediaKind,
+    public val source: MediaSource,
+    public val fileName: String = "",
+)
+
+@Serializable
+public data class CollectionCreateResult(
+    public val cid: String,
+    public val modifyTime: Long,
+    public val shareUrl: String = "",
+)
+
+@Serializable
+public data class CollectionEditResult(
+    public val modifyTime: Long,
+)
+
+@Serializable
+public data class CollectionDeleteResult(
+    public val results: List<Int>,
 )

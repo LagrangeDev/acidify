@@ -6,11 +6,20 @@ import kotlinx.serialization.protobuf.ProtoNumber
 internal object WeiyunCollectorCmd {
     const val GET_COLLECTION_LIST: Int = 20000
     const val GET_COLLECTION_CONTENT: Int = 20001
+    const val DEL_COLLECTION: Int = 20002
+    const val ADD_LINK_COLLECTION: Int = 20004
+    const val ADD_AUDIO_COLLECTION: Int = 20006
+    const val ADD_FILE_COLLECTION: Int = 20007
+    const val ADD_LOCATION_COLLECTION: Int = 20008
+    const val ADD_RICH_MEDIA_COLLECTION: Int = 20009
+    const val FAST_UPLOAD_RESOURCE: Int = 20010
+    const val MOD_COLLECTION: Int = 20012
     const val GET_COLLECTION_FULL_INFO: Int = 20013
     const val APPLY_DOWNLOAD_FILE: Int = 20014
     const val GET_USER_INFO: Int = 20020
     const val GET_CUSTOM_GROUP: Int = 20021
     const val GET_COLLECTION_GROUP_LIST: Int = 20026
+    const val ADD_VIDEO_COLLECTION: Int = 20028
 }
 
 /**
@@ -58,6 +67,12 @@ internal class WeiyunReqMsgBody(
     val getCollectionList: GetCollectionListReq? = null,
     @ProtoNumber(WeiyunCollectorCmd.GET_COLLECTION_CONTENT)
     val getCollectionContent: GetCollectionContentReq? = null,
+    @ProtoNumber(WeiyunCollectorCmd.DEL_COLLECTION)
+    val delCollection: DelCollectionReq? = null,
+    @ProtoNumber(WeiyunCollectorCmd.ADD_RICH_MEDIA_COLLECTION)
+    val addRichMediaCollection: AddRichMediaCollectionReq? = null,
+    @ProtoNumber(WeiyunCollectorCmd.MOD_COLLECTION)
+    val modCollection: ModCollectionReq? = null,
     @ProtoNumber(WeiyunCollectorCmd.GET_COLLECTION_FULL_INFO)
     val getCollectionFullInfo: GetCollectionFullInfoReq? = null,
     @ProtoNumber(WeiyunCollectorCmd.APPLY_DOWNLOAD_FILE)
@@ -76,6 +91,12 @@ internal class WeiyunRspMsgBody(
     val getCollectionList: GetCollectionListRsp? = null,
     @ProtoNumber(WeiyunCollectorCmd.GET_COLLECTION_CONTENT)
     val getCollectionContent: GetCollectionContentRsp? = null,
+    @ProtoNumber(WeiyunCollectorCmd.DEL_COLLECTION)
+    val delCollection: DelCollectionRsp? = null,
+    @ProtoNumber(WeiyunCollectorCmd.ADD_RICH_MEDIA_COLLECTION)
+    val addRichMediaCollection: AddRichMediaCollectionRsp? = null,
+    @ProtoNumber(WeiyunCollectorCmd.MOD_COLLECTION)
+    val modCollection: ModCollectionRsp? = null,
     @ProtoNumber(WeiyunCollectorCmd.GET_COLLECTION_FULL_INFO)
     val getCollectionFullInfo: GetCollectionFullInfoRsp? = null,
     @ProtoNumber(WeiyunCollectorCmd.APPLY_DOWNLOAD_FILE)
@@ -229,4 +250,46 @@ internal class CollectionGroupMappingPb(
     @ProtoNumber(1) val cid: String = "",
     @ProtoNumber(2) val groupId: Int = 0,
     @ProtoNumber(3) val modifyTime: Int = 0,
+)
+
+// ======== cmd 20002: DelCollection ========
+
+@Serializable
+internal class DelCollectionReq(
+    @ProtoNumber(1) val cidList: List<String>,
+)
+
+@Serializable
+internal class DelCollectionRsp(
+    @ProtoNumber(1) val results: List<Int> = emptyList(),
+)
+
+// ======== cmd 20009: AddRichMediaCollection ========
+
+@Serializable
+internal class AddRichMediaCollectionReq(
+    @ProtoNumber(1) val commonInfo: CollectionCommonInfoReqPb,
+    @ProtoNumber(2) val richMediaSummary: CollectionRichMediaSummaryReqPb,
+    @ProtoNumber(3) val richMediaContent: CollectionRichMediaContentReqPb,
+    @ProtoNumber(4) val needShareUrl: Boolean,
+)
+
+@Serializable
+internal class AddRichMediaCollectionRsp(
+    @ProtoNumber(1) val cid: String = "",
+    @ProtoNumber(2) val modifyTime: Long = 0L,
+    @ProtoNumber(3) val shareUrl: String = "",
+)
+
+// ======== cmd 20012: ModCollection ========
+
+@Serializable
+internal class ModCollectionReq(
+    @ProtoNumber(1) val info: CollectionInfoReqPb,
+    @ProtoNumber(2) val content: CollectionContentReqPb,
+)
+
+@Serializable
+internal class ModCollectionRsp(
+    @ProtoNumber(1) val modifyTime: Long = 0L,
 )

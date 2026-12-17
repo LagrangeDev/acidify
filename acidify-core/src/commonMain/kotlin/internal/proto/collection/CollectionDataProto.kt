@@ -243,3 +243,182 @@ internal class CollectionStylePb(
     @ProtoNumber(3) val style3: String = "",
     @ProtoNumber(4) val style4: String = "",
 )
+
+// ======== Outgoing Write Request PB Models (no zero-value defaults for proto2 safety) ========
+
+@Serializable
+internal class CollectionAuthorReqPb(
+    @ProtoNumber(1) val type: Int,
+    @ProtoNumber(2) val numId: Long,
+    @ProtoNumber(3) val strId: String,
+    @ProtoNumber(4) val groupId: Long,
+    @ProtoNumber(5) val groupName: String,
+    @ProtoNumber(6) val uid: String,
+)
+
+@Serializable
+internal class CollectionPicInfoReqPb(
+    @ProtoNumber(1) val uri: String,
+    @ProtoNumber(2) val md5: ByteArray,
+    @ProtoNumber(3) val sha1: ByteArray,
+    @ProtoNumber(4) val name: String,
+    @ProtoNumber(5) val note: String,
+    @ProtoNumber(6) val width: Int,
+    @ProtoNumber(7) val height: Int,
+    @ProtoNumber(8) val size: Int,
+    @ProtoNumber(9) val type: Int,
+    @ProtoNumber(10) val owner: CollectionAuthorReqPb? = null,
+    @ProtoNumber(11) val picId: String,
+)
+
+@Serializable
+internal class CollectionCommonInfoReqPb(
+    @ProtoNumber(1) val bid: Int,
+    @ProtoNumber(2) val category: Int,
+    @ProtoNumber(3) val author: CollectionAuthorReqPb,
+    @ProtoNumber(4) val createTime: Long,
+    @ProtoNumber(5) val collectTime: Long,
+    @ProtoNumber(6) val bizKey: String,
+    @ProtoNumber(7) val bizDataList: List<String> = emptyList(),
+    @ProtoNumber(9) val customGroupId: Int,
+    @ProtoNumber(10) val flag: Int,
+    @ProtoNumber(507) val qzoneUgcKey: String,
+)
+
+@Serializable
+internal class CollectionTextSummaryReqPb(
+    @ProtoNumber(1) val brief: String,
+    @ProtoNumber(2) val hasEmoji: Boolean,
+)
+
+@Serializable
+internal class CollectionLinkSummaryReqPb(
+    @ProtoNumber(1) val url: String,
+    @ProtoNumber(2) val title: String,
+    @ProtoNumber(3) val publisher: String,
+    @ProtoNumber(4) val brief: String,
+    @ProtoNumber(5) val picList: List<CollectionPicInfoReqPb> = emptyList(),
+    @ProtoNumber(6) val type: Int,
+    @ProtoNumber(7) val resourceUrl: String,
+)
+
+@Serializable
+internal class CollectionGallerySummaryReqPb(
+    @ProtoNumber(1) val picList: List<CollectionPicInfoReqPb> = emptyList(),
+    @ProtoNumber(2) val notes: String,
+)
+
+@Serializable
+internal class CollectionAudioSummaryReqPb(
+    @ProtoNumber(1) val duration: Int,
+    @ProtoNumber(2) val stt: String,
+    @ProtoNumber(3) val note: String,
+)
+
+@Serializable
+internal class CollectionVideoSummaryReqPb(
+    @ProtoNumber(1) val title: String,
+    @ProtoNumber(2) val duration: Int,
+    @ProtoNumber(3) val format: Int,
+    @ProtoNumber(10) val category: Int,
+    @ProtoNumber(20) val previewType: Int,
+    @ProtoNumber(21) val previewPicInfo: CollectionPicInfoReqPb? = null,
+    @ProtoNumber(30) val storeType: Int,
+    @ProtoNumber(31) val storeFileInfo: CollectionFileInfoReqPb? = null,
+)
+
+@Serializable
+internal class CollectionFileSummaryReqPb(
+    @ProtoNumber(1) val fileInfo: CollectionFileInfoReqPb? = null,
+    @ProtoNumber(2) val srcFileInfo: CollectionFileInfoReqPb? = null,
+)
+
+@Serializable
+internal class CollectionLocationSummaryReqPb(
+    @ProtoNumber(1) val name: String,
+    @ProtoNumber(2) val latitude: Double,
+    @ProtoNumber(3) val longitude: Double,
+    @ProtoNumber(4) val altitude: Double,
+    @ProtoNumber(5) val address: String,
+    @ProtoNumber(6) val note: String,
+)
+
+@Serializable
+internal class CollectionRichMediaSummaryReqPb(
+    @ProtoNumber(1) val title: String,
+    @ProtoNumber(2) val subTitle: String,
+    @ProtoNumber(3) val brief: String,
+    @ProtoNumber(4) val picList: List<CollectionPicInfoReqPb> = emptyList(),
+    @ProtoNumber(5) val contentType: Int,
+    @ProtoNumber(6) val originalUri: String,
+    @ProtoNumber(7) val publisher: String,
+    @ProtoNumber(8) val richMediaVersion: Int,
+)
+
+@Serializable
+internal class CollectionSummaryReqPb(
+    @ProtoNumber(1) val textSummary: CollectionTextSummaryReqPb? = null,
+    @ProtoNumber(2) val linkSummary: CollectionLinkSummaryReqPb? = null,
+    @ProtoNumber(3) val gallerySummary: CollectionGallerySummaryReqPb? = null,
+    @ProtoNumber(4) val audioSummary: CollectionAudioSummaryReqPb? = null,
+    @ProtoNumber(5) val videoSummary: CollectionVideoSummaryReqPb? = null,
+    @ProtoNumber(6) val fileSummary: CollectionFileSummaryReqPb? = null,
+    @ProtoNumber(7) val locationSummary: CollectionLocationSummaryReqPb? = null,
+    @ProtoNumber(8) val richMediaSummary: CollectionRichMediaSummaryReqPb? = null,
+)
+
+@Serializable
+internal class CollectionInfoReqPb(
+    @ProtoNumber(1) val cid: String,
+    @ProtoNumber(2) val type: Int,
+    @ProtoNumber(3) val status: Int,
+    @ProtoNumber(4) val author: CollectionAuthorReqPb,
+    @ProtoNumber(5) val bid: Int,
+    @ProtoNumber(6) val subBid: Int,
+    @ProtoNumber(7) val ext: String,
+    @ProtoNumber(8) val category: Int,
+    @ProtoNumber(9) val createTime: Long,
+    @ProtoNumber(10) val collectTime: Long,
+    @ProtoNumber(11) val modifyTime: Long,
+    @ProtoNumber(12) val sequence: Long,
+    @ProtoNumber(13) val bizKey: String,
+    @ProtoNumber(14) val bizDataList: List<String> = emptyList(),
+    @ProtoNumber(15) val summary: CollectionSummaryReqPb? = null,
+    @ProtoNumber(16) val isFavorite: Boolean,
+    @ProtoNumber(17) val extTime: Long,
+    @ProtoNumber(18) val shareUrl: String,
+    @ProtoNumber(19) val shareStatus: Int,
+    @ProtoNumber(20) val customGroupId: Int,
+    @ProtoNumber(21) val securityBeat: Int,
+    @ProtoNumber(506) val qzoneUgcKey: String,
+)
+
+@Serializable
+internal class CollectionTextContentReqPb(
+    @ProtoNumber(1) val data: String,
+    @ProtoNumber(2) val hasEmoji: Boolean,
+)
+
+@Serializable
+internal class CollectionAudioContentReqPb(
+    @ProtoNumber(1) val data: ByteArray,
+)
+
+@Serializable
+internal class CollectionEmptyContentReqPb
+
+@Serializable
+internal class CollectionRichMediaContentReqPb(
+    @ProtoNumber(2) val rawData: String,
+    @ProtoNumber(3) val bizDataList: List<String> = emptyList(),
+    @ProtoNumber(4) val picList: List<CollectionPicInfoReqPb> = emptyList(),
+    @ProtoNumber(5) val fileList: List<CollectionFileInfoReqPb> = emptyList(),
+)
+
+@Serializable
+internal class CollectionContentReqPb(
+    @ProtoNumber(1) val textContent: CollectionTextContentReqPb? = null,
+    @ProtoNumber(4) val audioContent: CollectionAudioContentReqPb? = null,
+    @ProtoNumber(7) val locationContent: CollectionEmptyContentReqPb? = null,
+    @ProtoNumber(8) val richMediaContent: CollectionRichMediaContentReqPb? = null,
+)
