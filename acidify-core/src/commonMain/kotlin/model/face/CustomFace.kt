@@ -13,4 +13,5 @@ public data class CustomFace(
     public val isMarketFace: Boolean,
     public val emojiPackageId: Int?,
     public val emojiId: String?,
+    public val desc: String = "",
 )

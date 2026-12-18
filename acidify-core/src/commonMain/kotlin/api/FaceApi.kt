@@ -9,12 +9,7 @@ import org.ntqqrev.acidify.exception.WebApiException
 import org.ntqqrev.acidify.internal.json.MarketFacePackageJson
 import org.ntqqrev.acidify.internal.service.system.*
 import org.ntqqrev.acidify.internal.util.MediaSourceMetadata
-import org.ntqqrev.acidify.model.face.AddCustomFaceResult
-import org.ntqqrev.acidify.model.face.CustomFace
-import org.ntqqrev.acidify.model.face.FaceDetail
-import org.ntqqrev.acidify.model.face.MarketFace
-import org.ntqqrev.acidify.model.face.MarketFacePackage
-import org.ntqqrev.acidify.model.face.MarketFaceTabType
+import org.ntqqrev.acidify.model.face.*
 import org.ntqqrev.acidify.spi.MediaSource
 import org.ntqqrev.acidify.spi.MediaSource.Companion.toMediaSource
 
@@ -43,9 +38,70 @@ public class FaceApi internal constructor(
 
     /**
      * Fetches the account's favorited custom faces (including favorited market faces).
+     *
+     * When [includeDesc] is `true`, also queries `OidbSvcTrpcTcp.0x902e_1` to populate [CustomFace.desc].
      */
-    public suspend fun fetchCustomFaces(): List<CustomFace> =
-        client.callService(FetchCustomFace)
+    public suspend fun fetchCustomFaces(includeDesc: Boolean = false): List<CustomFace> {
+        val faces = client.callService(FetchCustomFace)
+        if (!includeDesc || faces.isEmpty()) return faces
+        val descMap = fetchCustomFaceDescs(faces.map { it.resId })
+        return faces.map { it.copy(desc = descMap[it.resId].orEmpty()) }
+    }
+
+    /**
+     * Fetches remarks/descriptions for the specified favorited custom face [resIds].
+     *
+     * Returns a map from `resId` to its effective description (preferring the user-modified
+     * remark over the server default/OCR remark).
+     */
+    public suspend fun fetchCustomFaceDescs(resIds: List<String>): Map<String, String> {
+        if (resIds.isEmpty()) return emptyMap()
+        return client.callService(FetchCustomFaceDescs, resIds)
+    }
+
+    /**
+     * Modifies the remark/description of a single favorited custom face.
+     *
+     * When [md5] is left blank, it is automatically extracted from the 7-segment [resId].
+     */
+    public suspend fun modifyCustomFaceDesc(
+        resId: String,
+        desc: String,
+        md5: String = "",
+    ) {
+        modifyCustomFaceDescs(
+            listOf(
+                CustomFaceDescUpdate(
+                    resId = resId,
+                    desc = desc,
+                    md5 = md5,
+                ),
+            ),
+        )
+    }
+
+    /**
+     * Batch modifies remarks/descriptions of favorited custom faces.
+     */
+    public suspend fun modifyCustomFaceDescs(updates: List<CustomFaceDescUpdate>) {
+        if (updates.isEmpty()) return
+        client.callService(ModifyCustomFaceDesc, updates)
+    }
+
+    /**
+     * Deletes a single favorited custom face by its [resId].
+     */
+    public suspend fun deleteCustomFace(resId: String) {
+        deleteCustomFaces(listOf(resId))
+    }
+
+    /**
+     * Batch deletes favorited custom faces by their [resIds].
+     */
+    public suspend fun deleteCustomFaces(resIds: List<String>) {
+        if (resIds.isEmpty()) return
+        client.callService(DeleteCustomFace, resIds)
+    }
 
     /**
      * Adds an arbitrary image from [source] to the account's favorited custom faces.

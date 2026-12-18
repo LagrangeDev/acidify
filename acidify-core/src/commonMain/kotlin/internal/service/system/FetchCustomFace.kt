@@ -12,11 +12,7 @@ import org.ntqqrev.acidify.model.face.CustomFace
 internal object FetchCustomFace : NoInputService<List<CustomFace>>("Faceroam.OpReq") {
     override fun build(ctx: ServiceContext, payload: Unit): ByteArray = FaceRoamRequest(
         comm = FaceRoamRequest.PlatInfo(
-            imPlat = when (ctx.appInfo.os.lowercase()) {
-                "android" -> 109
-                "ios" -> 110
-                else -> 1
-            },
+            imPlat = ctx.faceRoamImPlat(),
             osVersion = "",
             qVersion = ctx.appInfo.currentVersion,
         ),
@@ -65,4 +61,15 @@ internal object FetchCustomFace : NoInputService<List<CustomFace>>("Faceroam.OpR
             emojiId = null,
         )
     }
+}
+
+internal fun ServiceContext.faceRoamImPlat(): Int = when (appInfo.os.lowercase()) {
+    "android" -> 109
+    "ios" -> 110
+    else -> 1
+}
+
+internal fun extractCustomFaceMd5(resId: String): String {
+    val parts = resId.split('_')
+    return if (parts.size == 7) parts[4] else ""
 }
