@@ -1,13 +1,7 @@
 package org.ntqqrev.acidify.bot.event.internal
 
 import kotlinx.atomicfu.atomic
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 import org.ntqqrev.acidify.bot.Bot
 import org.ntqqrev.acidify.bot.event.BotEvent
 import org.ntqqrev.acidify.event.ProtocolEvent
@@ -226,6 +220,21 @@ internal class EventEnricher(
                         logger.w(e) { "Failed to enrich FriendCategoriesChanged" }
                     }
                 }
+            }
+
+            is ProtocolEvent.FriendDeleted -> {
+                val friendUin = event.friendUin ?: resolveUinOrZero(event.friendUid)
+                if (friendUin > 0L) {
+                    bot.invalidateFriend(friendUin)
+                } else {
+                    bot.invalidateFriends()
+                }
+                bot.emitEvent(
+                    BotEvent.FriendDelete(
+                        friendUin = friendUin,
+                        friendUid = event.friendUid,
+                    ),
+                )
             }
 
             is ProtocolEvent.PinChanged -> {
@@ -535,8 +544,8 @@ internal class EventEnricher(
             .filterIsInstance<GroupNotification.JoinRequest>()
             .firstOrNull {
                 it.groupUin == event.groupUin &&
-                    it.state == RequestState.PENDING &&
-                    (it.initiatorUid == event.memberUid || (initiatorUin > 0L && it.initiatorUin == initiatorUin))
+                        it.state == RequestState.PENDING &&
+                        (it.initiatorUid == event.memberUid || (initiatorUin > 0L && it.initiatorUin == initiatorUin))
             }
 
         bot.emitEvent(
@@ -558,9 +567,9 @@ internal class EventEnricher(
             .filterIsInstance<GroupNotification.InvitedJoinRequest>()
             .firstOrNull {
                 it.groupUin == event.groupUin &&
-                    it.state == RequestState.PENDING &&
-                    (it.initiatorUid == event.invitorUid || (invitorUin > 0L && it.initiatorUin == invitorUin)) &&
-                    (it.targetUserUid == event.targetUid || (targetUin > 0L && it.targetUserUin == targetUin))
+                        it.state == RequestState.PENDING &&
+                        (it.initiatorUid == event.invitorUid || (invitorUin > 0L && it.initiatorUin == invitorUin)) &&
+                        (it.targetUserUid == event.targetUid || (targetUin > 0L && it.targetUserUin == targetUin))
             }
 
         bot.emitEvent(

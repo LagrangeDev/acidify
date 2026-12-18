@@ -2,15 +2,9 @@
 
 package org.ntqqrev.acidify.event.internal
 
-import io.ktor.http.parseUrl
+import io.ktor.http.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.*
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.UnsafeAcidifyApi
 import org.ntqqrev.acidify.event.ProtocolEvent
@@ -19,22 +13,7 @@ import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 import org.ntqqrev.acidify.internal.proto.message.PushMsg
 import org.ntqqrev.acidify.internal.proto.message.RoutingHead
 import org.ntqqrev.acidify.internal.proto.message.action.PttTransPush
-import org.ntqqrev.acidify.internal.proto.message.extra.ExtSnsFlagChange
-import org.ntqqrev.acidify.internal.proto.message.extra.FriendReadNotify
-import org.ntqqrev.acidify.internal.proto.message.extra.FriendRecall
-import org.ntqqrev.acidify.internal.proto.message.extra.FriendRequest
-import org.ntqqrev.acidify.internal.proto.message.extra.FriendRequestExtractVia
-import org.ntqqrev.acidify.internal.proto.message.extra.GeneralGrayTip
-import org.ntqqrev.acidify.internal.proto.message.extra.GroupAdminChange
-import org.ntqqrev.acidify.internal.proto.message.extra.GroupGeneral0x2DC
-import org.ntqqrev.acidify.internal.proto.message.extra.GroupInvitation
-import org.ntqqrev.acidify.internal.proto.message.extra.GroupInvitedJoinRequest
-import org.ntqqrev.acidify.internal.proto.message.extra.GroupJoinRequest
-import org.ntqqrev.acidify.internal.proto.message.extra.GroupMemberChange
-import org.ntqqrev.acidify.internal.proto.message.extra.GroupMute
-import org.ntqqrev.acidify.internal.proto.message.extra.GroupNameChange
-import org.ntqqrev.acidify.internal.proto.message.extra.GroupReadNotify
-import org.ntqqrev.acidify.internal.proto.message.extra.GroupSpecialTitleGrant
+import org.ntqqrev.acidify.internal.proto.message.extra.*
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.model.Peer
 import org.ntqqrev.acidify.model.RawSsoPacket
@@ -462,7 +441,7 @@ internal object ProtocolEventDecoder {
         val toUid = body.toUid
         val selfUid = client.session.uid
         val isSelfRecall = (selfUid.isNotEmpty() && fromUid == selfUid) ||
-            (subType == 139 && (selfUid.isEmpty() || toUid != selfUid))
+                (subType == 139 && (selfUid.isEmpty() || toUid != selfUid))
         val peerUid = if (isSelfRecall) toUid else fromUid
         val peerUin = resolveUin(client, peerUid) ?: 0L
         val fromUin = resolveUin(client, fromUid)
@@ -491,6 +470,18 @@ internal object ProtocolEventDecoder {
         for (body in content.bodies) {
             if (body.type in 0..4 && body.configuration == null) {
                 categoryChanged = true
+                continue
+            }
+            if (body.type == 5) {
+                val delUids = body.delFriend?.uids.orEmpty()
+                for (uid in delUids.asSequence().filter { it.isNotEmpty() }.distinct()) {
+                    events.add(
+                        ProtocolEvent.FriendDeleted(
+                            friendUin = resolveUin(client, uid),
+                            friendUid = uid,
+                        )
+                    )
+                }
                 continue
             }
             val configuration = body.configuration ?: continue
@@ -584,9 +575,9 @@ internal object ProtocolEventDecoder {
     private fun decodeSpecialCareRingId(raw: ByteArray): String {
         if (raw.size < 4) return ""
         val value = ((raw[0].toInt() and 0xff).toUInt() shl 24) or
-            ((raw[1].toInt() and 0xff).toUInt() shl 16) or
-            ((raw[2].toInt() and 0xff).toUInt() shl 8) or
-            (raw[3].toInt() and 0xff).toUInt()
+                ((raw[1].toInt() and 0xff).toUInt() shl 16) or
+                ((raw[2].toInt() and 0xff).toUInt() shl 8) or
+                (raw[3].toInt() and 0xff).toUInt()
         return value.toString()
     }
 

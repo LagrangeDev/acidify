@@ -268,6 +268,15 @@ fun Application.configureEventLogging() = launch {
                 }
             }
 
+            is BotEvent.FriendDelete -> {
+                val display = if (event.friendUin > 0L) {
+                    yellow(event.friendUin.toString())
+                } else {
+                    yellow(event.friendUid)
+                }
+                logger.d { "好友 [$display] 已被删除" }
+            }
+
             is BotEvent.PinChange -> {
                 val state = if (event.isPinned) "置顶" else "取消置顶"
                 val peerStr = when (val peer = event.peer) {

@@ -1,10 +1,6 @@
 package org.ntqqrev.acidify.bot.event
 
-import org.ntqqrev.acidify.model.FriendCategory
-import org.ntqqrev.acidify.model.GroupMsgMask
-import org.ntqqrev.acidify.model.KickInfo
-import org.ntqqrev.acidify.model.Peer
-import org.ntqqrev.acidify.model.SessionStore
+import org.ntqqrev.acidify.model.*
 import org.ntqqrev.acidify.model.message.IncomingMessage
 
 /**
@@ -120,6 +116,11 @@ public sealed interface BotEvent {
 
     public data class FriendCategoriesChange(
         public val categories: List<FriendCategory>? = null,
+    ) : BotEvent
+
+    public data class FriendDelete(
+        public val friendUin: Long,
+        public val friendUid: String,
     ) : BotEvent
 
     public data class PinChange(

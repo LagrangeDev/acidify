@@ -10,7 +10,13 @@ internal class ExtSnsFlagChange(
     @Serializable
     internal class Body(
         @ProtoNumber(2) val type: Int = 0,
+        @ProtoNumber(14) val delFriend: DelFriend? = null,
         @ProtoNumber(20) val configuration: Configuration? = null,
+    )
+
+    @Serializable
+    internal class DelFriend(
+        @ProtoNumber(1) val uids: List<String> = emptyList(),
     )
 
     @Serializable

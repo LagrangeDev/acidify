@@ -123,6 +123,17 @@ public sealed interface ProtocolEvent {
      */
     public data object FriendCategoriesChanged : ProtocolEvent
 
+    /**
+     * Friend deletion push (`0x210_0x27`, `op == 5`, `msg_del_friend` field 14).
+     *
+     * Fired when a friend is removed from the current account's buddy list (either deleted on
+     * another logged-in device or bidirectionally deleted by the peer).
+     */
+    public data class FriendDeleted(
+        public val friendUin: Long? = null,
+        public val friendUid: String,
+    ) : ProtocolEvent
+
     public data class PinChanged(
         public val peer: Peer,
         public val isPinned: Boolean,
