@@ -5,7 +5,7 @@ import org.ntqqrev.acidify.model.album.*
 
 internal fun QunRight.toModel(): GroupAlbumRights = GroupAlbumRights(
     rights = rights.map { GroupAlbumRight.fromRawValue(it) },
-    normalUpload = normalUpload,
+    normalUpload = normalUpload != 0L,
 )
 
 internal fun QunUser.toModel(): GroupAlbumUser = GroupAlbumUser(
@@ -25,7 +25,7 @@ internal fun QunLbs.toModel(): GroupAlbumLbs = GroupAlbumLbs(
 internal fun QunLike.toModel(): GroupAlbumLikeInfo = GroupAlbumLikeInfo(
     key = key,
     count = count,
-    liked = liked,
+    liked = liked != 0L,
 )
 
 internal fun QunSpecUrl.toModel(): GroupAlbumPicUrl? {
@@ -55,8 +55,8 @@ internal fun QunImage.toModel(): GroupAlbumImage = GroupAlbumImage(
     lloc = lloc,
     urls = photoUrl.mapNotNull { it.toModel() },
     defaultUrl = defaultUrl?.toDefaultModel(),
-    isGif = isGif,
-    hasRaw = hasRaw,
+    isGif = isGif != 0L,
+    hasRaw = hasRaw != 0L,
 )
 
 internal fun QunVideo.toModel(): GroupAlbumVideo = GroupAlbumVideo(
@@ -83,7 +83,7 @@ internal fun QunMedia.toModel(): GroupAlbumMedia = GroupAlbumMedia(
     shootTime = shootTime,
     like = like?.toModel(),
     commentCount = comment?.count ?: 0,
-    isLivePhoto = isLivePhoto,
+    isLivePhoto = isLivePhoto != 0L,
     clientKey = clientKey,
     fileSize = fileSize,
 )
@@ -100,7 +100,7 @@ internal fun QunAlbumInfo.toModel(): GroupAlbum = GroupAlbum(
     cover = cover?.toModel(),
     creator = creator?.toModel(),
     topFlag = topFlag,
-    allowShare = allowShare,
+    allowShare = allowShare != 0L,
     sortType = sortType,
 )
 
@@ -127,5 +127,5 @@ internal fun QunAlbumSummaryProto.toModel(): GroupAlbumSummary = GroupAlbumSumma
     latestPromptUin = latestPromptUin.toLongOrNull() ?: 0L,
     recentMedias = mediaList.map { it.toModel() },
     unreadCount = unreadNum,
-    isTopped = isTopped,
+    isTopped = isTopped != 0L,
 )

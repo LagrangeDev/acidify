@@ -55,7 +55,7 @@ internal class QunGetMainPageRsp(
 internal class QunGetAlbumListRsp(
     @ProtoNumber(1) val albumList: List<QunAlbumInfo> = emptyList(),
     @ProtoNumber(2) val attachInfo: String = "",
-    @ProtoNumber(3) val hasMore: Boolean = false,
+    @ProtoNumber(3) val hasMore: Long = 0,
     @ProtoNumber(4) val right: QunRight? = null,
 )
 
@@ -71,8 +71,8 @@ internal class QunGetMediaListRsp(
     @ProtoNumber(3) val mediaList: List<QunMedia> = emptyList(),
     @ProtoNumber(4) val prevAttachInfo: String = "",
     @ProtoNumber(5) val nextAttachInfo: String = "",
-    @ProtoNumber(6) val prevHasMore: Boolean = false,
-    @ProtoNumber(7) val nextHasMore: Boolean = false,
+    @ProtoNumber(6) val prevHasMore: Long = 0,
+    @ProtoNumber(7) val nextHasMore: Long = 0,
     @ProtoNumber(8) val mediaIndex: Int = 0,
     @ProtoNumber(9) val right: QunRight? = null,
     @ProtoNumber(11) val filterMaskMaxPullCount: Int = 0,
@@ -83,7 +83,7 @@ internal class QunGetMediaListRsp(
 internal class QunGetAllAlbumListRsp(
     @ProtoNumber(1) val qunList: List<QunAlbumSummaryProto> = emptyList(),
     @ProtoNumber(2) val attachInfo: String = "",
-    @ProtoNumber(3) val hasMore: Boolean = false,
+    @ProtoNumber(3) val hasMore: Long = 0,
 )
 
 @Serializable
@@ -96,7 +96,7 @@ internal class QunGetRightRsp(
 @Serializable
 internal class QunRight(
     @ProtoNumber(1) val rights: List<Int> = emptyList(),
-    @ProtoNumber(2) val normalUpload: Boolean = false,
+    @ProtoNumber(2) val normalUpload: Long = 0,
 )
 
 @Serializable
@@ -114,10 +114,10 @@ internal class QunAlbumInfo(
     @ProtoNumber(11) val topFlag: Long = 0,
     @ProtoNumber(12) val busiType: Int = 0,
     @ProtoNumber(13) val status: Int = 0,
-    @ProtoNumber(15) val allowShare: Boolean = false,
-    @ProtoNumber(16) val isSubscribe: Boolean = false,
+    @ProtoNumber(15) val allowShare: Long = 0,
+    @ProtoNumber(16) val isSubscribe: Long = 0,
     @ProtoNumber(17) val bitmap: String = "",
-    @ProtoNumber(18) val isShareAlbum: Boolean = false,
+    @ProtoNumber(18) val isShareAlbum: Long = 0,
     @ProtoNumber(20) val qzAlbumType: Int = 0,
     @ProtoNumber(23) val coverType: Int = 0,
     @ProtoNumber(26) val defaultDesc: String = "",
@@ -156,7 +156,7 @@ internal class QunMedia(
     @ProtoNumber(14) val shootTime: Long = 0,
     @ProtoNumber(15) val linkId: Long = 0,
     @ProtoNumber(17) val lbsSource: Int = 0,
-    @ProtoNumber(18) val isLivePhoto: Boolean = false,
+    @ProtoNumber(18) val isLivePhoto: Long = 0,
     @ProtoNumber(20) val clientKey: String = "",
     @ProtoNumber(21) val fileSize: Long = 0,
 )
@@ -168,8 +168,8 @@ internal class QunImage(
     @ProtoNumber(3) val lloc: String = "",
     @ProtoNumber(4) val photoUrl: List<QunSpecUrl> = emptyList(),
     @ProtoNumber(5) val defaultUrl: PicUrl? = null,
-    @ProtoNumber(6) val isGif: Boolean = false,
-    @ProtoNumber(7) val hasRaw: Boolean = false,
+    @ProtoNumber(6) val isGif: Long = 0,
+    @ProtoNumber(7) val hasRaw: Long = 0,
 )
 
 @Serializable
@@ -202,7 +202,7 @@ internal class QunUser(
 internal class QunLike(
     @ProtoNumber(1) val key: String = "",
     @ProtoNumber(2) val count: Int = 0,
-    @ProtoNumber(3) val liked: Boolean = false,
+    @ProtoNumber(3) val liked: Long = 0,
 )
 
 @Serializable
@@ -237,5 +237,5 @@ internal class QunAlbumSummaryProto(
     @ProtoNumber(7) val latestPromptUin: String = "",
     @ProtoNumber(8) val mediaList: List<QunMedia> = emptyList(),
     @ProtoNumber(9) val unreadNum: Int = 0,
-    @ProtoNumber(10) val isTopped: Boolean = false,
+    @ProtoNumber(10) val isTopped: Long = 0,
 )

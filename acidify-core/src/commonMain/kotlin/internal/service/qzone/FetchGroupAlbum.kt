@@ -44,7 +44,7 @@ internal object FetchGroupAlbumList : QunAlbumQWebService<FetchGroupAlbumList.Re
         val rsp = payload.pbDecode<QunGetAlbumListRsp>()
         return GroupAlbumPage(
             albums = rsp.albumList.map { it.toModel() },
-            nextAttachInfo = rsp.attachInfo.takeIf { rsp.hasMore && it.isNotEmpty() },
+            nextAttachInfo = rsp.attachInfo.takeIf { rsp.hasMore != 0L && it.isNotEmpty() },
             rights = rsp.right?.toModel(),
         )
     }
@@ -96,8 +96,8 @@ internal object FetchGroupAlbumMediaList : QunAlbumQWebService<FetchGroupAlbumMe
             album = rsp.album?.toModel(),
             batches = rsp.batchList.map { it.toModel() },
             medias = rsp.mediaList.map { it.toModel() },
-            prevAttachInfo = rsp.prevAttachInfo.takeIf { rsp.prevHasMore && it.isNotEmpty() },
-            nextAttachInfo = rsp.nextAttachInfo.takeIf { rsp.nextHasMore && it.isNotEmpty() },
+            prevAttachInfo = rsp.prevAttachInfo.takeIf { rsp.prevHasMore != 0L && it.isNotEmpty() },
+            nextAttachInfo = rsp.nextAttachInfo.takeIf { rsp.nextHasMore != 0L && it.isNotEmpty() },
             mediaIndex = rsp.mediaIndex,
             rights = rsp.right?.toModel(),
             totalCount = rsp.totalCount,
@@ -120,7 +120,7 @@ internal object FetchAllGroupAlbumList : QunAlbumQWebService<FetchAllGroupAlbumL
         val rsp = payload.pbDecode<QunGetAllAlbumListRsp>()
         return AllGroupAlbumPage(
             groups = rsp.qunList.map { it.toModel() },
-            nextAttachInfo = rsp.attachInfo.takeIf { rsp.hasMore && it.isNotEmpty() },
+            nextAttachInfo = rsp.attachInfo.takeIf { rsp.hasMore != 0L && it.isNotEmpty() },
         )
     }
 }
