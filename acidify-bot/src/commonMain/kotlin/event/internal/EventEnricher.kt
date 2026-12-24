@@ -76,6 +76,10 @@ internal class EventEnricher(
                 bot.emitEvent(BotEvent.MessageReceive(msg))
             }
 
+            is ProtocolEvent.DatalineMessageReceived -> {
+                bot.emitEvent(BotEvent.DatalineMessageReceive(event.message))
+            }
+
             is ProtocolEvent.VoiceTranscribed -> {
                 bot.emitEvent(
                     BotEvent.VoiceTranscribed(

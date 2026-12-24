@@ -7,6 +7,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import org.ntqqrev.acidify.AcidifyClient
+import org.ntqqrev.acidify.internal.message.DatalineParser
 import org.ntqqrev.acidify.internal.message.MessageParser
 import org.ntqqrev.acidify.internal.proto.message.action.SsoBatchGetC2cMsgReq
 import org.ntqqrev.acidify.internal.proto.message.action.SsoSyncGroupMsgReq
@@ -18,6 +19,7 @@ import org.ntqqrev.acidify.internal.service.system.FetchUserInfo
 import org.ntqqrev.acidify.internal.service.system.SendInfoSync
 import org.ntqqrev.acidify.model.GroupMsgMask
 import org.ntqqrev.acidify.model.PinnedChats
+import org.ntqqrev.acidify.model.dataline.DatalineMessage
 import org.ntqqrev.acidify.model.message.IncomingMessage
 import org.ntqqrev.acidify.model.sync.FriendSyncRange
 import org.ntqqrev.acidify.model.sync.GroupSyncRange
@@ -134,11 +136,36 @@ public class SyncApi internal constructor(
             // Merge first-view group messages across fragments
             val groupMessages = mergeGroupMsgItems(acc.groupMsgItems)
 
-            // Merge C2C sessions and messages
+            // Cache online devices early so offline Dataline messages can resolve instId -> clientType
+            val onlineDevices = acc.onlineDevices.map { dev ->
+                OnlineDevice(
+                    instanceId = dev.instanceId,
+                    clientType = dev.clientType,
+                    newClientType = dev.newClientType,
+                    platformId = dev.platformId,
+                    state = dev.state,
+                    lockStatus = dev.lockStatus,
+                    deviceName = dev.deviceName,
+                    subInfo = dev.subInfo,
+                )
+            }
+            if (onlineDevices.isNotEmpty()) {
+                client.dataline.updateOnlineDevices(onlineDevices)
+            }
+
+            // Merge C2C sessions and messages (splitting out 0x211_0x7 Dataline messages)
             val friendSessionMap = linkedMapOf<String, MutableFriendSession>()
+            val rawDatalineMessages = mutableListOf<DatalineMessage>()
             acc.c2cUinPairs.forEach { pair ->
                 val key = pair.peerUid.ifEmpty { pair.peerUin.toString() }
-                val parsed = pair.messages.mapNotNull { MessageParser.parseIncoming(client, it) }
+                val parsed = mutableListOf<IncomingMessage>()
+                for (rawMsg in pair.messages) {
+                    if (DatalineParser.isDatalineMessage(rawMsg)) {
+                        DatalineParser.parse(client, rawMsg)?.let { rawDatalineMessages += it }
+                    } else {
+                        MessageParser.parseIncoming(client, rawMsg)?.let { parsed += it }
+                    }
+                }
                 val existing = friendSessionMap[key]
                 if (existing == null) {
                     friendSessionMap[key] = MutableFriendSession(
@@ -151,7 +178,7 @@ public class SyncApi internal constructor(
                         isComplete = pair.isComplete != 0,
                         c2cType = pair.c2cType,
                         serviceType = pair.serviceType,
-                        messages = parsed.toMutableList(),
+                        messages = parsed,
                     )
                 } else {
                     if (existing.peerUin == 0L && pair.peerUin > 0L) existing.peerUin = pair.peerUin
@@ -164,6 +191,15 @@ public class SyncApi internal constructor(
                     existing.messages += parsed
                 }
             }
+            val datalineMessages = rawDatalineMessages
+                .distinctBy { msg ->
+                    if (msg.sequence != 0L) {
+                        Triple(msg.sequence, msg.subCmd, msg.sessionId)
+                    } else {
+                        msg
+                    }
+                }
+                .sortedWith(compareBy<DatalineMessage> { it.timestamp }.thenBy { it.sequence })
             val friendSessions = friendSessionMap.values.map { session ->
                 val deduped = session.messages
                     .distinctBy { it.sequence }
@@ -204,23 +240,11 @@ public class SyncApi internal constructor(
                 )
             }
 
-            val onlineDevices = acc.onlineDevices.map { dev ->
-                OnlineDevice(
-                    instanceId = dev.instanceId,
-                    clientType = dev.clientType,
-                    newClientType = dev.newClientType,
-                    platformId = dev.platformId,
-                    state = dev.state,
-                    lockStatus = dev.lockStatus,
-                    deviceName = dev.deviceName,
-                    subInfo = dev.subInfo,
-                )
-            }
-
             val nextC2cLastMsgTime = maxOf(
                 cursor.c2cLastMsgTime,
                 friendSessions.maxOfOrNull { it.lastMsgTime } ?: 0L,
                 friendSessions.flatMap { it.messages }.maxOfOrNull { it.timestamp } ?: 0L,
+                datalineMessages.maxOfOrNull { it.timestamp } ?: 0L,
             )
             val nextGroupLastMsgTime = maxOf(
                 cursor.groupLastMsgTime,
@@ -239,6 +263,7 @@ public class SyncApi internal constructor(
                 groupNodes = groupNodes,
                 groupMessages = groupMessages,
                 friendSessions = friendSessions,
+                datalineMessages = datalineMessages,
                 pinnedChats = pinnedChats,
                 onlineDevices = onlineDevices,
                 suggestSyncInterval = resp.syncInterval,

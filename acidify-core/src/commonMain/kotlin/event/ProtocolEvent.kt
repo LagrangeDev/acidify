@@ -4,6 +4,7 @@ import org.ntqqrev.acidify.model.GroupMsgMask
 import org.ntqqrev.acidify.model.KickInfo
 import org.ntqqrev.acidify.model.Peer
 import org.ntqqrev.acidify.model.SessionStore
+import org.ntqqrev.acidify.model.dataline.DatalineMessage
 import org.ntqqrev.acidify.model.message.IncomingMessage
 
 /**
@@ -31,6 +32,14 @@ public sealed interface ProtocolEvent {
 
     public data class MessageReceived(
         public val message: IncomingMessage,
+    ) : ProtocolEvent
+
+    /**
+     * Cross-device Dataline (`0x211_0x7`, `chat_type = 8`) message received from or echoed to
+     * another logged-in device of the current account (e.g., "我的手机", "我的Pad", "我的电脑").
+     */
+    public data class DatalineMessageReceived(
+        public val message: DatalineMessage,
     ) : ProtocolEvent
 
     public data class VoiceTranscribed(

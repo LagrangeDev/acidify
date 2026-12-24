@@ -6,6 +6,7 @@ import org.ntqqrev.acidify.internal.service.file.*
 import org.ntqqrev.acidify.internal.service.friend.FetchFriends
 import org.ntqqrev.acidify.internal.util.MediaSourceMetadata
 import org.ntqqrev.acidify.model.Peer
+import org.ntqqrev.acidify.model.dataline.DatalineFileDownloadInfo
 import org.ntqqrev.acidify.model.file.GroupFileSystemList
 import org.ntqqrev.acidify.spi.MediaSource
 import org.ntqqrev.acidify.spi.MediaSource.Companion.toMediaSource
@@ -259,6 +260,38 @@ public class FileApi internal constructor(
             fileId = fileId,
         ),
     )
+
+    /**
+     * Resolves full download endpoint metadata for a Dataline FTN file (`0x211_0x7`, `sub_cmd = 1` / `9`)
+     * via `OfflineFilleHandleSvr.pb_ftn_CMD_REQ_APPLY_DOWNLOAD-1200` (`cmd_0x346`).
+     *
+     * @param fileId FTN file UUID (`DatalineFtnFile.fileId`).
+     * @param ownerType FTN owner type (`2` by default; `1` for sender-owned fallback).
+     */
+    public suspend fun getDatalineFileDownloadInfo(
+        fileId: String,
+        ownerType: Int = 2,
+    ): DatalineFileDownloadInfo = client.callService(
+        GetDatalineFileDownloadUrl,
+        GetDatalineFileDownloadUrl.Req(
+            fileUuid = fileId,
+            ownerType = ownerType,
+        ),
+    )
+
+    /**
+     * Resolves a direct download URL for a Dataline FTN file (`0x211_0x7`, `sub_cmd = 1` / `9`).
+     *
+     * @param fileId FTN file UUID (`DatalineFtnFile.fileId`).
+     * @param ownerType FTN owner type (`2` by default; `1` for sender-owned fallback).
+     */
+    public suspend fun getDatalineFileDownloadUrl(
+        fileId: String,
+        ownerType: Int = 2,
+    ): String = getDatalineFileDownloadInfo(
+        fileId = fileId,
+        ownerType = ownerType,
+    ).url
 
     /**
      * Lists files and folders in a group directory.

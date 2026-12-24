@@ -8,6 +8,7 @@ import kotlinx.serialization.json.*
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.UnsafeAcidifyApi
 import org.ntqqrev.acidify.event.ProtocolEvent
+import org.ntqqrev.acidify.internal.message.DatalineParser
 import org.ntqqrev.acidify.internal.message.MessageParser
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 import org.ntqqrev.acidify.internal.proto.message.PushMsg
@@ -67,6 +68,11 @@ internal object ProtocolEventDecoder {
 
         recordIdentity(client, routingHead.fromUin, routingHead.fromUid)
         recordIdentity(client, routingHead.toUin, routingHead.toUid)
+
+        if (DatalineParser.isDatalineMessage(commonMsg)) {
+            val datalineMsg = DatalineParser.parse(client, commonMsg) ?: return emptyList()
+            return listOf(ProtocolEvent.DatalineMessageReceived(datalineMsg))
+        }
 
         if (contentHead.type in messageTypes) {
             return parseMessage(client, commonMsg)

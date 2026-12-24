@@ -94,6 +94,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
     internal val highway: HighwayContext = HighwayContext(this)
     internal val sliceUpload: SliceUploadContext = SliceUploadContext(this)
     internal val infoSync: InfoSyncContext = InfoSyncContext(this)
+    internal val dataline: DatalineContext = DatalineContext()
     internal val weiyunCollector: WeiyunCollectorTransport = WeiyunCollectorTransport(this)
 
     @OptIn(UnsafeAcidifyApi::class)
@@ -303,6 +304,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
 
     private suspend fun clearSessionContexts() {
         infoSync.cancelAll()
+        dataline.clear()
         ticket.clear()
         highway.clear()
     }

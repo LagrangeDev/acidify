@@ -18,6 +18,7 @@ import org.ntqqrev.acidify.logging.LogHandler
 import org.ntqqrev.acidify.logging.LogLevel
 import org.ntqqrev.acidify.model.GroupMsgMask
 import org.ntqqrev.acidify.model.Peer
+import org.ntqqrev.acidify.model.dataline.DatalineDeviceType
 import org.ntqqrev.yogurt.YogurtApp
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -148,6 +149,23 @@ fun Application.configureEventLogging() = launch {
                     .joinToSingleLine()
                     .shorten(50)
                 logger.d { "$prefix $content" }
+            }
+
+            is BotEvent.DatalineMessageReceive -> {
+                val msg = event.message
+                val deviceLabel = when (msg.peerDevice) {
+                    DatalineDeviceType.PHONE -> "我的手机"
+                    DatalineDeviceType.PAD -> "我的Pad"
+                    DatalineDeviceType.PC -> "我的电脑"
+                    DatalineDeviceType.UNKNOWN -> "其他设备"
+                }
+                val content = when {
+                    msg.segments.isNotEmpty() -> msg.segments.joinToString("")
+                    msg.ftnFiles.isNotEmpty() -> msg.ftnFiles.joinToString(", ") { "[文件 ${it.fileName}]" }
+                    msg.nfcFiles.isNotEmpty() -> msg.nfcFiles.joinToString(", ") { "[近场文件 ${it.fileName}]" }
+                    else -> "[subCmd=${msg.subCmd}]"
+                }.joinToSingleLine().shorten(50)
+                logger.d { "[${brightCyan(deviceLabel)}] $content" }
             }
 
             is BotEvent.VoiceTranscribed -> {

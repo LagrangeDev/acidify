@@ -1,6 +1,7 @@
 package org.ntqqrev.acidify.bot.event
 
 import org.ntqqrev.acidify.model.*
+import org.ntqqrev.acidify.model.dataline.DatalineMessage
 import org.ntqqrev.acidify.model.message.IncomingMessage
 
 /**
@@ -30,6 +31,14 @@ public sealed interface BotEvent {
 
     public data class MessageReceive(
         public val message: IncomingMessage,
+    ) : BotEvent
+
+    /**
+     * Cross-device Dataline (`0x211_0x7`) message from or echoed to another logged-in device
+     * of the current account (e.g., "我的手机", "我的Pad", "我的电脑").
+     */
+    public data class DatalineMessageReceive(
+        public val message: DatalineMessage,
     ) : BotEvent
 
     public data class VoiceTranscribed(
