@@ -5,8 +5,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import org.ntqqrev.acidify.AcidifyClient
+import org.ntqqrev.acidify.ConnectionState
 import org.ntqqrev.acidify.api.AndroidAuthApi
 import org.ntqqrev.acidify.api.AuthApi
 import org.ntqqrev.acidify.api.PcAuthApi
@@ -17,11 +19,22 @@ import org.ntqqrev.acidify.bot.entity.internal.EntityCache
 import org.ntqqrev.acidify.bot.event.BotEvent
 import org.ntqqrev.acidify.bot.event.internal.EventEnricher
 import org.ntqqrev.acidify.bot.message.OutgoingMessageBuilder
+import org.ntqqrev.acidify.model.FriendCategory
+import org.ntqqrev.acidify.model.FriendRequest
+import org.ntqqrev.acidify.model.GroupNotification
 import org.ntqqrev.acidify.model.Peer
+import org.ntqqrev.acidify.model.PinnedChats
+import org.ntqqrev.acidify.model.UserInfo
+import org.ntqqrev.acidify.model.dataline.DatalineFileDownloadInfo
 import org.ntqqrev.acidify.model.face.FaceDetail
+import org.ntqqrev.acidify.model.message.ForwardedMessage
+import org.ntqqrev.acidify.model.message.InlineKeyboardClickResult
 import org.ntqqrev.acidify.model.message.OutgoingSegment
+import org.ntqqrev.acidify.model.message.RecordFormat
 import org.ntqqrev.acidify.model.message.SendMessageOptions
 import org.ntqqrev.acidify.model.message.SendMessageResult
+import org.ntqqrev.acidify.model.message.VoiceTranscriptionRequestResult
+import org.ntqqrev.acidify.spi.MediaSource
 
 public typealias PcBot = Bot<PcAuthApi>
 public typealias AndroidBot = Bot<AndroidAuthApi>
@@ -67,6 +80,12 @@ public class Bot<out A : AuthApi>(
     public val uid: String
         get() = client.uid
 
+    public val connectionState: StateFlow<ConnectionState>
+        get() = client.connectionState
+
+    public val isOnline: Boolean
+        get() = client.connectionState.value is ConnectionState.Online
+
     init {
         val resolver = client.config.identityResolver
         if (resolver is AutoFetchIdentityResolver) {
@@ -82,6 +101,11 @@ public class Bot<out A : AuthApi>(
         eventEnricher.start(client.scope)
         reconnectSupervisor.start(client.scope)
         faceCatalog.start(client.scope)
+    }
+
+    public suspend fun offline() {
+        reconnectSupervisor.onManualOffline()
+        client.auth.offline()
     }
 
     public suspend fun shutdown() {
@@ -168,18 +192,7 @@ public class Bot<out A : AuthApi>(
         peer: Peer,
         segments: List<OutgoingSegment>,
         options: SendMessageOptions = SendMessageOptions(),
-    ): SendMessageResult {
-        val resolvedPeer = when (peer) {
-            is Peer.Friend -> if (peer.uid.isNullOrEmpty()) {
-                peer.copy(uid = getUidByUin(peer.uin))
-            } else {
-                peer
-            }
-
-            else -> peer
-        }
-        return client.messages.send(resolvedPeer, segments, options)
-    }
+    ): SendMessageResult = client.messages.send(resolvePeer(peer), segments, options)
 
     public suspend fun sendFriendMessage(
         friendUin: Long,
@@ -210,6 +223,196 @@ public class Bot<out A : AuthApi>(
         segments: List<OutgoingSegment>,
         options: SendMessageOptions = SendMessageOptions(),
     ): SendMessageResult = client.messages.send(Peer.Group(groupUin), segments, options)
+
+    public suspend fun fetchForwardedMessages(resId: String): List<ForwardedMessage> =
+        client.messages.fetchForwardedMessages(resId)
+
+    public suspend fun requestVoiceTranscription(
+        peer: Peer,
+        sequence: Long,
+        requestId: Long? = null,
+    ): VoiceTranscriptionRequestResult =
+        client.messages.requestVoiceTranscription(resolvePeer(peer), sequence, requestId)
+
+    public suspend fun clickInlineKeyboardButton(
+        peer: Peer,
+        botAppId: Long,
+        messageSequence: Long,
+        buttonId: String,
+        callbackData: String = "",
+    ): InlineKeyboardClickResult =
+        client.messages.clickInlineKeyboardButton(peer, botAppId, messageSequence, buttonId, callbackData)
+
+    public suspend fun getMediaDownloadUrl(resourceId: String): String =
+        client.media.getDownloadUrl(resourceId)
+
+    public suspend fun getRecordDownloadUrl(
+        resourceId: String,
+        format: RecordFormat = RecordFormat.ORIGINAL_SILK,
+    ): String = client.media.getRecordDownloadUrl(resourceId, format)
+
+    public suspend fun getVideoThumbnailUrl(resourceId: String): String =
+        client.media.getVideoThumbnailUrl(resourceId)
+
+    public suspend fun getDatalineFileDownloadInfo(
+        fileId: String,
+        ownerType: Int = 2,
+    ): DatalineFileDownloadInfo = client.files.getDatalineFileDownloadInfo(fileId, ownerType)
+
+    public suspend fun getDatalineFileDownloadUrl(
+        fileId: String,
+        ownerType: Int = 2,
+    ): String = client.files.getDatalineFileDownloadUrl(fileId, ownerType)
+
+    public suspend fun fetchUserInfo(uin: Long): UserInfo =
+        client.contacts.fetchUserInfo(uin)
+
+    public suspend fun fetchUserInfo(uid: String): UserInfo =
+        client.contacts.fetchUserInfo(uid)
+
+    public suspend fun fetchAvatarUrl(uin: Long): String =
+        client.contacts.fetchAvatarUrl(uin)
+
+    public suspend fun fetchAvatarUrl(uid: String): String =
+        client.contacts.fetchAvatarUrl(uid)
+
+    public suspend fun sendProfileLike(targetUin: Long, count: Int = 1) {
+        val cachedUid = getCachedFriend(targetUin)?.uid
+        if (!cachedUid.isNullOrEmpty()) {
+            client.contacts.sendProfileLike(Peer.Friend(targetUin, cachedUid), count)
+        } else {
+            client.contacts.sendProfileLike(targetUin, count)
+        }
+    }
+
+    public suspend fun setNickname(nickname: String) {
+        client.contacts.setNickname(nickname)
+    }
+
+    public suspend fun setBio(bio: String) {
+        client.contacts.setBio(bio)
+    }
+
+    public suspend fun setAvatar(source: MediaSource) {
+        client.contacts.setAvatar(source)
+    }
+
+    public suspend fun setAvatar(data: ByteArray) {
+        client.contacts.setAvatar(data)
+    }
+
+    public suspend fun fetchPins(): PinnedChats =
+        client.contacts.fetchPins()
+
+    public suspend fun fetchFriendCategories(): List<FriendCategory> =
+        client.contacts.fetchFriendCategories()
+
+    public suspend fun createFriendCategory(name: String, sortId: Int? = null): FriendCategory =
+        client.contacts.createFriendCategory(name, sortId)
+
+    public suspend fun deleteFriendCategory(categoryId: Int) {
+        client.contacts.deleteFriendCategory(categoryId)
+        invalidateFriends()
+    }
+
+    public suspend fun renameFriendCategory(categoryId: Int, name: String) {
+        client.contacts.renameFriendCategory(categoryId, name)
+        invalidateFriends()
+    }
+
+    public suspend fun reorderFriendCategories(categoryIds: List<Int>) {
+        client.contacts.reorderFriendCategories(categoryIds)
+    }
+
+    public suspend fun fetchFriendRequests(
+        isFiltered: Boolean = false,
+        limit: Int = 20,
+    ): List<FriendRequest> = client.contacts.fetchFriendRequests(isFiltered, limit)
+
+    public suspend fun acceptFriendRequest(
+        initiatorUid: String,
+        isFiltered: Boolean = false,
+    ) {
+        client.contacts.acceptFriendRequest(initiatorUid, isFiltered)
+        invalidateFriends()
+    }
+
+    public suspend fun rejectFriendRequest(
+        initiatorUid: String,
+        isFiltered: Boolean = false,
+    ) {
+        client.contacts.rejectFriendRequest(initiatorUid, isFiltered)
+    }
+
+    public suspend fun fetchGroupNotifications(
+        isFiltered: Boolean = false,
+        startSequence: Long? = null,
+        count: Int = 20,
+    ): Pair<List<GroupNotification>, Long?> =
+        client.groups.fetchNotifications(isFiltered, startSequence, count)
+
+    public suspend fun setGroupJoinRequest(
+        groupUin: Long,
+        notificationSeq: Long,
+        isFiltered: Boolean = false,
+        accept: Boolean = true,
+        reason: String = "",
+        eventType: Int = 1,
+    ) {
+        client.groups.setJoinRequest(
+            groupUin = groupUin,
+            notificationSeq = notificationSeq,
+            isFiltered = isFiltered,
+            accept = accept,
+            reason = reason,
+            eventType = eventType,
+        )
+        if (accept) {
+            getCachedGroup(groupUin)?.invalidateMembers()
+        }
+    }
+
+    public suspend fun setGroupRequest(
+        groupUin: Long,
+        sequence: Long,
+        eventType: Int,
+        accept: Boolean,
+        isFiltered: Boolean = false,
+        reason: String = "",
+    ) {
+        client.groups.setGroupRequest(
+            groupUin = groupUin,
+            sequence = sequence,
+            eventType = eventType,
+            accept = accept,
+            isFiltered = isFiltered,
+            reason = reason,
+        )
+        if (accept) {
+            getCachedGroup(groupUin)?.invalidateMembers()
+        }
+    }
+
+    public suspend fun setGroupInvitation(
+        groupUin: Long,
+        invitationSeq: Long,
+        accept: Boolean,
+    ) {
+        client.groups.setGroupInvitation(groupUin, invitationSeq, accept)
+        if (accept) {
+            invalidateGroups()
+        }
+    }
+
+    private suspend fun resolvePeer(peer: Peer): Peer = when (peer) {
+        is Peer.Friend -> if (peer.uid.isNullOrEmpty()) {
+            peer.copy(uid = getUidByUin(peer.uin))
+        } else {
+            peer
+        }
+
+        else -> peer
+    }
 
     internal suspend fun emitEvent(event: BotEvent) {
         eventsMut.emit(event)
@@ -256,6 +459,11 @@ public class Bot<out A : AuthApi>(
     }
 
     internal fun getCachedFriend(uin: Long): BotFriend? = friendCache.getCached(uin)
+
+    internal fun findCachedCategoryName(categoryId: Int): String? =
+        friendCache.getAllCached()
+            .firstOrNull { it.categoryId == categoryId && it.categoryName.isNotEmpty() }
+            ?.categoryName
 
     internal fun getCachedGroup(uin: Long): BotGroup? = groupCache.getCached(uin)
 

@@ -9,10 +9,12 @@ import org.ntqqrev.acidify.model.UserGender
 import org.ntqqrev.acidify.model.UserInfo
 import org.ntqqrev.acidify.model.message.HistoryMessages
 import org.ntqqrev.acidify.model.message.IncomingMessage
+import org.ntqqrev.acidify.model.message.InlineKeyboardClickResult
 import org.ntqqrev.acidify.model.message.MessageRecallReceipt
 import org.ntqqrev.acidify.model.message.OutgoingSegment
 import org.ntqqrev.acidify.model.message.SendMessageOptions
 import org.ntqqrev.acidify.model.message.SendMessageResult
+import org.ntqqrev.acidify.model.message.VoiceTranscriptionRequestResult
 import org.ntqqrev.acidify.spi.MediaSource
 
 /**
@@ -79,6 +81,20 @@ public class BotFriend internal constructor(
         bot.client.messages.markRead(asPeer(), sequence, timestamp)
     }
 
+    public suspend fun requestVoiceTranscription(
+        sequence: Long,
+        requestId: Long? = null,
+    ): VoiceTranscriptionRequestResult =
+        bot.client.messages.requestVoiceTranscription(asPeer(), sequence, requestId)
+
+    public suspend fun clickInlineKeyboardButton(
+        botAppId: Long,
+        messageSequence: Long,
+        buttonId: String,
+        callbackData: String = "",
+    ): InlineKeyboardClickResult =
+        bot.client.messages.clickInlineKeyboardButton(asPeer(), botAppId, messageSequence, buttonId, callbackData)
+
     public suspend fun sendNudge(isSelf: Boolean = false) {
         bot.client.contacts.sendFriendNudge(uin, isSelf)
     }
@@ -94,7 +110,13 @@ public class BotFriend internal constructor(
 
     public suspend fun setCategory(categoryId: Int) {
         bot.client.contacts.setFriendCategory(asPeer(), categoryId)
-        updateInfo { it.copy(categoryId = categoryId) }
+        val categoryName = bot.findCachedCategoryName(categoryId)
+        updateInfo {
+            it.copy(
+                categoryId = categoryId,
+                categoryName = categoryName ?: "",
+            )
+        }
     }
 
     public suspend fun setPinned(isPinned: Boolean) {

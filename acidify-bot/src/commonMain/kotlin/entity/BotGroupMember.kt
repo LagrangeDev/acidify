@@ -4,6 +4,7 @@ import kotlinx.atomicfu.atomic
 import org.ntqqrev.acidify.bot.Bot
 import org.ntqqrev.acidify.model.GroupMemberInfo
 import org.ntqqrev.acidify.model.GroupMemberRole
+import org.ntqqrev.acidify.model.Peer
 import org.ntqqrev.acidify.model.UserInfo
 import kotlin.time.Clock
 
@@ -71,6 +72,10 @@ public class BotGroupMember internal constructor(
 
     public suspend fun sendNudge() {
         bot.client.groups.sendNudge(group.uin, uin)
+    }
+
+    public suspend fun sendLike(count: Int = 1) {
+        bot.client.contacts.sendProfileLike(Peer.Friend(uin = uin, uid = uid), count)
     }
 
     public suspend fun fetchUserInfo(): UserInfo =

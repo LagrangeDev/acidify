@@ -15,9 +15,11 @@ import org.ntqqrev.acidify.model.message.EssenceMessageResult
 import org.ntqqrev.acidify.model.message.HistoryMessages
 import org.ntqqrev.acidify.model.message.ImageFormat
 import org.ntqqrev.acidify.model.message.IncomingMessage
+import org.ntqqrev.acidify.model.message.InlineKeyboardClickResult
 import org.ntqqrev.acidify.model.message.OutgoingSegment
 import org.ntqqrev.acidify.model.message.SendMessageOptions
 import org.ntqqrev.acidify.model.message.SendMessageResult
+import org.ntqqrev.acidify.model.message.VoiceTranscriptionRequestResult
 import org.ntqqrev.acidify.spi.MediaSource
 
 /**
@@ -91,6 +93,20 @@ public class BotGroup internal constructor(
     public suspend fun markRead(sequence: Long) {
         bot.client.messages.markRead(asPeer(), sequence)
     }
+
+    public suspend fun requestVoiceTranscription(
+        sequence: Long,
+        requestId: Long? = null,
+    ): VoiceTranscriptionRequestResult =
+        bot.client.messages.requestVoiceTranscription(asPeer(), sequence, requestId)
+
+    public suspend fun clickInlineKeyboardButton(
+        botAppId: Long,
+        messageSequence: Long,
+        buttonId: String,
+        callbackData: String = "",
+    ): InlineKeyboardClickResult =
+        bot.client.messages.clickInlineKeyboardButton(uin, botAppId, messageSequence, buttonId, callbackData)
 
     public suspend fun setName(name: String) {
         bot.client.groups.setName(uin, name)
@@ -207,6 +223,40 @@ public class BotGroup internal constructor(
 
     public suspend fun deleteAnnouncement(announcementId: String) {
         bot.client.groups.deleteAnnouncement(uin, announcementId)
+    }
+
+    public suspend fun setJoinRequest(
+        notificationSeq: Long,
+        isFiltered: Boolean = false,
+        accept: Boolean = true,
+        reason: String = "",
+        eventType: Int = 1,
+    ) {
+        bot.setGroupJoinRequest(
+            groupUin = uin,
+            notificationSeq = notificationSeq,
+            isFiltered = isFiltered,
+            accept = accept,
+            reason = reason,
+            eventType = eventType,
+        )
+    }
+
+    public suspend fun setGroupRequest(
+        sequence: Long,
+        eventType: Int,
+        accept: Boolean,
+        isFiltered: Boolean = false,
+        reason: String = "",
+    ) {
+        bot.setGroupRequest(
+            groupUin = uin,
+            sequence = sequence,
+            eventType = eventType,
+            accept = accept,
+            isFiltered = isFiltered,
+            reason = reason,
+        )
     }
 
     public suspend fun listFiles(

@@ -70,6 +70,11 @@ public class ReconnectSupervisor internal constructor(
         shutdownRequested.value = true
     }
 
+    internal fun onManualOffline() {
+        wasOnline.value = false
+        reconnectJob.getAndSet(null)?.cancel()
+    }
+
     public suspend fun stop() {
         shutdownRequested.value = true
         reconnectJob.getAndSet(null)?.cancelAndJoin()
