@@ -167,6 +167,21 @@ public class ContactApi internal constructor(
     }
 
     /**
+     * Sets the do-not-disturb state for friend [peer].
+     */
+    public suspend fun setFriendDoNotDisturb(peer: Peer.Friend, isDoNotDisturb: Boolean) {
+        val targetUid = resolvePeerUid(peer)
+        client.callService(SetFriendDoNotDisturb, SetFriendDoNotDisturb.Req(targetUid, isDoNotDisturb))
+    }
+
+    /**
+     * Sets the do-not-disturb state for friend [friendUin].
+     */
+    public suspend fun setFriendDoNotDisturb(friendUin: Long, isDoNotDisturb: Boolean) {
+        setFriendDoNotDisturb(Peer.Friend(friendUin), isDoNotDisturb)
+    }
+
+    /**
      * Deletes friend [peer], optionally blocking future requests when [block] is `true`.
      */
     public suspend fun deleteFriend(peer: Peer.Friend, block: Boolean = false) {

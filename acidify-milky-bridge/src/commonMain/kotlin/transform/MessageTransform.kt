@@ -58,6 +58,14 @@ internal suspend fun MilkyContext.transformIncomingMessage(msg: BotIncomingMessa
                 },
                 group = group.toMilkyEntity(),
                 groupMember = member.toMilkyEntity(),
+                reactions = msg.reactions.map { reaction ->
+                    GroupMessageReaction(
+                        faceId = reaction.faceId,
+                        reactionType = reaction.type.toMilkyReactionType(),
+                        count = reaction.count,
+                        isSelfReacted = reaction.isAdded,
+                    )
+                },
             )
         }
 
@@ -329,6 +337,13 @@ internal suspend fun MilkyContext.transformOutgoingSegment(
                 prompt = segment.data.prompt ?: "[聊天记录]",
             )
         }
+
+        is OutgoingSegment.MarketFace -> BotOutgoingSegment.MarketFace(
+            emojiId = segment.data.emojiId,
+            emojiPackageId = segment.data.emojiPackageId,
+            key = segment.data.key,
+            summary = segment.data.summary ?: "[商城表情]",
+        )
 
         is OutgoingSegment.LightApp -> BotOutgoingSegment.LightApp(
             jsonPayload = segment.data.jsonPayload,

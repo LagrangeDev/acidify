@@ -1,4 +1,4 @@
-// Generated from Milky 1.3 (1.3.0)
+// Generated from Milky 1.4 (1.4.0-rc.1)
 @file:OptIn(ExperimentalSerializationApi::class)
 
 package org.ntqqrev.milky
@@ -9,8 +9,8 @@ import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
 import kotlinx.serialization.json.*
 
-public const val milkyVersion: String = "1.3"
-public const val milkyPackageVersion: String = "1.3.0"
+public const val milkyVersion: String = "1.4"
+public const val milkyPackageVersion: String = "1.4.0-rc.1"
 
 @Target(AnnotationTarget.PROPERTY)
 public annotation class LiteralDefault(public val value: String)
@@ -521,6 +521,44 @@ public sealed class Event {
         public val displayActionImgUrl: String get() = data.displayActionImgUrl
     }
 
+    /**
+     * 好友消息免打扰变更事件
+     * @since 1.4
+     */
+    @Serializable
+    @SerialName("friend_do_not_disturb_change")
+    public data class FriendDoNotDisturbChange(
+        /** 事件 Unix 时间戳（秒） */
+        @SerialName("time") public override val time: Long,
+        /** 机器人 QQ 号 */
+        @SerialName("self_id") public override val selfId: Long,
+        /** 数据字段 */
+        @SerialName("data") public val data: Data
+    ) : Event() {
+        /**
+         * 好友消息免打扰变更事件
+         * @since 1.4
+         */
+        @Serializable
+        public data class Data(
+            /** 好友 QQ 号 */
+            @SerialName("user_id") public val userId: Long,
+            /** 是否开启消息免打扰，`false` 表示取消免打扰 */
+            @SerialName("is_do_not_disturb") public val isDoNotDisturb: Boolean,
+        )
+
+        /**
+         * 访问器字段，对应 `data` 中的同名字段
+         * @see [Data.userId]
+         */
+        public val userId: Long get() = data.userId
+        /**
+         * 访问器字段，对应 `data` 中的同名字段
+         * @see [Data.isDoNotDisturb]
+         */
+        public val isDoNotDisturb: Boolean get() = data.isDoNotDisturb
+    }
+
     /** 好友文件上传事件 */
     @Serializable
     @SerialName("friend_file_upload")
@@ -841,6 +879,44 @@ public sealed class Event {
         public val operatorId: Long get() = data.operatorId
     }
 
+    /**
+     * 群消息接收类型变更事件
+     * @since 1.4
+     */
+    @Serializable
+    @SerialName("group_message_receive_type_change")
+    public data class GroupMessageReceiveTypeChange(
+        /** 事件 Unix 时间戳（秒） */
+        @SerialName("time") public override val time: Long,
+        /** 机器人 QQ 号 */
+        @SerialName("self_id") public override val selfId: Long,
+        /** 数据字段 */
+        @SerialName("data") public val data: Data
+    ) : Event() {
+        /**
+         * 群消息接收类型变更事件
+         * @since 1.4
+         */
+        @Serializable
+        public data class Data(
+            /** 群号 */
+            @SerialName("group_id") public val groupId: Long,
+            /** 新的群消息接收类型 */
+            @SerialName("message_receive_type") public val messageReceiveType: String,
+        )
+
+        /**
+         * 访问器字段，对应 `data` 中的同名字段
+         * @see [Data.groupId]
+         */
+        public val groupId: Long get() = data.groupId
+        /**
+         * 访问器字段，对应 `data` 中的同名字段
+         * @see [Data.messageReceiveType]
+         */
+        public val messageReceiveType: String get() = data.messageReceiveType
+    }
+
     /** 群消息表情回应事件 */
     @Serializable
     @SerialName("group_message_reaction")
@@ -1118,6 +1194,11 @@ public data class FriendEntity(
     @SerialName("remark") public val remark: String,
     /** 好友分组 */
     @SerialName("category") public val category: FriendCategoryEntity,
+    /**
+     * 是否开启消息免打扰
+     * @since 1.4
+     */
+    @SerialName("is_do_not_disturb") public val isDoNotDisturb: Boolean,
 )
 
 /** 好友分组实体 */
@@ -1165,6 +1246,11 @@ public data class GroupEntity(
      * @since 1.2
      */
     @SerialName("announcement") public val announcement: String,
+    /**
+     * 群消息接收类型
+     * @since 1.4
+     */
+    @SerialName("message_receive_type") public val messageReceiveType: String,
 )
 
 /** 群成员实体 */
@@ -1253,6 +1339,18 @@ public data class GroupFolderEntity(
     @SerialName("creator_id") public val creatorId: Long,
     /** 文件数量 */
     @SerialName("file_count") public val fileCount: Int,
+)
+
+/**
+ * 自定义表情实体
+ * @since 1.4
+ */
+@Serializable
+public data class CustomFaceEntity(
+    /** 自定义表情 URL */
+    @SerialName("url") public val url: String,
+    /** 自定义表情名称/预览文本 */
+    @SerialName("summary") public val summary: String,
 )
 
 /** 好友请求实体 */
@@ -1421,6 +1519,11 @@ public sealed class IncomingMessage {
         @SerialName("group") public val group: GroupEntity,
         /** 群成员信息 */
         @SerialName("group_member") public val groupMember: GroupMemberEntity,
+        /**
+         * 消息表情回应列表
+         * @since 1.4
+         */
+        @SerialName("reactions") public val reactions: List<GroupMessageReaction>,
     ) : IncomingMessage()
 
     /** 临时会话消息 */
@@ -1484,6 +1587,34 @@ public data class GroupEssenceMessage(
     /** 消息段列表 */
     @Serializable(with = TransformUnknownSegmentListSerializer::class)
     @SerialName("segments") public val segments: List<IncomingSegment>,
+)
+
+/**
+ * 群消息表情回应
+ * @since 1.4
+ */
+@Serializable
+public data class GroupMessageReaction(
+    /** 表情 ID */
+    @SerialName("face_id") public val faceId: String,
+    /** 回应类型 */
+    @SerialName("reaction_type") public val reactionType: String,
+    /** 回应数量 */
+    @SerialName("count") public val count: Int,
+    /** 当前登录账号是否已回应 */
+    @SerialName("is_self_reacted") public val isSelfReacted: Boolean,
+)
+
+/**
+ * 群消息表情回应用户
+ * @since 1.4
+ */
+@Serializable
+public data class GroupMessageReactionUser(
+    /** 回应者 QQ 号 */
+    @SerialName("user_id") public val userId: Long,
+    /** 回应者昵称 */
+    @SerialName("nickname") public val nickname: String,
 )
 
 /** 接收消息段 */
@@ -2300,6 +2431,54 @@ public sealed class OutgoingSegment {
     }
 
     /**
+     * 市场表情消息段
+     * @since 1.4
+     */
+    @Serializable
+    @SerialName("market_face")
+    public data class MarketFace(
+        /** 数据字段 */
+        @SerialName("data") public val data: Data
+    ) : OutgoingSegment() {
+        /**
+         * 市场表情消息段
+         * @since 1.4
+         */
+        @Serializable
+        public data class Data(
+            /** 市场表情包 ID */
+            @SerialName("emoji_package_id") public val emojiPackageId: Int,
+            /** 市场表情 ID */
+            @SerialName("emoji_id") public val emojiId: String,
+            /** 市场表情 Key */
+            @SerialName("key") public val key: String,
+            /** 市场表情预览文本 */
+            @SerialName("summary") public val summary: String? = null,
+        )
+
+        /**
+         * 访问器字段，对应 `data` 中的同名字段
+         * @see [Data.emojiPackageId]
+         */
+        public val emojiPackageId: Int get() = data.emojiPackageId
+        /**
+         * 访问器字段，对应 `data` 中的同名字段
+         * @see [Data.emojiId]
+         */
+        public val emojiId: String get() = data.emojiId
+        /**
+         * 访问器字段，对应 `data` 中的同名字段
+         * @see [Data.key]
+         */
+        public val key: String get() = data.key
+        /**
+         * 访问器字段，对应 `data` 中的同名字段
+         * @see [Data.summary]
+         */
+        public val summary: String? get() = data.summary
+    }
+
+    /**
      * 小程序消息段
      * @since 1.2
      */
@@ -2370,7 +2549,7 @@ public data class GetImplInfoOutput(
     @SerialName("qq_protocol_version") public val qqProtocolVersion: String,
     /** 协议端使用的 QQ 协议平台 */
     @SerialName("qq_protocol_type") public val qqProtocolType: String,
-    /** 协议端实现的 Milky 协议版本，目前为 "1.3" */
+    /** 协议端实现的 Milky 协议版本，目前为 "1.4" */
     @SerialName("milky_version") public val milkyVersion: String,
 )
 
@@ -2602,6 +2781,22 @@ public data class GetCustomFaceUrlListOutput(
     @SerialName("urls") public val urls: List<String>,
 )
 
+/**
+ * 获取自定义表情列表 API 请求参数
+ * @since 1.4
+ */
+public typealias GetCustomFaceListInput = ApiEmptyStruct
+
+/**
+ * 获取自定义表情列表 API 响应数据
+ * @since 1.4
+ */
+@Serializable
+public data class GetCustomFaceListOutput(
+    /** 自定义表情列表 */
+    @SerialName("faces") public val faces: List<CustomFaceEntity>,
+)
+
 /** 获取 Cookies API 请求参数 */
 @Serializable
 public data class GetCookiesInput(
@@ -2815,6 +3010,24 @@ public data class DeleteFriendInput(
  */
 public typealias DeleteFriendOutput = ApiEmptyStruct
 
+/**
+ * 设置好友消息免打扰 API 请求参数
+ * @since 1.4
+ */
+@Serializable
+public data class SetFriendDoNotDisturbInput(
+    /** 好友 QQ 号 */
+    @SerialName("user_id") public val userId: Long,
+    /** 是否开启消息免打扰，`false` 表示取消免打扰 */
+    @SerialName("is_do_not_disturb") @LiteralDefault("true") public val isDoNotDisturb: Boolean = true,
+)
+
+/**
+ * 设置好友消息免打扰 API 响应数据
+ * @since 1.4
+ */
+public typealias SetFriendDoNotDisturbOutput = ApiEmptyStruct
+
 /** 获取好友请求列表 API 请求参数 */
 @Serializable
 public data class GetFriendRequestsInput(
@@ -2951,6 +3164,24 @@ public data class SetGroupWholeMuteInput(
 /** 设置群全员禁言 API 响应数据 */
 public typealias SetGroupWholeMuteOutput = ApiEmptyStruct
 
+/**
+ * 设置群消息接收类型 API 请求参数
+ * @since 1.4
+ */
+@Serializable
+public data class SetGroupMessageReceiveTypeInput(
+    /** 群号 */
+    @SerialName("group_id") public val groupId: Long,
+    /** 群消息接收类型 */
+    @SerialName("message_receive_type") public val messageReceiveType: String,
+)
+
+/**
+ * 设置群消息接收类型 API 响应数据
+ * @since 1.4
+ */
+public typealias SetGroupMessageReceiveTypeOutput = ApiEmptyStruct
+
 /** 踢出群成员 API 请求参数 */
 @Serializable
 public data class KickGroupMemberInput(
@@ -3048,6 +3279,32 @@ public data class QuitGroupInput(
 
 /** 退出群 API 响应数据 */
 public typealias QuitGroupOutput = ApiEmptyStruct
+
+/**
+ * 获取群消息表情回应用户列表 API 请求参数
+ * @since 1.4
+ */
+@Serializable
+public data class GetGroupMessageReactionUsersInput(
+    /** 群号 */
+    @SerialName("group_id") public val groupId: Long,
+    /** 消息序列号 */
+    @SerialName("message_seq") public val messageSeq: Long,
+    /** 表情 ID */
+    @SerialName("face_id") public val faceId: String,
+    /** 回应类型 */
+    @SerialName("reaction_type") @LiteralDefault("\"face\"") public val reactionType: String = "face",
+)
+
+/**
+ * 获取群消息表情回应用户列表 API 响应数据
+ * @since 1.4
+ */
+@Serializable
+public data class GetGroupMessageReactionUsersOutput(
+    /** 回应用户列表 */
+    @SerialName("users") public val users: List<GroupMessageReactionUser>,
+)
 
 /** 发送群消息表情回应 API 请求参数 */
 @Serializable
@@ -3415,6 +3672,11 @@ public sealed class ApiEndpoint<T : Any, R : Any>(public val path: String) {
      * @since 1.1
      */
     public object GetCustomFaceUrlList : ApiEndpoint<GetCustomFaceUrlListInput, GetCustomFaceUrlListOutput>("/get_custom_face_url_list")
+    /**
+     * 获取自定义表情列表
+     * @since 1.4
+     */
+    public object GetCustomFaceList : ApiEndpoint<GetCustomFaceListInput, GetCustomFaceListOutput>("/get_custom_face_list")
     /** 获取 Cookies */
     public object GetCookies : ApiEndpoint<GetCookiesInput, GetCookiesOutput>("/get_cookies")
     /** 获取 CSRF Token */
@@ -3446,6 +3708,11 @@ public sealed class ApiEndpoint<T : Any, R : Any>(public val path: String) {
      * @since 1.1
      */
     public object DeleteFriend : ApiEndpoint<DeleteFriendInput, DeleteFriendOutput>("/delete_friend")
+    /**
+     * 设置好友消息免打扰
+     * @since 1.4
+     */
+    public object SetFriendDoNotDisturb : ApiEndpoint<SetFriendDoNotDisturbInput, SetFriendDoNotDisturbOutput>("/set_friend_do_not_disturb")
     /** 获取好友请求列表 */
     public object GetFriendRequests : ApiEndpoint<GetFriendRequestsInput, GetFriendRequestsOutput>("/get_friend_requests")
     /** 同意好友请求 */
@@ -3466,6 +3733,11 @@ public sealed class ApiEndpoint<T : Any, R : Any>(public val path: String) {
     public object SetGroupMemberMute : ApiEndpoint<SetGroupMemberMuteInput, SetGroupMemberMuteOutput>("/set_group_member_mute")
     /** 设置群全员禁言 */
     public object SetGroupWholeMute : ApiEndpoint<SetGroupWholeMuteInput, SetGroupWholeMuteOutput>("/set_group_whole_mute")
+    /**
+     * 设置群消息接收类型
+     * @since 1.4
+     */
+    public object SetGroupMessageReceiveType : ApiEndpoint<SetGroupMessageReceiveTypeInput, SetGroupMessageReceiveTypeOutput>("/set_group_message_receive_type")
     /** 踢出群成员 */
     public object KickGroupMember : ApiEndpoint<KickGroupMemberInput, KickGroupMemberOutput>("/kick_group_member")
     /** 获取群公告列表 */
@@ -3480,6 +3752,11 @@ public sealed class ApiEndpoint<T : Any, R : Any>(public val path: String) {
     public object SetGroupEssenceMessage : ApiEndpoint<SetGroupEssenceMessageInput, SetGroupEssenceMessageOutput>("/set_group_essence_message")
     /** 退出群 */
     public object QuitGroup : ApiEndpoint<QuitGroupInput, QuitGroupOutput>("/quit_group")
+    /**
+     * 获取群消息表情回应用户列表
+     * @since 1.4
+     */
+    public object GetGroupMessageReactionUsers : ApiEndpoint<GetGroupMessageReactionUsersInput, GetGroupMessageReactionUsersOutput>("/get_group_message_reaction_users")
     /** 发送群消息表情回应 */
     public object SendGroupMessageReaction : ApiEndpoint<SendGroupMessageReactionInput, SendGroupMessageReactionOutput>("/send_group_message_reaction")
     /** 发送群戳一戳 */

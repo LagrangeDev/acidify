@@ -19,6 +19,12 @@ internal val DeleteFriend = ApiEndpoint.DeleteFriend.define {
     DeleteFriendOutput()
 }
 
+internal val SetFriendDoNotDisturb = ApiEndpoint.SetFriendDoNotDisturb.define {
+    bot.getFriend(it.userId)?.setDoNotDisturb(it.isDoNotDisturb)
+        ?: bot.client.contacts.setFriendDoNotDisturb(it.userId, it.isDoNotDisturb)
+    SetFriendDoNotDisturbOutput()
+}
+
 internal val GetFriendRequests = ApiEndpoint.GetFriendRequests.define {
     val requests = bot.client.contacts.fetchFriendRequests(it.isFiltered, it.limit)
     GetFriendRequestsOutput(

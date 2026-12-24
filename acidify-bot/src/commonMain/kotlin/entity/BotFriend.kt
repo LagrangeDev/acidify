@@ -123,6 +123,11 @@ public class BotFriend internal constructor(
         bot.client.contacts.setPinned(asPeer(), isPinned)
     }
 
+    public suspend fun setDoNotDisturb(isDoNotDisturb: Boolean) {
+        bot.client.contacts.setFriendDoNotDisturb(asPeer(), isDoNotDisturb)
+        updateInfo { it.copy(isDoNotDisturb = isDoNotDisturb) }
+    }
+
     public suspend fun delete(block: Boolean = false) {
         bot.client.contacts.deleteFriend(asPeer(), block)
         bot.invalidateFriend(uin)

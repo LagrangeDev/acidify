@@ -3,7 +3,9 @@ package org.ntqqrev.acidify.milky.transform
 import org.ntqqrev.acidify.bot.entity.BotFriend
 import org.ntqqrev.acidify.bot.entity.BotGroup
 import org.ntqqrev.acidify.bot.entity.BotGroupMember
+import org.ntqqrev.acidify.milky.api.MilkyApiException
 import org.ntqqrev.acidify.model.GroupMemberRole
+import org.ntqqrev.acidify.model.GroupMsgMask
 import org.ntqqrev.acidify.model.Peer
 import org.ntqqrev.acidify.model.RequestState
 import org.ntqqrev.acidify.model.UserGender
@@ -24,6 +26,7 @@ internal fun BotFriend.toMilkyEntity(): FriendEntity = FriendEntity(
         categoryId = categoryId,
         categoryName = categoryName,
     ),
+    isDoNotDisturb = isDoNotDisturb,
 )
 
 internal fun BotGroup.toMilkyEntity(): GroupEntity = GroupEntity(
@@ -36,6 +39,7 @@ internal fun BotGroup.toMilkyEntity(): GroupEntity = GroupEntity(
     description = description,
     question = question,
     announcement = announcementPreview,
+    messageReceiveType = msgMask.toMilkyString(),
 )
 
 internal fun BotGroupMember.toMilkyEntity(): GroupMemberEntity = GroupMemberEntity(
@@ -183,4 +187,19 @@ internal fun String.toIntReactionType(): Int = when (this) {
     "face" -> 1
     "emoji" -> 2
     else -> throw IllegalArgumentException("Unknown reaction type: $this")
+}
+
+internal fun GroupMsgMask.toMilkyString(): String = when (this) {
+    GroupMsgMask.RECEIVE_AND_NOTIFY -> "receive_and_notify"
+    GroupMsgMask.RECEIVE_SILENT -> "receive_silent"
+    GroupMsgMask.RECEIVE_FOLDED -> "receive_folded"
+    GroupMsgMask.BLOCK -> "block"
+}
+
+internal fun String.toGroupMsgMask(): GroupMsgMask = when (this) {
+    "receive_and_notify" -> GroupMsgMask.RECEIVE_AND_NOTIFY
+    "receive_silent" -> GroupMsgMask.RECEIVE_SILENT
+    "receive_folded" -> GroupMsgMask.RECEIVE_FOLDED
+    "block" -> GroupMsgMask.BLOCK
+    else -> throw MilkyApiException(-400, "Unknown message receive type: $this")
 }

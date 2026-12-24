@@ -530,13 +530,19 @@ internal object ProtocolEventDecoder {
                             )
                         }
 
-                        13579 if uid.isNotEmpty() -> events.add(
-                            ProtocolEvent.FriendDoNotDisturbChanged(
-                                friendUin = getFriendUin(),
-                                friendUid = uid,
-                                enabled = isTrue,
-                            )
-                        )
+                        13579 if uid.isNotEmpty() -> {
+                            if (info.value.isEmpty() || info.value.size >= 4) {
+                                val enabled = info.value.size >= 4 &&
+                                    (4 until minOf(8, info.value.size)).any { info.value[it] == 0xff.toByte() }
+                                events.add(
+                                    ProtocolEvent.FriendDoNotDisturbChanged(
+                                        friendUin = getFriendUin(),
+                                        friendUid = uid,
+                                        enabled = enabled,
+                                    )
+                                )
+                            }
+                        }
 
                         13573 if uid.isNotEmpty() -> {
                             specialCareOpen = isTrue

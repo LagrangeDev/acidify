@@ -40,3 +40,22 @@ internal class SetGroupPinReq(
         )
     }
 }
+
+@Serializable
+internal class SetFriendDoNotDisturbReq(
+    @ProtoNumber(1) val domain: Int,
+    @ProtoNumber(2) val info: Info,
+    @ProtoNumber(3) val type: Int,
+) {
+    @Serializable
+    internal class Info(
+        @ProtoNumber(1) val friendUid: String,
+        @ProtoNumber(400) val field400: Field400,
+    ) {
+        @Serializable
+        internal class Field400(
+            @ProtoNumber(1) val field1: Int,
+            @ProtoNumber(2) val value: ByteArray? = null,
+        )
+    }
+}

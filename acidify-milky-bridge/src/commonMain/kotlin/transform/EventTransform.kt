@@ -107,6 +107,15 @@ internal suspend fun MilkyContext.transformBotEvent(event: BotEvent): Event? {
             ),
         )
 
+        is BotEvent.FriendDoNotDisturbChange -> Event.FriendDoNotDisturbChange(
+            time = Clock.System.now().epochSeconds,
+            selfId = bot.uin,
+            data = Event.FriendDoNotDisturbChange.Data(
+                userId = event.friendUin,
+                isDoNotDisturb = event.enabled,
+            ),
+        )
+
         is BotEvent.FriendFileUpload -> Event.FriendFileUpload(
             time = Clock.System.now().epochSeconds,
             selfId = bot.uin,
@@ -181,6 +190,17 @@ internal suspend fun MilkyContext.transformBotEvent(event: BotEvent): Event? {
                 operatorId = event.operatorUin,
             ),
         )
+
+        is BotEvent.GroupMsgMaskChange -> event.msgMask?.let { msgMask ->
+            Event.GroupMessageReceiveTypeChange(
+                time = Clock.System.now().epochSeconds,
+                selfId = bot.uin,
+                data = Event.GroupMessageReceiveTypeChange.Data(
+                    groupId = event.groupUin,
+                    messageReceiveType = msgMask.toMilkyString(),
+                ),
+            )
+        }
 
         is BotEvent.GroupMessageReaction -> Event.GroupMessageReaction(
             time = Clock.System.now().epochSeconds,

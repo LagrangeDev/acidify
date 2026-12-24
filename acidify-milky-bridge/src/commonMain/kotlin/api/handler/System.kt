@@ -140,6 +140,17 @@ internal val GetCustomFaceUrlList = ApiEndpoint.GetCustomFaceUrlList.define {
     )
 }
 
+internal val GetCustomFaceList = ApiEndpoint.GetCustomFaceList.define {
+    GetCustomFaceListOutput(
+        faces = bot.client.faces.fetchCustomFaces(includeDesc = true).map {
+            CustomFaceEntity(
+                url = it.url,
+                summary = it.desc,
+            )
+        },
+    )
+}
+
 internal val GetCookies = ApiEndpoint.GetCookies.define {
     GetCookiesOutput(
         cookies = bot.client.web.getCookies(it.domain).entries

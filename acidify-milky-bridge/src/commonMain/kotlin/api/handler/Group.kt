@@ -6,6 +6,7 @@ import kotlinx.coroutines.coroutineScope
 import org.ntqqrev.acidify.milky.api.MilkyApiException
 import org.ntqqrev.acidify.milky.api.define
 import org.ntqqrev.acidify.milky.transform.toEventType
+import org.ntqqrev.acidify.milky.transform.toGroupMsgMask
 import org.ntqqrev.acidify.milky.transform.toIntReactionType
 import org.ntqqrev.acidify.milky.transform.toMilkyEntity
 import org.ntqqrev.acidify.milky.transform.transformEssenceMessage
@@ -62,6 +63,13 @@ internal val SetGroupWholeMute = ApiEndpoint.SetGroupWholeMute.define {
         ?: throw MilkyApiException(-404, "Group not found")
     group.setWholeMute(it.isMute)
     SetGroupWholeMuteOutput()
+}
+
+internal val SetGroupMessageReceiveType = ApiEndpoint.SetGroupMessageReceiveType.define {
+    val group = bot.getGroup(it.groupId)
+        ?: throw MilkyApiException(-404, "Group not found")
+    group.setMsgMask(it.messageReceiveType.toGroupMsgMask())
+    SetGroupMessageReceiveTypeOutput()
 }
 
 internal val KickGroupMember = ApiEndpoint.KickGroupMember.define {
@@ -145,6 +153,24 @@ internal val QuitGroup = ApiEndpoint.QuitGroup.define {
         ?: throw MilkyApiException(-404, "Group not found")
     group.quit()
     QuitGroupOutput()
+}
+
+internal val GetGroupMessageReactionUsers = ApiEndpoint.GetGroupMessageReactionUsers.define {
+    val group = bot.getGroup(it.groupId)
+        ?: throw MilkyApiException(-404, "Group not found")
+    val users = group.fetchReactionUsers(
+        sequence = it.messageSeq,
+        code = it.faceId,
+        type = it.reactionType.toIntReactionType(),
+    )
+    GetGroupMessageReactionUsersOutput(
+        users = users.map { user ->
+            GroupMessageReactionUser(
+                userId = user.uin,
+                nickname = user.nickname,
+            )
+        },
+    )
 }
 
 internal val SendGroupMessageReaction = ApiEndpoint.SendGroupMessageReaction.define {
