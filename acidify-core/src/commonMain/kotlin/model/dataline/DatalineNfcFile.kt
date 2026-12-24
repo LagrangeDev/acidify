@@ -1,7 +1,14 @@
 package org.ntqqrev.acidify.model.dataline
 
 /**
- * NFC (LAN / relay direct-connect) file notification carried by `0x211_0x7` (`sub_cmd = 2` or `10`).
+ * NFC (LAN direct-connect) file notification carried by `0x211_0x7` (`sub_cmd = 2` or `10`).
+ *
+ * When no receiver connects over LAN before the sender's `WaitConnectTimeout`, the sender
+ * automatically uploads the file to FTN and sends a `sub_cmd = 1` ([DatalineFtnFile]) notification
+ * sharing the same [sessionId]. Consumers can correlate or upgrade entries in place by [sessionId].
+ *
+ * @property urlNotify Hex-encoded raw `url_notify` bytes from `NFCNotify` field 6.
+ * @property tokenKey Hex-encoded 16-byte TEA key from `NFCNotify` field 7.
  */
 public data class DatalineNfcFile(
     public val sessionId: Long,

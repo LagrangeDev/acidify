@@ -263,7 +263,11 @@ public class FileApi internal constructor(
 
     /**
      * Resolves full download endpoint metadata for a Dataline FTN file (`0x211_0x7`, `sub_cmd = 1` / `9`)
-     * via `OfflineFilleHandleSvr.pb_ftn_CMD_REQ_APPLY_DOWNLOAD-1200` (`cmd_0x346`).
+     * via `OfflineFilleHandleSvr.pb_ftn_CMD_REQ_APPLY_DOWNLOAD-1200` (`cmd_0x346`, `businessId = 38`,
+     * `clientType = 104`).
+     *
+     * When [DatalineFileDownloadInfo.cookie] is non-empty and the download server rejects unauthenticated
+     * requests, pass `Cookie: FTN5K=${info.cookie}` on the HTTP GET request.
      *
      * @param fileId FTN file UUID (`DatalineFtnFile.fileId`).
      * @param ownerType FTN owner type (`2` by default; `1` for sender-owned fallback).

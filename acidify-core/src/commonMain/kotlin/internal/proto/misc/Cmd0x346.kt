@@ -15,7 +15,6 @@ internal class Cmd0x346ApplyDownloadReq(
     @ProtoNumber(14) val applyDownloadReq: ApplyDownloadReq,
     @ProtoNumber(101) val businessId: Int,
     @ProtoNumber(102) val clientType: Int,
-    @ProtoNumber(200) val flagSupportMediaPlatform: Int,
 ) {
     @Serializable
     internal class ApplyDownloadReq(

@@ -224,7 +224,7 @@ internal object DatalineParser {
                 fileMd5 = item.fileMd5.toHexString(),
                 ip = if (item.fixed32Ip != 0) item.fixed32Ip.toIpString() else "",
                 port = item.port,
-                urlNotify = item.urlNotify.decodeToString(),
+                urlNotify = item.urlNotify.toHexString(),
                 tokenKey = item.tokenKey.toHexString(),
                 isThumb = isThumb,
                 groupId = item.groupId,
