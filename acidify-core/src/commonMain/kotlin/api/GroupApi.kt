@@ -8,23 +8,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
+import kotlinx.serialization.json.*
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.exception.WebApiException
-import org.ntqqrev.acidify.internal.json.GroupAnnounceFeed
-import org.ntqqrev.acidify.internal.json.GroupAnnounceResponse
-import org.ntqqrev.acidify.internal.json.GroupAnnounceSendResponse
-import org.ntqqrev.acidify.internal.json.GroupAnnounceUploadResponse
-import org.ntqqrev.acidify.internal.json.GroupEssenceMsgItem
-import org.ntqqrev.acidify.internal.json.GroupEssenceResponse
-import org.ntqqrev.acidify.internal.proto.oidb.GroupNotification as ProtoGroupNotification
+import org.ntqqrev.acidify.internal.json.*
 import org.ntqqrev.acidify.internal.service.group.*
 import org.ntqqrev.acidify.internal.service.message.FetchGroupMessages
 import org.ntqqrev.acidify.internal.util.MediaSourceMetadata
+import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.unescapeHttp
 import org.ntqqrev.acidify.model.*
 import org.ntqqrev.acidify.model.message.EssenceMessage
@@ -33,6 +24,7 @@ import org.ntqqrev.acidify.model.message.EssenceSegment
 import org.ntqqrev.acidify.model.message.ImageFormat
 import org.ntqqrev.acidify.spi.MediaSource
 import org.ntqqrev.acidify.spi.MediaSource.Companion.toMediaSource
+import org.ntqqrev.acidify.internal.proto.oidb.GroupNotification as ProtoGroupNotification
 
 /**
  * Group management, members, reactions, essence messages, announcements, and join notifications.
@@ -379,7 +371,7 @@ public class GroupApi internal constructor(
         val announceImage = if (image != null) {
             val imageData = image.readByteArrayAsync()
             val resolvedFormat = imageFormat ?: detectImageFormat(imageData)
-                ?: throw IllegalArgumentException("imageFormat is required when image format cannot be detected")
+            ?: throw IllegalArgumentException("imageFormat is required when image format cannot be detected")
             uploadGroupAnnouncementImage(imageData, resolvedFormat)
         } else {
             null
@@ -514,7 +506,8 @@ public class GroupApi internal constructor(
     }
 
     /**
-     * Responds to a group request notification (`eventType = 1` for join requests, `22` for invited join requests).
+     * Responds to a group request notification (`eventType = 1` for join requests, `2` for group invitations,
+     * `22` for invited join requests).
      */
     public suspend fun setGroupRequest(
         groupUin: Long,
@@ -608,6 +601,14 @@ public class GroupApi internal constructor(
         return announcementJson.decodeFromString(uploadResp.imageInfo.unescapeHttp())
     }
 
+    private suspend fun resolveNotificationUin(uid: String): Long {
+        if (uid.isEmpty()) return 0L
+        if (uid == client.session.uid && client.session.uin != 0L) {
+            return client.session.uin
+        }
+        return client.contacts.resolveUin(uid)
+    }
+
     private suspend fun parseNotification(
         raw: ProtoGroupNotification,
         isFiltered: Boolean,
@@ -616,82 +617,319 @@ public class GroupApi internal constructor(
         val notifyType = raw.notifyType
         val requestState = RequestState.from(raw.requestState)
         val groupUin = raw.group.groupUin
-        val user1Uid = raw.user1.uid.takeIf { it.isNotEmpty() } ?: return null
+        val groupName = raw.group.groupName
+        val time = raw.time
         val comment = raw.comment
+        val warningTips = raw.warningTips
+        val invitationExt = raw.invitationExt?.let {
+            GroupInvitationExt(
+                srcType = it.srcType,
+                groupUin = it.groupUin,
+                waitStatus = GroupInvitationWaitStatus.from(it.waitStatus),
+            )
+        }
+        val suspiciousCode = if (raw.joinGroupTransInfo.isNotEmpty()) {
+            runCatching {
+                raw.joinGroupTransInfo.pbDecode<ProtoGroupNotification.JoinGroupTransInfo>().suspiciousCode
+            }.getOrDefault(0L)
+        } else {
+            0L
+        }
+
+        val user1Uid = raw.user1.uid.takeIf { it.isNotEmpty() }
+        val user2Uid = raw.user2?.uid?.takeIf { it.isNotEmpty() }
+        val user3Uid = raw.user3?.uid?.takeIf { it.isNotEmpty() }
 
         return when (notifyType) {
             1 -> {
-                val user1Uin = client.contacts.resolveUin(user1Uid)
-                val operatorUid = raw.user2?.uid?.takeIf { it.isNotEmpty() }
-                val operatorUin = operatorUid?.let { client.contacts.resolveUin(it) }
+                val initiatorUid = user1Uid ?: return null
+                val initiatorUin = resolveNotificationUin(initiatorUid)
+                val operatorUid = user2Uid ?: user3Uid
+                val operatorUin = operatorUid?.let { resolveNotificationUin(it) }
                 GroupNotification.JoinRequest(
                     groupUin = groupUin,
                     notificationSeq = sequence,
                     isFiltered = isFiltered,
-                    initiatorUin = user1Uin,
-                    initiatorUid = user1Uid,
+                    initiatorUin = initiatorUin,
+                    initiatorUid = initiatorUid,
                     state = requestState,
                     operatorUin = operatorUin,
                     operatorUid = operatorUid,
                     comment = comment,
+                    groupName = groupName,
+                    time = time,
+                    warningTips = warningTips,
+                    suspiciousCode = suspiciousCode,
+                )
+            }
+
+            2 -> {
+                val initiatorUid = user2Uid ?: user1Uid ?: return null
+                val initiatorUin = resolveNotificationUin(initiatorUid)
+                val operatorUid = user3Uid
+                val operatorUin = operatorUid?.let { resolveNotificationUin(it) }
+                GroupNotification.Invitation(
+                    groupUin = groupUin,
+                    notificationSeq = sequence,
+                    initiatorUin = initiatorUin,
+                    initiatorUid = initiatorUid,
+                    state = requestState,
+                    operatorUin = operatorUin,
+                    operatorUid = operatorUid,
+                    comment = comment,
+                    groupName = groupName,
+                    time = time,
+                    isFiltered = isFiltered,
+                    warningTips = warningTips,
+                    invitationExt = invitationExt,
                 )
             }
 
             3, 16 -> {
-                val user1Uin = client.contacts.resolveUin(user1Uid)
-                val user2Uid = raw.user2?.uid?.takeIf { it.isNotEmpty() } ?: return null
-                val user2Uin = client.contacts.resolveUin(user2Uid)
+                val targetUid = user1Uid ?: return null
+                val operatorUid = user2Uid ?: user3Uid ?: return null
+                val targetUin = resolveNotificationUin(targetUid)
+                val operatorUin = resolveNotificationUin(operatorUid)
                 GroupNotification.AdminChange(
                     groupUin = groupUin,
                     notificationSeq = sequence,
-                    targetUserUin = user1Uin,
-                    targetUserUid = user1Uid,
+                    targetUserUin = targetUin,
+                    targetUserUid = targetUid,
                     isSet = notifyType == 3,
-                    operatorUin = user2Uin,
-                    operatorUid = user2Uid,
+                    operatorUin = operatorUin,
+                    operatorUid = operatorUid,
+                    groupName = groupName,
+                    time = time,
+                    isFiltered = isFiltered,
+                    warningTips = warningTips,
+                )
+            }
+
+            15 -> {
+                val targetUid = user1Uid ?: client.session.uid
+                val targetUin = if (targetUid.isNotEmpty()) resolveNotificationUin(targetUid) else client.session.uin
+                val operatorUid = user2Uid ?: user3Uid ?: ""
+                val operatorUin = if (operatorUid.isNotEmpty()) resolveNotificationUin(operatorUid) else 0L
+                GroupNotification.AdminChange(
+                    groupUin = groupUin,
+                    notificationSeq = sequence,
+                    targetUserUin = targetUin,
+                    targetUserUid = targetUid,
+                    isSet = false,
+                    operatorUin = operatorUin,
+                    operatorUid = operatorUid,
+                    groupName = groupName,
+                    time = time,
+                    isFiltered = isFiltered,
+                    warningTips = warningTips,
                 )
             }
 
             6 -> {
-                val user1Uin = client.contacts.resolveUin(user1Uid)
-                val operatorUid = (raw.user2 ?: raw.user3)?.uid?.takeIf { it.isNotEmpty() } ?: return null
-                val operatorUin = client.contacts.resolveUin(operatorUid)
+                val targetUid = user1Uid ?: return null
+                val operatorUid = user2Uid ?: user3Uid ?: return null
+                val targetUin = resolveNotificationUin(targetUid)
+                val operatorUin = resolveNotificationUin(operatorUid)
                 GroupNotification.Kick(
                     groupUin = groupUin,
                     notificationSeq = sequence,
-                    targetUserUin = user1Uin,
-                    targetUserUid = user1Uid,
+                    targetUserUin = targetUin,
+                    targetUserUid = targetUid,
                     operatorUin = operatorUin,
                     operatorUid = operatorUid,
+                    groupName = groupName,
+                    time = time,
+                    isFiltered = isFiltered,
+                    warningTips = warningTips,
+                )
+            }
+
+            7 -> {
+                val targetUid = user1Uid ?: client.session.uid
+                val targetUin = if (targetUid.isNotEmpty()) resolveNotificationUin(targetUid) else client.session.uin
+                val operatorUid = user2Uid ?: user3Uid ?: ""
+                val operatorUin = if (operatorUid.isNotEmpty()) resolveNotificationUin(operatorUid) else 0L
+                GroupNotification.Kick(
+                    groupUin = groupUin,
+                    notificationSeq = sequence,
+                    targetUserUin = targetUin,
+                    targetUserUid = targetUid,
+                    operatorUin = operatorUin,
+                    operatorUid = operatorUid,
+                    groupName = groupName,
+                    time = time,
+                    isFiltered = isFiltered,
+                    warningTips = warningTips,
+                )
+            }
+
+            8 -> {
+                val operatorUid = user3Uid ?: user2Uid ?: user1Uid
+                val operatorUin = operatorUid?.let { resolveNotificationUin(it) }
+                GroupNotification.Disband(
+                    groupUin = groupUin,
+                    notificationSeq = sequence,
+                    operatorUin = operatorUin,
+                    operatorUid = operatorUid,
+                    groupName = groupName,
+                    time = time,
+                    isFiltered = isFiltered,
+                    warningTips = warningTips,
+                )
+            }
+
+            10 -> {
+                val targetUid = user2Uid ?: user1Uid ?: return null
+                val targetUin = resolveNotificationUin(targetUid)
+                val initiatorUid = user1Uid?.takeIf { it != targetUid }
+                val initiatorUin = initiatorUid?.let { resolveNotificationUin(it) }
+                GroupNotification.InvitationRefused(
+                    groupUin = groupUin,
+                    notificationSeq = sequence,
+                    targetUserUin = targetUin,
+                    targetUserUid = targetUid,
+                    initiatorUin = initiatorUin,
+                    initiatorUid = initiatorUid,
+                    comment = comment,
+                    groupName = groupName,
+                    time = time,
+                    isFiltered = isFiltered,
+                    warningTips = warningTips,
+                    invitationExt = invitationExt,
+                )
+            }
+
+            11 -> {
+                val targetUid = user1Uid ?: client.session.uid
+                val targetUin = if (targetUid.isNotEmpty()) resolveNotificationUin(targetUid) else client.session.uin
+                val operatorUid = user3Uid ?: user2Uid
+                val operatorUin = operatorUid?.let { resolveNotificationUin(it) }
+                GroupNotification.JoinRequestRefused(
+                    groupUin = groupUin,
+                    notificationSeq = sequence,
+                    targetUserUin = targetUin,
+                    targetUserUid = targetUid,
+                    operatorUin = operatorUin,
+                    operatorUid = operatorUid,
+                    comment = comment,
+                    groupName = groupName,
+                    time = time,
+                    isFiltered = isFiltered,
+                    warningTips = warningTips,
+                    invitationExt = invitationExt,
+                )
+            }
+
+            12 -> {
+                val targetUid = user2Uid ?: user1Uid ?: return null
+                val targetUin = resolveNotificationUin(targetUid)
+                val invitorUid = user1Uid?.takeIf { it != targetUid }
+                val invitorUin = invitorUid?.let { resolveNotificationUin(it) }
+                val operatorUid = user3Uid
+                val operatorUin = operatorUid?.let { resolveNotificationUin(it) }
+                GroupNotification.Joined(
+                    groupUin = groupUin,
+                    notificationSeq = sequence,
+                    targetUserUin = targetUin,
+                    targetUserUid = targetUid,
+                    byAdministrator = false,
+                    invitorUin = invitorUin,
+                    invitorUid = invitorUid,
+                    operatorUin = operatorUin,
+                    operatorUid = operatorUid,
+                    comment = comment,
+                    groupName = groupName,
+                    time = time,
+                    isFiltered = isFiltered,
+                    warningTips = warningTips,
+                    invitationExt = invitationExt,
                 )
             }
 
             13 -> {
-                val user1Uin = client.contacts.resolveUin(user1Uid)
+                val targetUid = user1Uid ?: return null
+                val targetUin = resolveNotificationUin(targetUid)
                 GroupNotification.Quit(
                     groupUin = groupUin,
                     notificationSeq = sequence,
-                    targetUserUin = user1Uin,
-                    targetUserUid = user1Uid,
+                    targetUserUin = targetUin,
+                    targetUserUid = targetUid,
+                    groupName = groupName,
+                    time = time,
+                    isFiltered = isFiltered,
+                    warningTips = warningTips,
+                )
+            }
+
+            17, 19 -> {
+                val oldOwnerUid = user1Uid ?: return null
+                val newOwnerUid = user2Uid ?: return null
+                val oldOwnerUin = resolveNotificationUin(oldOwnerUid)
+                val newOwnerUin = resolveNotificationUin(newOwnerUid)
+                GroupNotification.Transfer(
+                    groupUin = groupUin,
+                    notificationSeq = sequence,
+                    oldOwnerUin = oldOwnerUin,
+                    oldOwnerUid = oldOwnerUid,
+                    newOwnerUin = newOwnerUin,
+                    newOwnerUid = newOwnerUid,
+                    groupName = groupName,
+                    time = time,
+                    isFiltered = isFiltered,
+                    warningTips = warningTips,
                 )
             }
 
             22 -> {
-                val user1Uin = client.contacts.resolveUin(user1Uid)
-                val user2Uid = raw.user2?.uid?.takeIf { it.isNotEmpty() } ?: return null
-                val user2Uin = client.contacts.resolveUin(user2Uid)
-                val operatorUid = raw.user3?.uid?.takeIf { it.isNotEmpty() }
-                val operatorUin = operatorUid?.let { client.contacts.resolveUin(it) }
+                val targetUid = user1Uid ?: return null
+                val initiatorUid = user2Uid ?: return null
+                val targetUin = resolveNotificationUin(targetUid)
+                val initiatorUin = resolveNotificationUin(initiatorUid)
+                val operatorUid = user3Uid
+                val operatorUin = operatorUid?.let { resolveNotificationUin(it) }
                 GroupNotification.InvitedJoinRequest(
                     groupUin = groupUin,
                     notificationSeq = sequence,
-                    initiatorUin = user2Uin,
-                    initiatorUid = user2Uid,
-                    targetUserUin = user1Uin,
-                    targetUserUid = user1Uid,
+                    initiatorUin = initiatorUin,
+                    initiatorUid = initiatorUid,
+                    targetUserUin = targetUin,
+                    targetUserUid = targetUid,
                     state = requestState,
                     operatorUin = operatorUin,
                     operatorUid = operatorUid,
+                    comment = comment,
+                    groupName = groupName,
+                    time = time,
+                    isFiltered = isFiltered,
+                    warningTips = warningTips,
+                    invitationExt = invitationExt,
+                    suspiciousCode = suspiciousCode,
+                )
+            }
+
+            35 -> {
+                val targetUid = user1Uid ?: return null
+                val targetUin = resolveNotificationUin(targetUid)
+                val operatorUid = user3Uid ?: user2Uid
+                val operatorUin = operatorUid?.let { resolveNotificationUin(it) }
+                val invitorUid = if (user3Uid != null) user2Uid else null
+                val invitorUin = invitorUid?.let { resolveNotificationUin(it) }
+                GroupNotification.Joined(
+                    groupUin = groupUin,
+                    notificationSeq = sequence,
+                    targetUserUin = targetUin,
+                    targetUserUid = targetUid,
+                    byAdministrator = true,
+                    invitorUin = invitorUin,
+                    invitorUid = invitorUid,
+                    operatorUin = operatorUin,
+                    operatorUid = operatorUid,
+                    comment = comment,
+                    groupName = groupName,
+                    time = time,
+                    isFiltered = isFiltered,
+                    warningTips = warningTips,
+                    invitationExt = invitationExt,
                 )
             }
 
@@ -785,7 +1023,7 @@ private fun detectImageFormat(bytes: ByteArray): ImageFormat? {
     }
     if (bytes.size >= 4 &&
         ((bytes[0] == 0x49.toByte() && bytes[1] == 0x49.toByte() && bytes[2] == 0x2A.toByte() && bytes[3] == 0x00.toByte()) ||
-            (bytes[0] == 0x4D.toByte() && bytes[1] == 0x4D.toByte() && bytes[2] == 0x00.toByte() && bytes[3] == 0x2A.toByte()))
+                (bytes[0] == 0x4D.toByte() && bytes[1] == 0x4D.toByte() && bytes[2] == 0x00.toByte() && bytes[3] == 0x2A.toByte()))
     ) {
         return ImageFormat.TIFF
     }

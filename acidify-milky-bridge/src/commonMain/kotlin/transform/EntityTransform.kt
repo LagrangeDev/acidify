@@ -4,15 +4,12 @@ import org.ntqqrev.acidify.bot.entity.BotFriend
 import org.ntqqrev.acidify.bot.entity.BotGroup
 import org.ntqqrev.acidify.bot.entity.BotGroupMember
 import org.ntqqrev.acidify.milky.api.MilkyApiException
-import org.ntqqrev.acidify.model.GroupMemberRole
-import org.ntqqrev.acidify.model.GroupMsgMask
-import org.ntqqrev.acidify.model.Peer
-import org.ntqqrev.acidify.model.RequestState
-import org.ntqqrev.acidify.model.UserGender
-import org.ntqqrev.acidify.model.UserInfo
+import org.ntqqrev.acidify.model.*
 import org.ntqqrev.acidify.model.file.GroupFileEntry
 import org.ntqqrev.acidify.model.file.GroupFolderEntry
 import org.ntqqrev.milky.*
+import org.ntqqrev.milky.FriendRequest
+import org.ntqqrev.milky.GroupNotification
 import org.ntqqrev.acidify.model.FriendRequest as BotFriendRequest
 import org.ntqqrev.acidify.model.GroupNotification as BotGroupNotification
 
@@ -116,7 +113,7 @@ internal fun BotFriendRequest.toMilkyEntity(): FriendRequest = FriendRequest(
     isFiltered = isFiltered,
 )
 
-internal fun BotGroupNotification.toMilkyEntity(): GroupNotification = when (this) {
+internal fun BotGroupNotification.toMilkyEntity(): GroupNotification? = when (this) {
     is BotGroupNotification.JoinRequest -> GroupNotification.JoinRequest(
         groupId = groupUin,
         notificationSeq = notificationSeq,
@@ -156,6 +153,14 @@ internal fun BotGroupNotification.toMilkyEntity(): GroupNotification = when (thi
         state = state.toMilkyString(),
         operatorId = operatorUin,
     )
+
+    is BotGroupNotification.Invitation,
+    is BotGroupNotification.Disband,
+    is BotGroupNotification.Transfer,
+    is BotGroupNotification.InvitationRefused,
+    is BotGroupNotification.JoinRequestRefused,
+    is BotGroupNotification.Joined,
+        -> null
 }
 
 internal fun RequestState.toMilkyString(): String = when (this) {

@@ -32,7 +32,7 @@ internal abstract class FetchGroupNotifications(val isFiltered: Boolean) :
     override fun parseOidb(ctx: ServiceContext, payload: ByteArray): Resp {
         val resp = payload.pbDecode<FetchGroupNotificationsResp>()
         return Resp(
-            nextSequence = resp.nextStartSeq,
+            nextSequence = if (resp.isEnd == 0) resp.nextStartSeq else 0L,
             notifications = resp.notifications,
         )
     }

@@ -5,11 +5,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import org.ntqqrev.acidify.milky.api.MilkyApiException
 import org.ntqqrev.acidify.milky.api.define
-import org.ntqqrev.acidify.milky.transform.toEventType
-import org.ntqqrev.acidify.milky.transform.toGroupMsgMask
-import org.ntqqrev.acidify.milky.transform.toIntReactionType
-import org.ntqqrev.acidify.milky.transform.toMilkyEntity
-import org.ntqqrev.acidify.milky.transform.transformEssenceMessage
+import org.ntqqrev.acidify.milky.transform.*
 import org.ntqqrev.milky.*
 
 internal val SetGroupName = ApiEndpoint.SetGroupName.define {
@@ -199,7 +195,7 @@ internal val GetGroupNotifications = ApiEndpoint.GetGroupNotifications.define {
         count = it.limit,
     )
     GetGroupNotificationsOutput(
-        notifications = notifications.map { n -> n.toMilkyEntity() },
+        notifications = notifications.mapNotNull { n -> n.toMilkyEntity() },
         nextNotificationSeq = nextSeq,
     )
 }

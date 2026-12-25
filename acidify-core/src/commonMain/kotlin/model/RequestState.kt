@@ -15,6 +15,12 @@ public enum class RequestState(public val value: Int) {
 
     /** Rejected. */
     REJECTED(3),
+
+    /** Ignored. */
+    IGNORED(4),
+
+    /** Handled (e.g. already processed or expired). */
+    HANDLED(5),
     ;
 
     public companion object {
