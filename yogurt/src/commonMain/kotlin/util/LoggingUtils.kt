@@ -207,14 +207,6 @@ fun Application.configureEventLogging() = launch {
                 logger.d { b.toString() }
             }
 
-            is BotEvent.FriendMessageRead ->
-                logger.d { "[${bot.friendDisplay(event.friendUin)}] 消息已读至 #${event.readSequence}" }
-
-            is BotEvent.GroupMessageRead -> {
-                val (_, groupStr) = bot.groupDisplay(event.groupUin)
-                logger.d { "[$groupStr] 群消息已读至 #${event.readSequence}" }
-            }
-
             is BotEvent.FriendFileUpload -> {
                 val peerUin = if (event.isSelf) event.receiverUin else event.senderUin
                 val direction = if (event.isSelf) "发送文件" else "收到文件"
@@ -450,6 +442,10 @@ fun Application.configureEventLogging() = launch {
 
             is BotEvent.GroupInvitation ->
                 logger.d { "${event.initiatorUin} 邀请自己加入群 ${event.groupUin}" }
+
+            is BotEvent.FriendMessageRead -> {}
+
+            is BotEvent.GroupMessageRead -> {}
         }
     }
 }
