@@ -7,12 +7,7 @@ import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 import org.ntqqrev.acidify.internal.proto.message.extra.DatalineMsgBody
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.toIpString
-import org.ntqqrev.acidify.model.dataline.DatalineActionInfo
-import org.ntqqrev.acidify.model.dataline.DatalineDeviceType
-import org.ntqqrev.acidify.model.dataline.DatalineFtnFile
-import org.ntqqrev.acidify.model.dataline.DatalineHeader
-import org.ntqqrev.acidify.model.dataline.DatalineMessage
-import org.ntqqrev.acidify.model.dataline.DatalineNfcFile
+import org.ntqqrev.acidify.model.dataline.*
 import org.ntqqrev.acidify.model.message.IncomingSegment
 import org.ntqqrev.acidify.spi.FaceDetailProvider
 
@@ -117,7 +112,7 @@ internal object DatalineParser {
             .takeIf { it != DatalineDeviceType.UNKNOWN }
             ?.let { return it }
 
-        client.dataline.getClientTypeByInstId(instId)?.let { clientType ->
+        client.datalineContext.getClientTypeByInstId(instId)?.let { clientType ->
             DatalineDeviceType.fromClientType(clientType)
                 .takeIf { it != DatalineDeviceType.UNKNOWN }
                 ?.let { return it }
@@ -137,7 +132,7 @@ internal object DatalineParser {
         return when (generic.type) {
             GENERIC_TYPE_TEXT -> {
                 val assembled = if (generic.size > 1) {
-                    client.dataline.accumulateTextFragment(
+                    client.datalineContext.accumulateTextFragment(
                         sessionId = generic.sessionId,
                         totalSize = generic.size,
                         index = generic.index,

@@ -21,6 +21,19 @@ public enum class DatalineDeviceType(
     /** Unrecognized or unspecified device terminal. */
     UNKNOWN(0, "");
 
+    internal val defaultAppId: Int
+        get() = when (this) {
+            PC -> 1
+            PHONE, PAD -> 1001
+            UNKNOWN -> 0
+        }
+
+    internal val defaultInstId: Int
+        get() = when (this) {
+            PC -> 1
+            PHONE, PAD, UNKNOWN -> 0
+        }
+
     public companion object {
         public fun fromTerminalType(terminalType: Int): DatalineDeviceType = when (terminalType) {
             1 -> PC

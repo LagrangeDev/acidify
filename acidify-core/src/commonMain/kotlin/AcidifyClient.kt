@@ -3,15 +3,9 @@ package org.ntqqrev.acidify
 import io.ktor.client.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.serialization.kotlinx.json.*
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.ntqqrev.acidify.api.*
 import org.ntqqrev.acidify.event.ProtocolEvent
@@ -94,7 +88,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
     internal val highway: HighwayContext = HighwayContext(this)
     internal val sliceUpload: SliceUploadContext = SliceUploadContext(this)
     internal val infoSync: InfoSyncContext = InfoSyncContext(this)
-    internal val dataline: DatalineContext = DatalineContext()
+    internal val datalineContext: DatalineContext = DatalineContext()
     internal val weiyunCollector: WeiyunCollectorTransport = WeiyunCollectorTransport(this)
 
     @OptIn(UnsafeAcidifyApi::class)
@@ -192,6 +186,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
     public val qzone: QzoneApi = QzoneApi(this)
     public val groupAlbum: GroupAlbumApi = GroupAlbumApi(this)
     public val collections: CollectionApi = CollectionApi(this)
+    public val dataline: DatalineApi = DatalineApi(this)
 
     public val uin: Long
         get() = session.uin.takeIf { it != 0L } ?: error("Client is not authenticated")
@@ -304,7 +299,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
 
     private suspend fun clearSessionContexts() {
         infoSync.cancelAll()
-        dataline.clear()
+        datalineContext.clear()
         ticket.clear()
         highway.clear()
     }

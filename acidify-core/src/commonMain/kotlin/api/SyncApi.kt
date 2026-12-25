@@ -1,11 +1,7 @@
 package org.ntqqrev.acidify.api
 
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeout
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.internal.message.DatalineParser
 import org.ntqqrev.acidify.internal.message.MessageParser
@@ -21,15 +17,7 @@ import org.ntqqrev.acidify.model.GroupMsgMask
 import org.ntqqrev.acidify.model.PinnedChats
 import org.ntqqrev.acidify.model.dataline.DatalineMessage
 import org.ntqqrev.acidify.model.message.IncomingMessage
-import org.ntqqrev.acidify.model.sync.FriendSyncRange
-import org.ntqqrev.acidify.model.sync.GroupSyncRange
-import org.ntqqrev.acidify.model.sync.InfoSyncResult
-import org.ntqqrev.acidify.model.sync.OnlineDevice
-import org.ntqqrev.acidify.model.sync.SyncCursor
-import org.ntqqrev.acidify.model.sync.SyncFriendMessages
-import org.ntqqrev.acidify.model.sync.SyncFriendSession
-import org.ntqqrev.acidify.model.sync.SyncGroupMessages
-import org.ntqqrev.acidify.model.sync.SyncGroupNode
+import org.ntqqrev.acidify.model.sync.*
 import kotlin.random.Random
 
 private const val SYNC_FLAG_PUSH_PARAMS = 0x001L
@@ -65,10 +53,10 @@ public class SyncApi internal constructor(
         timeoutMillis: Long = 15_000L,
     ): InfoSyncResult = client.infoSync.infoSyncMutex.withLock {
         var syncFlag = SYNC_FLAG_GROUP_NODES or
-            SYNC_FLAG_GROUP_MSGS or
-            SYNC_FLAG_C2C_MSGS or
-            SYNC_FLAG_FRIEND_SEQ_AND_BUSI or
-            SYNC_FLAG_FIRST_VIEW_EXT
+                SYNC_FLAG_GROUP_MSGS or
+                SYNC_FLAG_C2C_MSGS or
+                SYNC_FLAG_FRIEND_SEQ_AND_BUSI or
+                SYNC_FLAG_FIRST_VIEW_EXT
         if (includeOnlineDevices) syncFlag = syncFlag or SYNC_FLAG_PUSH_PARAMS
         if (includePinned) syncFlag = syncFlag or SYNC_FLAG_TOP_INFOS
 
@@ -150,7 +138,7 @@ public class SyncApi internal constructor(
                 )
             }
             if (onlineDevices.isNotEmpty()) {
-                client.dataline.updateOnlineDevices(onlineDevices)
+                client.datalineContext.updateOnlineDevices(onlineDevices)
             }
 
             // Merge C2C sessions and messages (splitting out 0x211_0x7 Dataline messages)

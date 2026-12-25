@@ -81,7 +81,64 @@ internal class DatalineMsgBody(
     ) {
         @Serializable
         internal class Item(
+            @ProtoNumber(1) val type: Int = 0,
             @ProtoNumber(2) val text: ByteArray = byteArrayOf(),
         )
     }
+}
+
+/**
+ * Request-oriented `MsgType0x211_SubMsgType0x7.MsgBody` for outgoing Dataline messages.
+ *
+ * Non-optional numeric fields intentionally omit `= 0` defaults so proto2 zero values
+ * (such as `dstInstId = 0`, `index = 0`, `originFileType = 0`) are always emitted on the wire.
+ */
+@Serializable
+internal class DatalineSendMsgBody(
+    @ProtoNumber(1) val subCmd: Int,
+    @ProtoNumber(2) val msgHeader: Header,
+    @ProtoNumber(3) val ftnNotifies: List<FtnNotify> = emptyList(),
+    @ProtoNumber(6) val genericSubCmd: GenericSubCmd? = null,
+) {
+    @Serializable
+    internal class Header(
+        @ProtoNumber(1) val srcAppId: Int,
+        @ProtoNumber(2) val srcInstId: Int,
+        @ProtoNumber(3) val dstAppId: Int,
+        @ProtoNumber(4) val dstInstId: Int,
+        @ProtoNumber(9) val srcTerType: Int,
+        @ProtoNumber(10) val dstTerType: Int,
+    )
+
+    @Serializable
+    internal class GenericSubCmd(
+        @ProtoNumber(1) val sessionId: Long,
+        @ProtoNumber(2) val size: Int,
+        @ProtoNumber(3) val index: Int,
+        @ProtoNumber(4) val type: Int,
+        @ProtoNumber(5) val textMsg: TextMsg,
+    )
+
+    @Serializable
+    internal class TextMsg(
+        @ProtoNumber(1) val items: List<Item>,
+    ) {
+        @Serializable
+        internal class Item(
+            @ProtoNumber(1) val type: Int,
+            @ProtoNumber(2) val text: ByteArray,
+        )
+    }
+
+    @Serializable
+    internal class FtnNotify(
+        @ProtoNumber(1) val sessionId: Long,
+        @ProtoNumber(2) val fileName: String,
+        @ProtoNumber(3) val fileIndex: String,
+        @ProtoNumber(4) val fileMd5: ByteArray,
+        @ProtoNumber(5) val fileKey: ByteArray? = null,
+        @ProtoNumber(6) val fileLen: Long,
+        @ProtoNumber(7) val originFileMd5: ByteArray,
+        @ProtoNumber(8) val originFileType: Int,
+    )
 }

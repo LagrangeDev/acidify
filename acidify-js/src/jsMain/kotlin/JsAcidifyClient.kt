@@ -36,6 +36,7 @@ public class JsAcidifyClient private constructor(
     public val qzone: JsQzoneApi = JsQzoneApi(client.qzone, client.scope)
     public val groupAlbum: JsGroupAlbumApi = JsGroupAlbumApi(client.groupAlbum, client.scope)
     public val collections: JsCollectionApi = JsCollectionApi(client.collections, client.scope)
+    public val dataline: JsDatalineApi = JsDatalineApi(client.dataline, client.scope)
 
     public val uin: Long
         get() = client.uin

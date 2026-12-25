@@ -19,22 +19,15 @@ import org.ntqqrev.acidify.bot.entity.internal.EntityCache
 import org.ntqqrev.acidify.bot.event.BotEvent
 import org.ntqqrev.acidify.bot.event.internal.EventEnricher
 import org.ntqqrev.acidify.bot.message.OutgoingMessageBuilder
-import org.ntqqrev.acidify.model.FriendCategory
-import org.ntqqrev.acidify.model.FriendRequest
-import org.ntqqrev.acidify.model.GroupNotification
-import org.ntqqrev.acidify.model.Peer
-import org.ntqqrev.acidify.model.PinnedChats
-import org.ntqqrev.acidify.model.UserInfo
+import org.ntqqrev.acidify.model.*
+import org.ntqqrev.acidify.model.dataline.DatalineDeviceType
 import org.ntqqrev.acidify.model.dataline.DatalineFileDownloadInfo
+import org.ntqqrev.acidify.model.dataline.DatalineFileSendResult
+import org.ntqqrev.acidify.model.dataline.DatalineSendResult
 import org.ntqqrev.acidify.model.face.FaceDetail
-import org.ntqqrev.acidify.model.message.ForwardedMessage
-import org.ntqqrev.acidify.model.message.InlineKeyboardClickResult
-import org.ntqqrev.acidify.model.message.OutgoingSegment
-import org.ntqqrev.acidify.model.message.RecordFormat
-import org.ntqqrev.acidify.model.message.SendMessageOptions
-import org.ntqqrev.acidify.model.message.SendMessageResult
-import org.ntqqrev.acidify.model.message.VoiceTranscriptionRequestResult
+import org.ntqqrev.acidify.model.message.*
 import org.ntqqrev.acidify.spi.MediaSource
+import kotlin.time.Clock
 
 public typealias PcBot = Bot<PcAuthApi>
 public typealias AndroidBot = Bot<AndroidAuthApi>
@@ -254,15 +247,54 @@ public class Bot<out A : AuthApi>(
     public suspend fun getVideoThumbnailUrl(resourceId: String): String =
         client.media.getVideoThumbnailUrl(resourceId)
 
+    public suspend fun sendDatalineText(
+        target: DatalineDeviceType,
+        text: String,
+    ): DatalineSendResult = client.dataline.sendText(target, text)
+
+    public suspend fun sendDatalineMessage(
+        target: DatalineDeviceType,
+        block: OutgoingMessageBuilder.() -> Unit,
+    ): DatalineSendResult {
+        val segments = OutgoingMessageBuilder().apply(block).segments
+        return client.dataline.sendMessage(target, segments)
+    }
+
+    public suspend fun sendDatalineMessage(
+        target: DatalineDeviceType,
+        segments: List<OutgoingSegment>,
+    ): DatalineSendResult = client.dataline.sendMessage(target, segments)
+
+    public suspend fun sendDatalineFile(
+        target: DatalineDeviceType,
+        fileName: String,
+        source: MediaSource,
+        onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
+    ): DatalineFileSendResult = client.dataline.sendFile(target, fileName, source, onProgress)
+
+    public suspend fun sendDatalineFile(
+        target: DatalineDeviceType,
+        fileName: String,
+        data: ByteArray,
+        onProgress: ((uploadedBytes: Long, totalBytes: Long) -> Unit)? = null,
+    ): DatalineFileSendResult = client.dataline.sendFile(target, fileName, data, onProgress)
+
+    public suspend fun markDatalineRead(
+        target: DatalineDeviceType,
+        timestamp: Long = Clock.System.now().epochSeconds,
+    ) {
+        client.dataline.markRead(target, timestamp)
+    }
+
     public suspend fun getDatalineFileDownloadInfo(
         fileId: String,
         ownerType: Int = 2,
-    ): DatalineFileDownloadInfo = client.files.getDatalineFileDownloadInfo(fileId, ownerType)
+    ): DatalineFileDownloadInfo = client.dataline.getFileDownloadInfo(fileId, ownerType)
 
     public suspend fun getDatalineFileDownloadUrl(
         fileId: String,
         ownerType: Int = 2,
-    ): String = client.files.getDatalineFileDownloadUrl(fileId, ownerType)
+    ): String = client.dataline.getFileDownloadUrl(fileId, ownerType)
 
     public suspend fun fetchUserInfo(uin: Long): UserInfo =
         client.contacts.fetchUserInfo(uin)
