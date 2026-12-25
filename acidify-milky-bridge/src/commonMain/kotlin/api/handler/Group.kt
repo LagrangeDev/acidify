@@ -189,7 +189,7 @@ internal val SendGroupNudge = ApiEndpoint.SendGroupNudge.define {
 }
 
 internal val GetGroupNotifications = ApiEndpoint.GetGroupNotifications.define {
-    val (notifications, nextSeq) = bot.client.groups.fetchNotifications(
+    val [notifications, nextSeq] = bot.client.groups.fetchNotifications(
         isFiltered = it.isFiltered,
         startSequence = it.startNotificationSeq,
         count = it.limit,

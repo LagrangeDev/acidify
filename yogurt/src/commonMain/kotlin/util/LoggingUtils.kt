@@ -133,7 +133,7 @@ fun Application.configureEventLogging() = launch {
                 val prefix = when (msg.peer) {
                     is Peer.Friend -> "[${bot.friendDisplay(msg.peerUin)}]"
                     is Peer.Group -> {
-                        val (group, groupStr) = bot.groupDisplay(msg.peerUin)
+                        val [group, groupStr] = bot.groupDisplay(msg.peerUin)
                         val memberStr = group?.getMember(msg.senderUin)?.displayString
                             ?: msg.extraInfo?.let {
                                 val name = it.groupCard.ifBlank { it.nick }.joinToSingleLine()
@@ -186,7 +186,7 @@ fun Application.configureEventLogging() = launch {
                     }
 
                     is Peer.Group -> {
-                        val (group, groupStr) = bot.groupDisplay(peer.uin)
+                        val [group, groupStr] = bot.groupDisplay(peer.uin)
                         val senderStr = group.memberDisplay(event.senderUin)
                         val operatorStr = group.memberDisplay(event.operatorUin)
                         b.append("[$groupStr] [$senderStr] ")
@@ -216,7 +216,7 @@ fun Application.configureEventLogging() = launch {
             }
 
             is BotEvent.GroupFileUpload -> {
-                val (group, groupStr) = bot.groupDisplay(event.groupUin)
+                val [group, groupStr] = bot.groupDisplay(event.groupUin)
                 val senderStr = group.memberDisplay(event.senderUin)
                 logger.d {
                     "[$groupStr] [$senderStr] 上传文件：${event.fileName} (${event.fileSize}B)"
@@ -298,20 +298,20 @@ fun Application.configureEventLogging() = launch {
             }
 
             is BotEvent.GroupAdminChange -> {
-                val (group, groupStr) = bot.groupDisplay(event.groupUin)
+                val [group, groupStr] = bot.groupDisplay(event.groupUin)
                 val userStr = group.memberDisplay(event.userUin)
                 val action = if (event.isSet) "被设置为" else "被取消"
                 logger.d { "[$groupStr] [$userStr] ${action}管理员" }
             }
 
             is BotEvent.GroupEssenceMessageChange -> {
-                val (_, groupStr) = bot.groupDisplay(event.groupUin)
+                val [_, groupStr] = bot.groupDisplay(event.groupUin)
                 val action = if (event.isSet) "被设置为" else "被取消"
                 logger.d { "[$groupStr] 消息 #${event.sequence} ${action}精华消息" }
             }
 
             is BotEvent.GroupMemberIncrease -> {
-                val (group, groupStr) = bot.groupDisplay(event.groupUin)
+                val [group, groupStr] = bot.groupDisplay(event.groupUin)
                 val b = StringBuilder("[$groupStr] ${event.userUin} ")
                 when {
                     event.operatorUin != null -> {
@@ -330,7 +330,7 @@ fun Application.configureEventLogging() = launch {
             }
 
             is BotEvent.GroupMemberDecrease -> {
-                val (group, groupStr) = bot.groupDisplay(event.groupUin)
+                val [group, groupStr] = bot.groupDisplay(event.groupUin)
                 val b = StringBuilder("[$groupStr] ${event.userUin} ")
                 if (event.operatorUin != null && event.operatorUin != event.userUin) {
                     val operatorStr = group.memberDisplay(event.operatorUin!!)
@@ -342,18 +342,18 @@ fun Application.configureEventLogging() = launch {
             }
 
             is BotEvent.GroupDisband -> {
-                val (_, groupStr) = bot.groupDisplay(event.groupUin)
+                val [_, groupStr] = bot.groupDisplay(event.groupUin)
                 logger.d { "[$groupStr] ${event.operatorUin} 解散了群聊" }
             }
 
             is BotEvent.GroupNameChange -> {
-                val (group, groupStr) = bot.groupDisplay(event.groupUin)
+                val [group, groupStr] = bot.groupDisplay(event.groupUin)
                 val operatorStr = group.memberDisplay(event.operatorUin)
                 logger.d { "[$groupStr] [$operatorStr] 将群名称修改为：${event.name}" }
             }
 
             is BotEvent.GroupMute -> {
-                val (group, groupStr) = bot.groupDisplay(event.groupUin)
+                val [group, groupStr] = bot.groupDisplay(event.groupUin)
                 val userStr = group.memberDisplay(event.userUin)
                 val operatorStr = group.memberDisplay(event.operatorUin)
                 if (event.durationSeconds == 0) {
@@ -364,14 +364,14 @@ fun Application.configureEventLogging() = launch {
             }
 
             is BotEvent.GroupWholeMute -> {
-                val (group, groupStr) = bot.groupDisplay(event.groupUin)
+                val [group, groupStr] = bot.groupDisplay(event.groupUin)
                 val operatorStr = group.memberDisplay(event.operatorUin)
                 val action = if (event.isMute) "开启了全员禁言" else "关闭了全员禁言"
                 logger.d { "[$groupStr] [$operatorStr] $action" }
             }
 
             is BotEvent.GroupNudge -> {
-                val (group, groupStr) = bot.groupDisplay(event.groupUin)
+                val [group, groupStr] = bot.groupDisplay(event.groupUin)
                 val selfUin = bot.client.session.uin
                 val senderStr = group.memberDisplay(event.senderUin)
                 val receiverStr = group.memberDisplay(event.receiverUin)
@@ -394,7 +394,7 @@ fun Application.configureEventLogging() = launch {
             }
 
             is BotEvent.GroupMessageReaction -> {
-                val (group, groupStr) = bot.groupDisplay(event.groupUin)
+                val [group, groupStr] = bot.groupDisplay(event.groupUin)
                 val userStr = group.memberDisplay(event.userUin)
                 val b = StringBuilder("[$groupStr] [$userStr] ")
                 if (event.isAdd) {
@@ -412,13 +412,13 @@ fun Application.configureEventLogging() = launch {
             }
 
             is BotEvent.GroupSpecialTitleGrant -> {
-                val (group, groupStr) = bot.groupDisplay(event.groupUin)
+                val [group, groupStr] = bot.groupDisplay(event.groupUin)
                 val userStr = group.memberDisplay(event.userUin)
                 logger.d { "[$groupStr] 恭喜 $userStr 获得专属头衔 ${event.specialTitle}" }
             }
 
             is BotEvent.GroupMsgMaskChange -> {
-                val (_, groupStr) = bot.groupDisplay(event.groupUin)
+                val [_, groupStr] = bot.groupDisplay(event.groupUin)
                 val maskText = when (event.msgMask) {
                     GroupMsgMask.RECEIVE_AND_NOTIFY -> "接收并提醒"
                     GroupMsgMask.RECEIVE_FOLDED -> "收进群助手且不提醒"
@@ -430,12 +430,12 @@ fun Application.configureEventLogging() = launch {
             }
 
             is BotEvent.GroupJoinRequest -> {
-                val (_, groupStr) = bot.groupDisplay(event.groupUin)
+                val [_, groupStr] = bot.groupDisplay(event.groupUin)
                 logger.d { "[$groupStr] 收到 ${event.initiatorUin} 的入群申请，附加信息：${event.comment}" }
             }
 
             is BotEvent.GroupInvitedJoinRequest -> {
-                val (group, groupStr) = bot.groupDisplay(event.groupUin)
+                val [group, groupStr] = bot.groupDisplay(event.groupUin)
                 val invitorStr = group.memberDisplay(event.invitorUin)
                 logger.d { "[$groupStr] [$invitorStr] 邀请 ${event.targetUin} 加入群聊" }
             }

@@ -77,7 +77,7 @@ internal object MD5 {
 
         // Main loop - 64 operations
         for (i in 0 until 64) {
-            val (f, g) = when {
+            val [f, g] = when {
                 i < 16 -> {
                     // Round 1
                     f(b, c, d) to i

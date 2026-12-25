@@ -316,7 +316,7 @@ public class SyncApi internal constructor(
                 endSeq = range.endSeq,
             )
         }
-        val uidToRequestedUin = resolvedItems.associate { (uin, item) -> item.peerUid to uin }
+        val uidToRequestedUin = resolvedItems.associate { [uin, item] -> item.peerUid to uin }
 
         val reqRandom = Random.nextInt(1, Int.MAX_VALUE)
         val pending = client.infoSync.registerC2cSync(reqRandom)

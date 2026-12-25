@@ -63,7 +63,7 @@ internal class ApiGenerator(
             val methods = decl.publicApiMethods(superApi)
             val resolvedNames = disambiguateMethodNames(methods)
 
-            for ((fn, jsMethodName) in methods.zip(resolvedNames)) {
+            for ([fn, jsMethodName] in methods.zip(resolvedNames)) {
                 emitMethod(sb, fn, jsMethodName)
             }
 

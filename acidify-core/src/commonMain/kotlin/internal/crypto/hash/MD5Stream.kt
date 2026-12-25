@@ -141,7 +141,7 @@ internal class MD5Stream {
         var d = state[3]
 
         for (i in 0 until 64) {
-            val (f, g) = when {
+            val [f, g] = when {
                 i < 16 -> ((b and c) or (b.inv() and d)) to i
                 i < 32 -> ((d and b) or (d.inv() and c)) to ((5 * i + 1) % 16)
                 i < 48 -> (b xor c xor d) to ((3 * i + 5) % 16)

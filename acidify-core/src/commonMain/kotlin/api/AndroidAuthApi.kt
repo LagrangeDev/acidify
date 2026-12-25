@@ -124,14 +124,14 @@ public class AndroidAuthApi internal constructor(
 
             160 -> {
                 resp.tlvPack[0x104u]?.let { androidSession.state.tlv104 = it }
-                val (countryCode, phone, smsUrl) = resp.readSmsInfo()
+                val [countryCode, phone, smsUrl] = resp.readSmsInfo()
                 PasswordLoginStep.NeedSms(countryCode, phone, smsUrl)
             }
 
             239 -> {
                 resp.tlvPack[0x104u]?.let { androidSession.state.tlv104 = it }
                 resp.tlvPack[0x174u]?.let { androidSession.state.tlv174 = it }
-                val (countryCode, phone, smsUrl) = resp.readSmsInfo()
+                val [countryCode, phone, smsUrl] = resp.readSmsInfo()
                 PasswordLoginStep.NeedDeviceLock(countryCode, phone, smsUrl)
             }
 

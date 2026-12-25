@@ -263,7 +263,7 @@ internal object ProtocolEventDecoder {
     ): List<ProtocolEvent> {
         val content = msgContent.pbDecode<GroupAdminChange>()
         val body = content.body ?: return emptyList()
-        val (targetUid, isSet) = when {
+        val [targetUid, isSet] = when {
             body.set != null -> body.set.targetUid to true
             body.unset != null -> body.unset.targetUid to false
             else -> return emptyList()

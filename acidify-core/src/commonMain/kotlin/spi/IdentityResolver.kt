@@ -9,7 +9,7 @@ public interface IdentityResolver {
     public suspend fun record(uin: Long, uid: String)
 
     public suspend fun recordAll(pairs: Collection<Pair<Long, String>>) {
-        for ((uin, uid) in pairs) {
+        for ([uin, uid] in pairs) {
             if (uin > 0L && uid.isNotEmpty()) {
                 record(uin, uid)
             }

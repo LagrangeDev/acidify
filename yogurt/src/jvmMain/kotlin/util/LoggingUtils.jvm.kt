@@ -24,7 +24,7 @@ private fun Logger.toAcidifyLogHandler(): LogHandler = LogHandler { level, tag, 
 
 class YogurtConsoleAppender : AppenderBase<ILoggingEvent>() {
     override fun append(eventObject: ILoggingEvent) {
-        val (actualTag, actualMessage) = if (eventObject.loggerName == INTERNAL_LOG_TAG) {
+        val [actualTag, actualMessage] = if (eventObject.loggerName == INTERNAL_LOG_TAG) {
             val splitIndex = eventObject.formattedMessage.indexOf('|')
             if (splitIndex != -1) {
                 eventObject.formattedMessage.substring(0, splitIndex) to

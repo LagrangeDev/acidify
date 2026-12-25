@@ -446,7 +446,7 @@ internal class HighwayContext(
                     fileName = fileName,
                 ),
                 host = ExcitingHostConfig(
-                    hosts = uploadIpAndPorts.map { (uploadIp, uploadPort) ->
+                    hosts = uploadIpAndPorts.map { [uploadIp, uploadPort] ->
                         ExcitingHostInfo(
                             url = ExcitingUrlInfo(
                                 unknown = 1,
@@ -553,7 +553,7 @@ internal class HighwayContext(
         private val totalPieces: Int = ((dataSize + blockSize.toLong() - 1L) / blockSize.toLong()).toInt()
         private val stateMutex = Mutex()
         private val progressMutex = Mutex()
-        private val hostSlots: List<HostSlot> = servers.map { (host, port) -> HostSlot(host, port) }
+        private val hostSlots: List<HostSlot> = servers.map { [host, port] -> HostSlot(host, port) }
         private val donePieces = BooleanArray(totalPieces)
         private val windowWakeup = Channel<Unit>(Channel.CONFLATED)
 
@@ -868,7 +868,7 @@ internal class HighwayContext(
                 }
 
                 val reqSeq = allocateSeq()
-                val (activeCacheAddr, activeCachePort) = stateMutex.withLock { cacheAddr to cachePort }
+                val [activeCacheAddr, activeCachePort] = stateMutex.withLock { cacheAddr to cachePort }
                 val head = buildRequestHead(
                     command = "PicUp.DataUp",
                     seq = reqSeq,
@@ -904,7 +904,7 @@ internal class HighwayContext(
                         )
                     }
 
-                    val (responseHead, _) = try {
+                    val [responseHead, _] = try {
                         unpackFrame(rawResp)
                     } catch (e: Exception) {
                         throw HighwaySliceFailureException(
@@ -994,7 +994,7 @@ internal class HighwayContext(
                 holeQueryCount
             }
             val reqSeq = allocateSeq()
-            val (activeCacheAddr, activeCachePort) = stateMutex.withLock { cacheAddr to cachePort }
+            val [activeCacheAddr, activeCachePort] = stateMutex.withLock { cacheAddr to cachePort }
             val head = buildRequestHead(
                 command = "PicUp.QueryOffset",
                 seq = reqSeq,
@@ -1010,7 +1010,7 @@ internal class HighwayContext(
             var hostSucceeded = false
             try {
                 val rawResp = transport(hostSlot.host, hostSlot.port, frame, chunkTimeoutMs)
-                val (responseHead, responseBody) = unpackFrame(rawResp)
+                val [responseHead, responseBody] = unpackFrame(rawResp)
                 val headData = responseHead.pbDecode<RespDataHighwayHead>()
                 hostSucceeded = true
 

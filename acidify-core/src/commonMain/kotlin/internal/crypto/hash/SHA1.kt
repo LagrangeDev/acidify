@@ -45,7 +45,7 @@ internal object SHA1 {
         var e = state[4]
 
         for (t in 0 until 80) {
-            val (f, k) = when (t) {
+            val [f, k] = when (t) {
                 in 0..19 -> ((b and c) or (b.inv() and d)) to 0x5A827999
                 in 20..39 -> (b xor c xor d) to 0x6ED9EBA1
                 in 40..59 -> ((b and c) or (b and d) or (c and d)) to 0x8F1BBCDC.toInt()
