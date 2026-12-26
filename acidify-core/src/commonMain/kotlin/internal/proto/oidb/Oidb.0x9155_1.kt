@@ -12,8 +12,8 @@ internal class FetchFaceDetailReq(
     @Serializable
     internal class EmojiInfo(
         @ProtoNumber(1) val idType: Int,
-        @ProtoNumber(2) val emojiId: String,
-        @ProtoNumber(3) val qzoneCode: String,
+        @ProtoNumber(2) val emojiId: String? = null,
+        @ProtoNumber(3) val qzoneCode: String? = null,
         @ProtoNumber(4) val interactEmojiId: InteractEmojiId? = null,
     )
 
@@ -27,5 +27,5 @@ internal class FetchFaceDetailReq(
 @Serializable
 internal class FetchFaceDetailResp(
     @ProtoNumber(1) val emoji: FetchFaceDetailsResp.Emoji? = null,
-    @ProtoNumber(2) val needRefreshPanel: Boolean = false,
+    @ProtoNumber(2) val needRefreshPanel: Long = 0L,
 )

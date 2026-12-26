@@ -1,24 +1,21 @@
 package org.ntqqrev.acidify.bot
 
 import kotlinx.atomicfu.atomic
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.ConnectionState
 import org.ntqqrev.acidify.model.face.FaceDetail
+import org.ntqqrev.acidify.model.face.SystemFaceCatalog
+import org.ntqqrev.acidify.model.face.SystemFacePullMoment
 import org.ntqqrev.acidify.spi.FaceDetailProvider
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 
 /**
- * Mutex-protected in-memory [FaceDetailProvider] backed by [org.ntqqrev.acidify.api.FaceApi.fetchSystemFaces],
- * with optional periodic background refresh.
+ * Mutex-protected in-memory [FaceDetailProvider] backed by [org.ntqqrev.acidify.api.FaceApi.fetchSystemFaceCatalog],
+ * with optional periodic background refresh and single-face fallback caching.
  */
 public class FaceCatalogCache(
     private val refreshInterval: Duration? = 1.hours,
@@ -34,6 +31,7 @@ public class FaceCatalogCache(
     private val mutex = Mutex()
     private val updating = atomic(false)
     private val initialized = atomic(false)
+    private val catalog = atomic<SystemFaceCatalog?>(null)
     private val entries = atomic<Map<String, FaceDetail>>(emptyMap())
     private val refreshJob = atomic<Job?>(null)
 
@@ -57,6 +55,41 @@ public class FaceCatalogCache(
         return entries.value[faceId]
     }
 
+    /**
+     * Fetches a single system face via `OidbSvcTrpcTcp.0x9155_1`, caches it locally, and triggers
+     * a full catalog refresh with [SystemFacePullMoment.SINGLE_PULL_NOTIFY] if the server sets
+     * `needRefreshPanel = true`.
+     */
+    public suspend fun fetchFaceDetail(faceId: String): FaceDetail? {
+        val client = clientRef.value ?: return null
+        val result = client.faces.fetchSystemFaceDetail(faceId)
+        val face = result.face
+        if (face != null) {
+            mutex.withLock {
+                entries.value = entries.value + (face.qSid to face)
+            }
+        }
+        if (result.needRefreshPanel) {
+            try {
+                refresh(pullMoment = SystemFacePullMoment.SINGLE_PULL_NOTIFY)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                client.createLogger("FaceCatalogCache").w(e) {
+                    "Failed to refresh system face catalog after needRefreshPanel hint"
+                }
+            }
+        }
+        return face
+    }
+
+    public suspend fun getCatalog(forceUpdate: Boolean = false): SystemFaceCatalog? {
+        if (forceUpdate || !initialized.value) {
+            refresh()
+        }
+        return catalog.value
+    }
+
     public suspend fun getAll(forceUpdate: Boolean = false): List<FaceDetail> {
         if (forceUpdate || !initialized.value) {
             refresh()
@@ -71,7 +104,11 @@ public class FaceCatalogCache(
         return entries.value
     }
 
-    public suspend fun refresh() {
+    public suspend fun refresh(
+        pullMoment: SystemFacePullMoment = SystemFacePullMoment.REINSTALL,
+        pullType: Int = 7,
+        expKey: String? = null,
+    ) {
         val client = clientRef.value ?: return
         if (!updating.compareAndSet(expect = false, update = true)) {
             mutex.withLock { }
@@ -79,8 +116,13 @@ public class FaceCatalogCache(
         }
         mutex.withLock {
             try {
-                val faces = client.faces.fetchSystemFaces()
-                val mapped = faces.associateBy { it.qSid }
+                val fetched = client.faces.fetchSystemFaceCatalog(
+                    pullMoment = pullMoment,
+                    pullType = pullType,
+                    expKey = expKey,
+                )
+                val mapped = fetched.allFaces().associateBy { it.qSid }
+                catalog.value = fetched
                 entries.value = mapped
                 initialized.value = true
             } finally {

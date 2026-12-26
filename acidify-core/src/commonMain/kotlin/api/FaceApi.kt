@@ -25,16 +25,59 @@ public class FaceApi internal constructor(
     }
 
     /**
-     * Fetches the full system face (QQ emoji / super face) metadata list.
+     * Fetches the full flattened system face (QQ emoji / super face) metadata list.
      */
     public suspend fun fetchSystemFaces(): List<FaceDetail> =
-        client.callService(FetchFaceDetails)
+        fetchSystemFaceCatalog().allFaces()
+
+    /**
+     * Fetches the structured system face catalog (`OidbSvcTrpcTcp.0x9154_1`), preserving panels,
+     * panel resource pack URLs, group metadata (including time-limited / holiday groups),
+     * extension buttons, and per-face metadata.
+     */
+    public suspend fun fetchSystemFaceCatalog(
+        pullMoment: SystemFacePullMoment = SystemFacePullMoment.REINSTALL,
+        pullType: Int = 7,
+        expKey: String? = null,
+    ): SystemFaceCatalog = client.callService(
+        FetchFaceDetails,
+        FetchFaceDetails.Req(
+            pullMoment = pullMoment.value,
+            pullType = pullType,
+            expKey = expKey,
+        ),
+    )
 
     /**
      * Fetches metadata for a single system face by [faceId], or `null` if not found.
      */
     public suspend fun fetchSystemFace(faceId: String): FaceDetail? =
-        client.callService(FetchFaceDetail, faceId)
+        fetchSystemFaceDetail(faceId).face
+
+    /**
+     * Fetches a single system face by [faceId] (`OidbSvcTrpcTcp.0x9155_1`, `EMOJI_ID_TYPE`),
+     * returning both the face metadata and the server's `needRefreshPanel` hint.
+     */
+    public suspend fun fetchSystemFaceDetail(faceId: String): SystemFaceDetailResult =
+        client.callService(FetchFaceDetail, FetchFaceDetail.Req.byEmojiId(faceId))
+
+    /**
+     * Fetches a single system face by Qzone [qzoneCode] (`OidbSvcTrpcTcp.0x9155_1`, `QZONE_CODE_ID_TYPE`).
+     */
+    public suspend fun fetchSystemFaceByQzoneCode(qzoneCode: String): SystemFaceDetailResult =
+        client.callService(FetchFaceDetail, FetchFaceDetail.Req.byQzoneCode(qzoneCode))
+
+    /**
+     * Fetches a single interactive system face by [packId] and [stickerId]
+     * (`OidbSvcTrpcTcp.0x9155_1`, `INTERACT_ID_TYPE`).
+     */
+    public suspend fun fetchSystemFaceByInteractId(
+        packId: Int,
+        stickerId: Int,
+    ): SystemFaceDetailResult = client.callService(
+        FetchFaceDetail,
+        FetchFaceDetail.Req.byInteractId(packId, stickerId),
+    )
 
     /**
      * Fetches the account's favorited custom faces (including favorited market faces).

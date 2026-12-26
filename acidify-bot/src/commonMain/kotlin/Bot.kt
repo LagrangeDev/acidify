@@ -25,6 +25,7 @@ import org.ntqqrev.acidify.model.dataline.DatalineFileDownloadInfo
 import org.ntqqrev.acidify.model.dataline.DatalineFileSendResult
 import org.ntqqrev.acidify.model.dataline.DatalineSendResult
 import org.ntqqrev.acidify.model.face.FaceDetail
+import org.ntqqrev.acidify.model.face.SystemFaceCatalog
 import org.ntqqrev.acidify.model.message.*
 import org.ntqqrev.acidify.spi.MediaSource
 import kotlin.time.Clock
@@ -158,7 +159,7 @@ public class Bot<out A : AuthApi>(
     ): FaceDetail? {
         faceCatalog.getFaceDetail(faceId)?.let { return it }
         return if (fetchIfMissing) {
-            client.faces.fetchSystemFace(faceId)
+            faceCatalog.fetchFaceDetail(faceId)
         } else {
             null
         }
@@ -171,6 +172,9 @@ public class Bot<out A : AuthApi>(
 
     public suspend fun getFaceDetails(forceUpdate: Boolean = false): List<FaceDetail> =
         faceCatalog.getAll(forceUpdate)
+
+    public suspend fun getSystemFaceCatalog(forceUpdate: Boolean = false): SystemFaceCatalog? =
+        faceCatalog.getCatalog(forceUpdate)
 
     public suspend fun sendMessage(
         peer: Peer,

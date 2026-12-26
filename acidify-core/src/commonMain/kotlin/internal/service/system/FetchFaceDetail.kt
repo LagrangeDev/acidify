@@ -7,20 +7,58 @@ import org.ntqqrev.acidify.internal.service.ServiceContext
 import org.ntqqrev.acidify.internal.service.system.FetchFaceDetails.toFaceDetail
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.pbEncode
-import org.ntqqrev.acidify.model.face.FaceDetail
+import org.ntqqrev.acidify.model.face.SystemFaceDetailResult
 
-internal object FetchFaceDetail : OidbService<String, FaceDetail?>(0x9155, 1) {
-    override fun buildOidb(ctx: ServiceContext, payload: String): ByteArray = FetchFaceDetailReq(
-        emojiId = payload,
+internal object FetchFaceDetail : OidbService<FetchFaceDetail.Req, SystemFaceDetailResult>(0x9155, 1) {
+    internal class Req private constructor(
+        val idType: Int,
+        val emojiId: String? = null,
+        val qzoneCode: String? = null,
+        val interactStickerPackId: Int? = null,
+        val interactStickerId: Int? = null,
+    ) {
+        companion object {
+            fun byEmojiId(emojiId: String): Req = Req(
+                idType = 0, // EMOJI_ID_TYPE
+                emojiId = emojiId,
+            )
+
+            fun byQzoneCode(qzoneCode: String): Req = Req(
+                idType = 1, // QZONE_CODE_ID_TYPE
+                qzoneCode = qzoneCode,
+            )
+
+            fun byInteractId(packId: Int, stickerId: Int): Req = Req(
+                idType = 2, // INTERACT_ID_TYPE
+                interactStickerPackId = packId,
+                interactStickerId = stickerId,
+            )
+        }
+    }
+
+    override fun buildOidb(ctx: ServiceContext, payload: Req): ByteArray = FetchFaceDetailReq(
+        emojiId = payload.emojiId,
+        qzoneCode = payload.qzoneCode,
         emojiInfo = FetchFaceDetailReq.EmojiInfo(
-            idType = 0, // EMOJI_ID_TYPE
-            emojiId = payload,
-            qzoneCode = "",
+            idType = payload.idType,
+            emojiId = payload.emojiId,
+            qzoneCode = payload.qzoneCode,
+            interactEmojiId = if (payload.interactStickerPackId != null && payload.interactStickerId != null) {
+                FetchFaceDetailReq.InteractEmojiId(
+                    interactStickerPackId = payload.interactStickerPackId,
+                    interactStickerId = payload.interactStickerId,
+                )
+            } else {
+                null
+            },
         ),
     ).pbEncode()
 
-    override fun parseOidb(ctx: ServiceContext, payload: ByteArray): FaceDetail? {
+    override fun parseOidb(ctx: ServiceContext, payload: ByteArray): SystemFaceDetailResult {
         val resp = payload.pbDecode<FetchFaceDetailResp>()
-        return resp.emoji?.takeIf { it.qSid.isNotEmpty() }?.toFaceDetail()
+        return SystemFaceDetailResult(
+            face = resp.emoji?.takeIf { it.qSid.isNotEmpty() }?.toFaceDetail(),
+            needRefreshPanel = resp.needRefreshPanel != 0L,
+        )
     }
 }

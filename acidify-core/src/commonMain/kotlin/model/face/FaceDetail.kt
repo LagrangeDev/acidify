@@ -19,4 +19,9 @@ public data class FaceDetail(
     public val emojiNameAlias: List<String> = emptyList(),
     public val aniStickerWidth: Int = 0,
     public val aniStickerHeight: Int = 0,
+    public val isHide: Boolean = false,
+    public val startTime: Long = 0L,
+    public val endTime: Long = 0L,
+    public val interactStickerPackId: Int = 0,
+    public val interactStickerId: Int = 0,
 )

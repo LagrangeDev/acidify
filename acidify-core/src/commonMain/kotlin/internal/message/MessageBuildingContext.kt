@@ -229,7 +229,7 @@ internal class MessageBuildingContext(
                 null
             }
             fromProvider ?: try {
-                client.callService(FetchFaceDetail, faceId.toString())
+                client.callService(FetchFaceDetail, FetchFaceDetail.Req.byEmojiId(faceId.toString())).face
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
