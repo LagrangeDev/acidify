@@ -187,6 +187,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
     public val groupAlbum: GroupAlbumApi = GroupAlbumApi(this)
     public val collections: CollectionApi = CollectionApi(this)
     public val dataline: DatalineApi = DatalineApi(this)
+    public val database: DatabaseApi = DatabaseApi(this)
 
     public val uin: Long
         get() = session.uin.takeIf { it != 0L } ?: error("Client is not authenticated")
