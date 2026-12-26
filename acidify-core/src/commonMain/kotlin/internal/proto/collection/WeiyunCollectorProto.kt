@@ -69,8 +69,14 @@ internal class WeiyunReqMsgBody(
     val getCollectionContent: GetCollectionContentReq? = null,
     @ProtoNumber(WeiyunCollectorCmd.DEL_COLLECTION)
     val delCollection: DelCollectionReq? = null,
+    @ProtoNumber(WeiyunCollectorCmd.ADD_AUDIO_COLLECTION)
+    val addAudioCollection: AddAudioCollectionReq? = null,
+    @ProtoNumber(WeiyunCollectorCmd.ADD_FILE_COLLECTION)
+    val addFileCollection: AddFileCollectionReq? = null,
     @ProtoNumber(WeiyunCollectorCmd.ADD_RICH_MEDIA_COLLECTION)
     val addRichMediaCollection: AddRichMediaCollectionReq? = null,
+    @ProtoNumber(WeiyunCollectorCmd.FAST_UPLOAD_RESOURCE)
+    val fastUploadResource: FastUploadResourceReq? = null,
     @ProtoNumber(WeiyunCollectorCmd.MOD_COLLECTION)
     val modCollection: ModCollectionReq? = null,
     @ProtoNumber(WeiyunCollectorCmd.GET_COLLECTION_FULL_INFO)
@@ -83,6 +89,8 @@ internal class WeiyunReqMsgBody(
     val getCustomGroup: GetCustomGroupReq? = null,
     @ProtoNumber(WeiyunCollectorCmd.GET_COLLECTION_GROUP_LIST)
     val getCollectionGroupList: GetCollectionGroupListReq? = null,
+    @ProtoNumber(WeiyunCollectorCmd.ADD_VIDEO_COLLECTION)
+    val addVideoCollection: AddVideoCollectionReq? = null,
 )
 
 @Serializable
@@ -93,8 +101,14 @@ internal class WeiyunRspMsgBody(
     val getCollectionContent: GetCollectionContentRsp? = null,
     @ProtoNumber(WeiyunCollectorCmd.DEL_COLLECTION)
     val delCollection: DelCollectionRsp? = null,
+    @ProtoNumber(WeiyunCollectorCmd.ADD_AUDIO_COLLECTION)
+    val addAudioCollection: AddAudioCollectionRsp? = null,
+    @ProtoNumber(WeiyunCollectorCmd.ADD_FILE_COLLECTION)
+    val addFileCollection: AddFileCollectionRsp? = null,
     @ProtoNumber(WeiyunCollectorCmd.ADD_RICH_MEDIA_COLLECTION)
     val addRichMediaCollection: AddRichMediaCollectionRsp? = null,
+    @ProtoNumber(WeiyunCollectorCmd.FAST_UPLOAD_RESOURCE)
+    val fastUploadResource: FastUploadResourceRsp? = null,
     @ProtoNumber(WeiyunCollectorCmd.MOD_COLLECTION)
     val modCollection: ModCollectionRsp? = null,
     @ProtoNumber(WeiyunCollectorCmd.GET_COLLECTION_FULL_INFO)
@@ -107,6 +121,8 @@ internal class WeiyunRspMsgBody(
     val getCustomGroup: GetCustomGroupRsp? = null,
     @ProtoNumber(WeiyunCollectorCmd.GET_COLLECTION_GROUP_LIST)
     val getCollectionGroupList: GetCollectionGroupListRsp? = null,
+    @ProtoNumber(WeiyunCollectorCmd.ADD_VIDEO_COLLECTION)
+    val addVideoCollection: AddVideoCollectionRsp? = null,
 )
 
 // ======== cmd 20000: GetCollectionList ========
@@ -264,6 +280,35 @@ internal class DelCollectionRsp(
     @ProtoNumber(1) val results: List<Int> = emptyList(),
 )
 
+// ======== cmd 20006: AddAudioCollection ========
+
+@Serializable
+internal class AddAudioCollectionReq(
+    @ProtoNumber(1) val commonInfo: CollectionCommonInfoReqPb,
+    @ProtoNumber(2) val audioSummary: CollectionAudioSummaryReqPb,
+    @ProtoNumber(3) val audioContent: CollectionAudioContentReqPb,
+)
+
+@Serializable
+internal class AddAudioCollectionRsp(
+    @ProtoNumber(1) val cid: String = "",
+    @ProtoNumber(2) val modifyTime: Long = 0L,
+)
+
+// ======== cmd 20007: AddFileCollection ========
+
+@Serializable
+internal class AddFileCollectionReq(
+    @ProtoNumber(1) val commonInfo: CollectionCommonInfoReqPb,
+    @ProtoNumber(2) val fileSummary: CollectionFileSummaryReqPb,
+)
+
+@Serializable
+internal class AddFileCollectionRsp(
+    @ProtoNumber(1) val cid: String = "",
+    @ProtoNumber(2) val modifyTime: Long = 0L,
+)
+
 // ======== cmd 20009: AddRichMediaCollection ========
 
 @Serializable
@@ -281,6 +326,48 @@ internal class AddRichMediaCollectionRsp(
     @ProtoNumber(3) val shareUrl: String = "",
 )
 
+// ======== cmd 20010: FastUploadResource ========
+
+@Serializable
+internal class FastUploadResourceReq(
+    @ProtoNumber(1) val picList: List<CollectionPicInfoReqPb> = emptyList(),
+    @ProtoNumber(2) val fileList: List<CollectionFileInfoReqPb> = emptyList(),
+    @ProtoNumber(3) val flag3: Int,
+    @ProtoNumber(4) val flag4: Int,
+)
+
+@Serializable
+internal class FastUploadResourceRsp(
+    @ProtoNumber(1) val picList: List<FastUploadPicRspPb> = emptyList(),
+    @ProtoNumber(2) val fileList: List<FastUploadFileRspPb> = emptyList(),
+)
+
+@Serializable
+internal class FastUploadPicRspPb(
+    @ProtoNumber(1) val status: Int = 0,
+    @ProtoNumber(2) val picInfo: CollectionPicInfoPb? = null,
+)
+
+@Serializable
+internal class FastUploadFileRspPb(
+    @ProtoNumber(1) val status: Int = 0,
+    @ProtoNumber(2) val fileInfo: CollectionFileInfoPb? = null,
+    @ProtoNumber(3) val uploadInfo: UploadFileInfoPb? = null,
+    @ProtoNumber(4) val retCode: Int = 0,
+    @ProtoNumber(5) val errMsg: String = "",
+)
+
+@Serializable
+internal class UploadFileInfoPb(
+    @ProtoNumber(1) val fid: String = "",
+    @ProtoNumber(2) val checksum: ByteArray = byteArrayOf(),
+    @ProtoNumber(3) val checkKey: ByteArray = byteArrayOf(),
+    @ProtoNumber(4) val httpHost: String = "",
+    @ProtoNumber(5) val httpPort: Int = 0,
+    @ProtoNumber(6) val httpsHost: String = "",
+    @ProtoNumber(7) val httpsPort: Int = 0,
+)
+
 // ======== cmd 20012: ModCollection ========
 
 @Serializable
@@ -292,4 +379,18 @@ internal class ModCollectionReq(
 @Serializable
 internal class ModCollectionRsp(
     @ProtoNumber(1) val modifyTime: Long = 0L,
+)
+
+// ======== cmd 20028: AddVideoCollection ========
+
+@Serializable
+internal class AddVideoCollectionReq(
+    @ProtoNumber(1) val commonInfo: CollectionCommonInfoReqPb,
+    @ProtoNumber(2) val videoSummary: CollectionVideoSummaryReqPb,
+)
+
+@Serializable
+internal class AddVideoCollectionRsp(
+    @ProtoNumber(1) val cid: String = "",
+    @ProtoNumber(2) val modifyTime: Long = 0L,
 )
