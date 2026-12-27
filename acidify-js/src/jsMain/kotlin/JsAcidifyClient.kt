@@ -1,11 +1,13 @@
 package org.ntqqrev.acidify.js
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.promise
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.AndroidClient
 import org.ntqqrev.acidify.ClientConfig
 import org.ntqqrev.acidify.PcClient
+import org.ntqqrev.acidify.UnsafeAcidifyApi
 import org.ntqqrev.acidify.js.generated.*
 import org.ntqqrev.acidify.js.spi.asKotlin
 import org.ntqqrev.acidify.logging.LogHandler
@@ -66,6 +68,45 @@ public class JsAcidifyClient private constructor(
             }
         }
         return { job.cancel() }
+    }
+
+    @OptIn(UnsafeAcidifyApi::class)
+    public fun onPacket(
+        handler: (JsRawSsoPacket) -> Unit,
+        command: String? = null,
+    ): () -> Unit {
+        val job = client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            client.subscribePackets(command).collect { packet ->
+                handler(packet.toJs())
+            }
+        }
+        return { job.cancel() }
+    }
+
+    @OptIn(UnsafeAcidifyApi::class)
+    public fun onPush(
+        handler: (JsRawSsoPacketPush) -> Unit,
+        command: String? = null,
+    ): () -> Unit {
+        val job = client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            client.subscribePushes(command).collect { push ->
+                handler(push.toJs())
+            }
+        }
+        return { job.cancel() }
+    }
+
+    @OptIn(UnsafeAcidifyApi::class)
+    public fun sendPacket(
+        cmd: String,
+        payload: ByteArray,
+        timeoutMillis: Long = 10_000L,
+    ): Promise<JsSsoResponse> = client.scope.promise {
+        client.sendPacket(
+            cmd = cmd,
+            payload = payload,
+            timeoutMillis = timeoutMillis,
+        ).toJs()
     }
 
     public fun connect(): Promise<Unit> = client.scope.promise { client.connect() }

@@ -1,12 +1,17 @@
+@file:OptIn(UnsafeAcidifyApi::class)
+
 package org.ntqqrev.acidify.js
 
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.ConnectionState
 import org.ntqqrev.acidify.ProtocolCapabilities
+import org.ntqqrev.acidify.UnsafeAcidifyApi
 import org.ntqqrev.acidify.api.AndroidAuthApi
 import org.ntqqrev.acidify.api.AuthApi
 import org.ntqqrev.acidify.api.PcAuthApi
 import org.ntqqrev.acidify.event.ProtocolEvent
+import org.ntqqrev.acidify.model.RawSsoPacket
+import org.ntqqrev.acidify.model.SsoResponse
 import org.ntqqrev.acidify.model.face.FaceDetail
 import kotlin.reflect.KClass
 
@@ -30,6 +35,8 @@ internal annotation class GenerateJsBindings(
         ProtocolEvent::class,
         ConnectionState::class,
         ProtocolCapabilities::class,
+        RawSsoPacket::class,
+        SsoResponse::class,
     ],
     extraInputTypes = [
         FaceDetail::class,
