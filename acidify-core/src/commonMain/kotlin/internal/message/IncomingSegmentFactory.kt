@@ -2,25 +2,20 @@ package org.ntqqrev.acidify.internal.message
 
 import dev.karmakrafts.kompress.Inflater
 import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.*
 import org.ntqqrev.acidify.internal.json.message.ForwardJsonPayload
 import org.ntqqrev.acidify.internal.json.message.ForwardXmlPayload
 import org.ntqqrev.acidify.internal.json.message.lightAppJsonModule
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 import org.ntqqrev.acidify.internal.proto.message.Elem
+import org.ntqqrev.acidify.internal.proto.message.elem.CustomFace
+import org.ntqqrev.acidify.internal.proto.message.elem.NotOnlineImage
 import org.ntqqrev.acidify.internal.proto.message.elem.SourceMsg
-import org.ntqqrev.acidify.internal.proto.message.extra.GroupFileExtra
-import org.ntqqrev.acidify.internal.proto.message.extra.MarkdownExtra
-import org.ntqqrev.acidify.internal.proto.message.extra.MultiForwardFileExt
-import org.ntqqrev.acidify.internal.proto.message.extra.MultiForwardFileExtraWrapper
-import org.ntqqrev.acidify.internal.proto.message.extra.QBigFaceExtra
-import org.ntqqrev.acidify.internal.proto.message.extra.QSmallFaceExtra
-import org.ntqqrev.acidify.internal.proto.message.extra.TextResvAttr
+import org.ntqqrev.acidify.internal.proto.message.extra.*
+import org.ntqqrev.acidify.internal.proto.message.media.FileId
 import org.ntqqrev.acidify.internal.proto.message.media.MsgInfo
+import org.ntqqrev.acidify.internal.service.message.GroupPicDown
+import org.ntqqrev.acidify.internal.service.message.OffPicDown
 import org.ntqqrev.acidify.internal.service.message.RecvLongMsg
 import org.ntqqrev.acidify.internal.util.BinaryReader
 import org.ntqqrev.acidify.internal.util.pbDecode
@@ -32,9 +27,9 @@ import kotlin.io.encoding.Base64
 internal fun ByteArray.attr6BufMentionUin(): Long? {
     if (size < 11 || this[6].toInt() != 0) return null
     return ((this[7].toLong() and 0xFF) shl 24) or
-        ((this[8].toLong() and 0xFF) shl 16) or
-        ((this[9].toLong() and 0xFF) shl 8) or
-        (this[10].toLong() and 0xFF)
+            ((this[8].toLong() and 0xFF) shl 16) or
+            ((this[9].toLong() and 0xFF) shl 8) or
+            (this[10].toLong() and 0xFF)
 }
 
 internal fun decompressLightAppPayload(bytes: ByteArray): String? {
@@ -182,16 +177,16 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
     object Reply : IncomingSegmentFactory<IncomingSegment.Reply> {
         private fun Elem.isNonContent(): Boolean =
             text == null &&
-                face == null &&
-                notOnlineImage == null &&
-                transElemInfo == null &&
-                marketFace == null &&
-                customFace == null &&
-                richMsg == null &&
-                videoFile == null &&
-                srcMsg == null &&
-                lightAppElem == null &&
-                commonElem == null
+                    face == null &&
+                    notOnlineImage == null &&
+                    transElemInfo == null &&
+                    marketFace == null &&
+                    customFace == null &&
+                    richMsg == null &&
+                    videoFile == null &&
+                    srcMsg == null &&
+                    lightAppElem == null &&
+                    commonElem == null
 
         private fun Elem.isCompanionMention(replySenderUin: Long, replySenderUid: String): Boolean {
             val text = this.text ?: return false
@@ -282,31 +277,202 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
                     client = ctx.client,
                     elems = reply.elems,
                     scene = ctx.scene,
+                    peerUin = ctx.peerUin,
+                    peerUid = ctx.peerUid,
                 ),
             )
         }
     }
 
     object Image : IncomingSegmentFactory<IncomingSegment.Image> {
-        override suspend fun tryParse(ctx: MessageParsingContext): IncomingSegment.Image? {
-            val common = ctx.tryPeekType { commonElem } ?: return null
-            val businessType = common.businessType
-            if (businessType != 10 && businessType != 20) return null
-            ctx.consume()
-            val msgInfo = common.pbElem.pbDecode<MsgInfo>()
-            val index = msgInfo.msgInfoBody.firstOrNull()?.index ?: return null
-            val info = index.info
-            val picBiz = msgInfo.extBizInfo.pic
+        private fun isNtv2ImageFileUuid(candidate: String): Boolean {
+            if (candidate.isEmpty() || '/' in candidate || ':' in candidate) return false
+            val remainder = candidate.length % 4
+            val paddedLength = if (remainder == 0) candidate.length else candidate.length + (4 - remainder)
+            val normalized = candidate
+                .replace('-', '+')
+                .replace('_', '/')
+                .padEnd(paddedLength, '=')
+            val decoded = runCatching { Base64.decode(normalized).pbDecode<FileId>() }.getOrNull()
+                ?: return false
+            return decoded.appId == 1406 || decoded.appId == 1407
+        }
+
+        private fun extractQueryParam(url: String, key: String): String? {
+            val queryStart = url.indexOf('?')
+            if (queryStart < 0 || queryStart == url.lastIndex) return null
+            val query = url.substring(queryStart + 1)
+            for (pair in query.split('&')) {
+                val eq = pair.indexOf('=')
+                if (eq > 0 && pair.substring(0, eq).equals(key, ignoreCase = true)) {
+                    return pair.substring(eq + 1).takeIf { it.isNotEmpty() }
+                }
+            }
+            return null
+        }
+
+        private fun resolveDirectUrlOrNtv2Uuid(
+            urls: List<String>,
+            defaultDomain: String,
+            candidateResId: String? = null,
+        ): String? {
+            for (rawUrl in urls) {
+                if (rawUrl.isEmpty()) continue
+                val fileIdParam = extractQueryParam(rawUrl, "fileid")
+                val hasRKey = extractQueryParam(rawUrl, "rkey") != null
+                if (!hasRKey && fileIdParam != null && isNtv2ImageFileUuid(fileIdParam)) {
+                    return fileIdParam
+                }
+            }
+            if (candidateResId != null && isNtv2ImageFileUuid(candidateResId)) {
+                return candidateResId
+            }
+            for (rawUrl in urls) {
+                if (rawUrl.isEmpty()) continue
+                if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) {
+                    return rawUrl
+                }
+                if (rawUrl.startsWith("/download?") || rawUrl.startsWith("download?")) {
+                    continue
+                }
+                val path = if (rawUrl.startsWith("/")) rawUrl else "/$rawUrl"
+                return "https://$defaultDomain$path"
+            }
+            return null
+        }
+
+        private fun parseNotOnlineImage(
+            ctx: MessageParsingContext,
+            bytes: ByteArray,
+            isFlash: Boolean = false,
+        ): IncomingSegment.Image? {
+            val img = runCatching { bytes.pbDecode<NotOnlineImage>() }.getOrNull() ?: return null
+            val reserve = img.pbReserve.takeIf { it.isNotEmpty() }
+                ?.let { runCatching { it.pbDecode<NotOnlineImage.PbReserve>() }.getOrNull() }
+            val resIdStr = img.resId.decodeToString()
+            val downloadPathStr = img.downloadPath.decodeToString()
+            val fileId = resolveDirectUrlOrNtv2Uuid(
+                urls = listOf(img.origUrl, img.bigUrl, img.thumbUrl, img.url400),
+                defaultDomain = OffPicDown.DEFAULT_DOMAIN,
+                candidateResId = resIdStr,
+            ) ?: run {
+                val resKey = when {
+                    img.fileId != 0L -> img.fileId.toString()
+                    resIdStr.isNotEmpty() -> resIdStr
+                    else -> downloadPathStr
+                }
+                if (resKey.isEmpty()) return null
+                OffPicDown.encodeResourceId(ctx.peerUid.orEmpty(), resKey)
+            }
+            val defaultSummary = if (isFlash) "[闪照]" else "[图片]"
             return IncomingSegment.Image(
-                fileId = index.fileUuid,
-                width = info.width,
-                height = info.height,
-                subType = when (picBiz.bizType) {
+                fileId = fileId,
+                width = img.picWidth,
+                height = img.picHeight,
+                subType = when (reserve?.subType ?: 0) {
                     0 -> ImageSubType.NORMAL
                     else -> ImageSubType.STICKER
                 },
-                summary = picBiz.textSummary.ifEmpty { "[图片]" },
+                summary = reserve?.summary?.ifEmpty { defaultSummary } ?: defaultSummary,
             )
+        }
+
+        private fun parseCustomFace(
+            ctx: MessageParsingContext,
+            bytes: ByteArray,
+            isFlash: Boolean = false,
+        ): IncomingSegment.Image? {
+            val face = runCatching { bytes.pbDecode<CustomFace>() }.getOrNull() ?: return null
+            val reserve = face.pbReserve.takeIf { it.isNotEmpty() }
+                ?.let { runCatching { it.pbDecode<CustomFace.PbReserve1>() }.getOrNull() }
+            val fileId = resolveDirectUrlOrNtv2Uuid(
+                urls = listOf(face.origUrl, face.bigUrl, face.thumbUrl, face.x400Url),
+                defaultDomain = GroupPicDown.DEFAULT_DOMAIN,
+            ) ?: run {
+                val md5Hex = face.md5.toHexString()
+                when {
+                    ctx.peerUin > 0L && (face.fileId != 0L || face.md5.isNotEmpty()) ->
+                        GroupPicDown.encodeResourceId(ctx.peerUin, face.fileId, md5Hex)
+
+                    face.md5.size == 16 ->
+                        "https://${GroupPicDown.DEFAULT_DOMAIN}/gchatpic_new/0/0-0-${md5Hex.uppercase()}/0"
+
+                    else -> return null
+                }
+            }
+            val defaultSummary = if (isFlash) "[闪照]" else "[图片]"
+            return IncomingSegment.Image(
+                fileId = fileId,
+                width = face.width,
+                height = face.height,
+                subType = when (reserve?.subType ?: 0) {
+                    0 -> ImageSubType.NORMAL
+                    else -> ImageSubType.STICKER
+                },
+                summary = reserve?.summary?.ifEmpty { defaultSummary } ?: defaultSummary,
+            )
+        }
+
+        override suspend fun tryParse(ctx: MessageParsingContext): IncomingSegment.Image? {
+            ctx.tryPeekType { commonElem }?.let { common ->
+                if (common.serviceType == 48 &&
+                    (common.businessType == 10 || common.businessType == 20) &&
+                    common.pbElem.isNotEmpty()
+                ) {
+                    ctx.consume()
+                    val msgInfo = common.pbElem.pbDecode<MsgInfo>()
+                    val index = msgInfo.msgInfoBody.firstOrNull()?.index ?: return null
+                    val info = index.info
+                    val picBiz = msgInfo.extBizInfo.pic
+                    return IncomingSegment.Image(
+                        fileId = index.fileUuid,
+                        width = info.width,
+                        height = info.height,
+                        subType = when (picBiz.bizType) {
+                            0 -> ImageSubType.NORMAL
+                            else -> ImageSubType.STICKER
+                        },
+                        summary = picBiz.textSummary.ifEmpty { "[图片]" },
+                    )
+                }
+
+                if (common.serviceType == 3 && common.pbElem.isNotEmpty()) {
+                    val flashExtra = runCatching { common.pbElem.pbDecode<FlashPicExtra>() }.getOrNull()
+                        ?: return null
+                    val parsed = flashExtra.flashC2cPic
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.let { parseNotOnlineImage(ctx, it, isFlash = true) }
+                        ?: flashExtra.flashTroopPic
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.let { parseCustomFace(ctx, it, isFlash = true) }
+                        ?: return null
+                    ctx.consume()
+                    if (ctx.tryPeekType { text }?.textMsg?.contains("闪照") == true) {
+                        ctx.skip()
+                    }
+                    return parsed
+                }
+            }
+
+            if (!ctx.hasNtv2Image) {
+                ctx.tryPeekType { notOnlineImage }?.takeIf { it.isNotEmpty() }?.let { bytes ->
+                    val parsed = parseNotOnlineImage(ctx, bytes)
+                    if (parsed != null) {
+                        ctx.consume()
+                        return parsed
+                    }
+                }
+
+                ctx.tryPeekType { customFace }?.takeIf { it.isNotEmpty() }?.let { bytes ->
+                    val parsed = parseCustomFace(ctx, bytes)
+                    if (parsed != null) {
+                        ctx.consume()
+                        return parsed
+                    }
+                }
+            }
+
+            return null
         }
     }
 

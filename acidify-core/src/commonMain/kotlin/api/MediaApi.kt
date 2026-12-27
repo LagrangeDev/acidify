@@ -3,6 +3,8 @@ package org.ntqqrev.acidify.api
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.internal.proto.message.media.FileId
 import org.ntqqrev.acidify.internal.proto.message.media.IndexNode
+import org.ntqqrev.acidify.internal.service.message.GroupPicDown
+import org.ntqqrev.acidify.internal.service.message.OffPicDown
 import org.ntqqrev.acidify.internal.service.message.RichMediaDownload
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.model.message.RecordFormat
@@ -28,6 +30,14 @@ public class MediaApi internal constructor(
     public suspend fun getDownloadUrl(resourceId: String): String {
         if (resourceId.startsWith("http://") || resourceId.startsWith("https://")) {
             return resourceId
+        }
+
+        OffPicDown.decodeResourceId(resourceId)?.let { req ->
+            return client.callService(OffPicDown, req)
+        }
+
+        GroupPicDown.decodeResourceId(resourceId)?.let { req ->
+            return client.callService(GroupPicDown, req)
         }
 
         val fileIdDecoded = decodeFileId(resourceId)

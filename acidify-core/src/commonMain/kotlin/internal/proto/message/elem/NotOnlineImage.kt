@@ -24,14 +24,38 @@ internal class NotOnlineImage(
     @ProtoNumber(17) val result: Int = 0,
     @ProtoNumber(18) val index: Int = 0,
     @ProtoNumber(19) val opFaceBuf: ByteArray = byteArrayOf(),
-    @ProtoNumber(20) val oldPicMd5: Boolean = false,
+    @ProtoNumber(20) val oldPicMd5: Int = 0,
     @ProtoNumber(21) val thumbWidth: Int = 0,
     @ProtoNumber(22) val thumbHeight: Int = 0,
-    @ProtoNumber(23) val fileId: Int = 0,
+    @ProtoNumber(23) val fileId: Long = 0L,
     @ProtoNumber(24) val showLen: Int = 0,
     @ProtoNumber(25) val downloadLen: Int = 0,
     @ProtoNumber(26) val url400: String = "",
     @ProtoNumber(27) val width400: Int = 0,
     @ProtoNumber(28) val height400: Int = 0,
     @ProtoNumber(29) val pbReserve: ByteArray = byteArrayOf(),
-)
+) {
+    @Serializable
+    internal class PbReserve(
+        @ProtoNumber(1) val subType: Int = 0,
+        @ProtoNumber(3) val field3: Int = 0,
+        @ProtoNumber(4) val field4: Int = 0,
+        @ProtoNumber(8) val summary: String = "",
+        @ProtoNumber(10) val emojiFrom: Int = 0,
+        @ProtoNumber(20) val emojiMall: EmojiMall? = null,
+        @ProtoNumber(31) val originImageMd5: String = "",
+        @ProtoNumber(34) val emojiAigcTemplateId: Int = 0,
+        @ProtoNumber(35) val picExtBizType: Int = 0,
+        @ProtoNumber(36) val picExtBizInfo: ByteArray = byteArrayOf(),
+    ) {
+        @Serializable
+        internal class EmojiMall(
+            @ProtoNumber(1) val packageId: Int = 0,
+            @ProtoNumber(2) val emojiId: String = "",
+            @ProtoNumber(3) val field3: Int = 0,
+            @ProtoNumber(4) val field4: Int = 0,
+            @ProtoNumber(5) val field5: Long = 0L,
+            @ProtoNumber(7) val md5Str: String = "",
+        )
+    }
+}

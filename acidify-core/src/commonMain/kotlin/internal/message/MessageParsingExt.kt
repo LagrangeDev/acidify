@@ -9,13 +9,9 @@ import org.ntqqrev.acidify.internal.proto.message.extra.PrivateFileExtra
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.model.GroupMemberRole
 import org.ntqqrev.acidify.model.Peer
-import org.ntqqrev.acidify.model.message.ForwardedMessage
-import org.ntqqrev.acidify.model.message.IncomingMessage
+import org.ntqqrev.acidify.model.message.*
 import org.ntqqrev.acidify.model.message.IncomingMessage.ExtraInfo
 import org.ntqqrev.acidify.model.message.IncomingMessage.Reaction
-import org.ntqqrev.acidify.model.message.IncomingSegment
-import org.ntqqrev.acidify.model.message.InlineKeyboard
-import org.ntqqrev.acidify.model.message.MessageScene
 
 private class ParsedBody(
     val segments: List<IncomingSegment> = emptyList(),
@@ -43,9 +39,19 @@ internal suspend fun parseIncomingMessage(
     val contentHead = raw.contentHead
     val draftMsg = buildDraftMessage(client, raw) ?: return null
     val elems = raw.messageBody.richText.elems
+    val peerUid = when (val peer = draftMsg.peer) {
+        is Peer.Friend -> peer.uid ?: raw.routingHead.fromUid.takeIf { it.isNotEmpty() }
+        else -> null
+    }
     val body = when {
         contentHead.type != 529 -> ParsedBody(
-            segments = buildSegments(client, elems, draftMsg.scene),
+            segments = buildSegments(
+                client = client,
+                elems = elems,
+                scene = draftMsg.scene,
+                peerUin = draftMsg.peerUin,
+                peerUid = peerUid,
+            ),
             extraInfo = extractExtraInfo(elems),
             reactions = extractReactions(elems),
             inlineKeyboard = extractInlineKeyboard(elems),
@@ -84,7 +90,7 @@ private suspend fun buildDraftMessage(
     return when (contentHead.type) {
         166, 208, 529 -> {
             val isSelfSend = senderUin == client.uin ||
-                (routingHead.fromUid.isNotEmpty() && routingHead.fromUid == client.session.uid)
+                    (routingHead.fromUid.isNotEmpty() && routingHead.fromUid == client.session.uid)
             val rawPeerUin = if (isSelfSend) routingHead.toUin else senderUin
             val rawPeerUid = if (isSelfSend) routingHead.toUid else routingHead.fromUid
             val peerUin = rawPeerUin.takeIf { it > 0L }
@@ -128,6 +134,8 @@ internal suspend fun buildSegments(
     client: AcidifyClient<*>,
     elems: List<Elem>,
     scene: MessageScene,
+    peerUin: Long = 0L,
+    peerUid: String? = null,
     forwardOuterResId: String? = null,
     forwardAvailableFileNames: Set<String> = emptySet(),
 ): List<IncomingSegment> {
@@ -136,6 +144,8 @@ internal suspend fun buildSegments(
         client = client,
         scene = scene,
         elems = elems,
+        peerUin = peerUin,
+        peerUid = peerUid,
         forwardOuterResId = forwardOuterResId,
         forwardAvailableFileNames = forwardAvailableFileNames,
     )
@@ -315,6 +325,8 @@ internal suspend fun parseForwardedMessage(
             client = client,
             elems = raw.messageBody.richText.elems,
             scene = scene,
+            peerUin = routingHead.group?.groupCode ?: 0L,
+            peerUid = routingHead.fromUid.takeIf { it.isNotEmpty() },
             forwardOuterResId = forwardOuterResId,
             forwardAvailableFileNames = forwardAvailableFileNames,
         )

@@ -10,6 +10,8 @@ internal class MessageParsingContext(
     val client: AcidifyClient<*>,
     val scene: MessageScene,
     val elems: List<Elem>,
+    val peerUin: Long = 0L,
+    val peerUid: String? = null,
     /**
      * Real resId of the outermost forward bundle when parsing forwarded messages.
      * Used with [forwardAvailableFileNames] to synthesize composite resIds for nested forwards
@@ -30,6 +32,21 @@ internal class MessageParsingContext(
         elems.any {
             it.commonElem?.let { common ->
                 common.serviceType == 45 && common.businessType == 1 && common.pbElem.isNotEmpty()
+            } == true
+        }
+
+    /**
+     * Whether the current message contains an NTV2 image element (`CommonElem(48, 10/20)`).
+     * Matches NTQQ `MixMsgCodec::DecodeSvrMsg` / `DetectIsNtv2Msg`: when NTV2 image elements are
+     * present, legacy compat `NotOnlineImage` (field 4) and `CustomFace` (field 8) elements are skipped
+     * to avoid emitting duplicate image segments.
+     */
+    val hasNtv2Image: Boolean =
+        elems.any {
+            it.commonElem?.let { common ->
+                common.serviceType == 48 &&
+                        (common.businessType == 10 || common.businessType == 20) &&
+                        common.pbElem.isNotEmpty()
             } == true
         }
 

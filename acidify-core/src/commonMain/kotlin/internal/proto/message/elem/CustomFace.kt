@@ -11,7 +11,7 @@ internal class CustomFace(
     @ProtoNumber(4) val buffer: ByteArray = byteArrayOf(),
     @ProtoNumber(5) val flag: ByteArray = byteArrayOf(),
     @ProtoNumber(6) val oldData: ByteArray = byteArrayOf(),
-    @ProtoNumber(7) val fileId: Int = 0,
+    @ProtoNumber(7) val fileId: Long = 0L,
     @ProtoNumber(8) val serverIp: Int = 0,
     @ProtoNumber(9) val serverPort: Int = 0,
     @ProtoNumber(10) val fileType: Int = 0,
@@ -38,7 +38,7 @@ internal class CustomFace(
     @ProtoNumber(31) val x400Url: String = "",
     @ProtoNumber(32) val x400Width: Int = 0,
     @ProtoNumber(33) val x400Height: Int = 0,
-    @ProtoNumber(34) val pbReserve: PbReserve1 = PbReserve1(),
+    @ProtoNumber(34) val pbReserve: ByteArray = byteArrayOf(),
 ) {
     @Serializable
     internal class PbReserve1(
