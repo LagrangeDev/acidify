@@ -4,22 +4,9 @@ import kotlinx.atomicfu.atomic
 import org.ntqqrev.acidify.bot.Bot
 import org.ntqqrev.acidify.bot.entity.internal.EntityCache
 import org.ntqqrev.acidify.bot.message.OutgoingMessageBuilder
-import org.ntqqrev.acidify.model.GroupAnnouncement
-import org.ntqqrev.acidify.model.GroupInfo
-import org.ntqqrev.acidify.model.GroupMemberRole
-import org.ntqqrev.acidify.model.GroupMessageReactionUser
-import org.ntqqrev.acidify.model.GroupMsgMask
-import org.ntqqrev.acidify.model.Peer
+import org.ntqqrev.acidify.model.*
 import org.ntqqrev.acidify.model.file.GroupFileSystemList
-import org.ntqqrev.acidify.model.message.EssenceMessageResult
-import org.ntqqrev.acidify.model.message.HistoryMessages
-import org.ntqqrev.acidify.model.message.ImageFormat
-import org.ntqqrev.acidify.model.message.IncomingMessage
-import org.ntqqrev.acidify.model.message.InlineKeyboardClickResult
-import org.ntqqrev.acidify.model.message.OutgoingSegment
-import org.ntqqrev.acidify.model.message.SendMessageOptions
-import org.ntqqrev.acidify.model.message.SendMessageResult
-import org.ntqqrev.acidify.model.message.VoiceTranscriptionRequestResult
+import org.ntqqrev.acidify.model.message.*
 import org.ntqqrev.acidify.spi.MediaSource
 
 /**
@@ -97,8 +84,9 @@ public class BotGroup internal constructor(
     public suspend fun requestVoiceTranscription(
         sequence: Long,
         requestId: Long? = null,
+        aiVoice: Boolean = false,
     ): VoiceTranscriptionRequestResult =
-        bot.client.messages.requestVoiceTranscription(asPeer(), sequence, requestId)
+        bot.client.messages.requestVoiceTranscription(asPeer(), sequence, requestId, aiVoice)
 
     public suspend fun clickInlineKeyboardButton(
         botAppId: Long,

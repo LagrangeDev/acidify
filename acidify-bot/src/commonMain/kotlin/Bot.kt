@@ -228,8 +228,9 @@ public class Bot<out A : AuthApi>(
         peer: Peer,
         sequence: Long,
         requestId: Long? = null,
+        aiVoice: Boolean = false,
     ): VoiceTranscriptionRequestResult =
-        client.messages.requestVoiceTranscription(resolvePeer(peer), sequence, requestId)
+        client.messages.requestVoiceTranscription(resolvePeer(peer), sequence, requestId, aiVoice)
 
     public suspend fun clickInlineKeyboardButton(
         peer: Peer,

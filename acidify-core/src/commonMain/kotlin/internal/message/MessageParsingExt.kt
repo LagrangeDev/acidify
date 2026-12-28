@@ -3,9 +3,12 @@ package org.ntqqrev.acidify.internal.message
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 import org.ntqqrev.acidify.internal.proto.message.Elem
+import org.ntqqrev.acidify.internal.proto.message.Ptt
 import org.ntqqrev.acidify.internal.proto.message.extra.GroupReactionExtra
 import org.ntqqrev.acidify.internal.proto.message.extra.InlineKeyboardExtra
 import org.ntqqrev.acidify.internal.proto.message.extra.PrivateFileExtra
+import org.ntqqrev.acidify.internal.proto.message.media.FileInfo
+import org.ntqqrev.acidify.internal.proto.message.media.FileType
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.model.GroupMemberRole
 import org.ntqqrev.acidify.model.Peer
@@ -44,18 +47,27 @@ internal suspend fun parseIncomingMessage(
         else -> null
     }
     val body = when {
-        contentHead.type != 529 -> ParsedBody(
-            segments = buildSegments(
+        contentHead.type != 529 -> {
+            val parsedSegments = buildSegments(
                 client = client,
                 elems = elems,
                 scene = draftMsg.scene,
                 peerUin = draftMsg.peerUin,
                 peerUid = peerUid,
-            ),
-            extraInfo = extractExtraInfo(elems),
-            reactions = extractReactions(elems),
-            inlineKeyboard = extractInlineKeyboard(elems),
-        )
+            )
+            val segments = if (parsedSegments.none { it is IncomingSegment.Record }) {
+                val legacyRecord = raw.messageBody.richText.ptt?.let { parseLegacyPttSegment(it, draftMsg.scene) }
+                if (legacyRecord != null) parsedSegments + legacyRecord else parsedSegments
+            } else {
+                parsedSegments
+            }
+            ParsedBody(
+                segments = segments,
+                extraInfo = extractExtraInfo(elems),
+                reactions = extractReactions(elems),
+                inlineKeyboard = extractInlineKeyboard(elems),
+            )
+        }
 
         contentHead.c2CCommand != 4 -> return null
 
@@ -335,4 +347,37 @@ internal suspend fun parseForwardedMessage(
         return null
     }
     return message.copy(segments = segments)
+}
+
+private fun parseLegacyPttSegment(
+    ptt: Ptt,
+    scene: MessageScene,
+): IncomingSegment.Record? {
+    val fileId = when (scene) {
+        MessageScene.GROUP -> ptt.groupFileKey.decodeToString()
+            .ifEmpty { ptt.fileKey }
+            .ifEmpty { ptt.fileUuid.decodeToString() }
+
+        else -> ptt.fileUuid.decodeToString()
+            .ifEmpty { ptt.fileKey }
+    }
+    val md5 = ptt.fileMd5.toHexString()
+    if (fileId.isBlank() && md5.isEmpty()) {
+        return null
+    }
+    return IncomingSegment.Record(
+        fileId = fileId,
+        duration = ptt.time,
+    ).apply {
+        fileInfo = FileInfo(
+            fileSize = ptt.fileSize,
+            fileHash = md5,
+            fileName = ptt.fileName,
+            type = FileType(
+                type = 3,
+                voiceFormat = ptt.format,
+            ),
+            time = ptt.time,
+        )
+    }
 }

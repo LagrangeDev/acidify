@@ -1,32 +1,16 @@
 package org.ntqqrev.acidify.api
 
 import org.ntqqrev.acidify.AcidifyClient
-import org.ntqqrev.acidify.internal.proto.message.media.FileId
 import org.ntqqrev.acidify.internal.proto.message.media.IndexNode
 import org.ntqqrev.acidify.internal.service.message.GroupPicDown
 import org.ntqqrev.acidify.internal.service.message.OffPicDown
 import org.ntqqrev.acidify.internal.service.message.RichMediaDownload
-import org.ntqqrev.acidify.internal.util.pbDecode
+import org.ntqqrev.acidify.internal.util.decodeFileId
 import org.ntqqrev.acidify.model.message.RecordFormat
-import kotlin.io.encoding.Base64
 
 public class MediaApi internal constructor(
     private val client: AcidifyClient<*>,
 ) {
-    private fun decodeFileId(resourceId: String): FileId {
-        val remainder = resourceId.length % 4
-        val actualLength = if (remainder == 0) {
-            resourceId.length
-        } else {
-            resourceId.length + (4 - remainder)
-        }
-        val normalizedBase64 = resourceId
-            .replace('-', '+')
-            .replace('_', '/')
-            .padEnd(actualLength, '=')
-        return Base64.decode(normalizedBase64).pbDecode()
-    }
-
     public suspend fun getDownloadUrl(resourceId: String): String {
         if (resourceId.startsWith("http://") || resourceId.startsWith("https://")) {
             return resourceId

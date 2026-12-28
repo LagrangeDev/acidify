@@ -18,23 +18,12 @@ import kotlinx.serialization.json.put
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.internal.json.message.ForwardJsonPayload
 import org.ntqqrev.acidify.internal.json.message.lightAppJsonModule
-import org.ntqqrev.acidify.internal.proto.message.CommonMessage
-import org.ntqqrev.acidify.internal.proto.message.ContentHead
-import org.ntqqrev.acidify.internal.proto.message.Elem
-import org.ntqqrev.acidify.internal.proto.message.MessageBody
-import org.ntqqrev.acidify.internal.proto.message.RichText
-import org.ntqqrev.acidify.internal.proto.message.RoutingHead
-import org.ntqqrev.acidify.internal.proto.message.elem.CommonElem
-import org.ntqqrev.acidify.internal.proto.message.elem.Face
-import org.ntqqrev.acidify.internal.proto.message.elem.LightAppElem
-import org.ntqqrev.acidify.internal.proto.message.elem.MarketFace
-import org.ntqqrev.acidify.internal.proto.message.elem.SourceMsg
-import org.ntqqrev.acidify.internal.proto.message.elem.Text
+import org.ntqqrev.acidify.internal.proto.message.*
+import org.ntqqrev.acidify.internal.proto.message.elem.*
 import org.ntqqrev.acidify.internal.proto.message.extra.QBigFaceExtra
 import org.ntqqrev.acidify.internal.proto.message.extra.QSmallFaceExtra
 import org.ntqqrev.acidify.internal.proto.message.extra.SourceMsgResvAttr
 import org.ntqqrev.acidify.internal.proto.message.extra.TextResvAttr
-import org.ntqqrev.acidify.internal.proto.message.media.FileId
 import org.ntqqrev.acidify.internal.proto.message.media.MsgInfo
 import org.ntqqrev.acidify.internal.proto.message.media.UploadResp
 import org.ntqqrev.acidify.internal.service.message.FetchFriendMessages
@@ -44,12 +33,12 @@ import org.ntqqrev.acidify.internal.service.message.SendLongMsg
 import org.ntqqrev.acidify.internal.service.system.FetchFaceDetail
 import org.ntqqrev.acidify.internal.service.system.FetchUserInfo
 import org.ntqqrev.acidify.internal.util.MediaSourceMetadata
+import org.ntqqrev.acidify.internal.util.decodeFileId
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.pbEncode
 import org.ntqqrev.acidify.model.message.MessageScene
 import org.ntqqrev.acidify.model.message.OutgoingSegment
 import org.ntqqrev.acidify.spi.MediaSource
-import kotlin.io.encoding.Base64
 import kotlin.random.Random
 
 internal class MessageBuildingContext(
@@ -151,13 +140,7 @@ internal class MessageBuildingContext(
             val index = body?.index ?: return@runCatching fallbackAppId
             if (index.appId > 0) return@runCatching index.appId
             if (index.fileUuid.isNotEmpty()) {
-                val remainder = index.fileUuid.length % 4
-                val paddedLen = if (remainder == 0) index.fileUuid.length else index.fileUuid.length + (4 - remainder)
-                val normalized = index.fileUuid
-                    .replace('-', '+')
-                    .replace('_', '/')
-                    .padEnd(paddedLen, '=')
-                val decoded = Base64.decode(normalized).pbDecode<FileId>()
+                val decoded = decodeFileId(index.fileUuid)
                 if (decoded.appId > 0) return@runCatching decoded.appId
             }
             fallbackAppId
@@ -803,8 +786,8 @@ internal class MessageBuildingContext(
         val commonMessages = forwardCtx.build()
         val uuid = Random.nextBytes(16).let {
             "${it.sliceArray(0..3).toHexString()}-${it.sliceArray(4..5).toHexString()}-" +
-                "${it.sliceArray(6..7).toHexString()}-${it.sliceArray(8..9).toHexString()}-" +
-                it.sliceArray(10..15).toHexString()
+                    "${it.sliceArray(6..7).toHexString()}-${it.sliceArray(8..9).toHexString()}-" +
+                    it.sliceArray(10..15).toHexString()
         }
 
         // Flatten the entire forward tree into a single PbMultiMsgTransmit.items bundle.

@@ -93,7 +93,7 @@ internal object ProtocolEventDecoder {
             0x210 -> when (contentHead.subType) {
                 8 -> parseFriendReadNotify(client, msgContent)
                 35 -> parseFriendRequest(client, routingHead, msgContent)
-                61 -> parseVoiceTranscribed(msgContent)
+                61 -> parseVoiceTranscribed(client, msgContent)
                 290 -> parseFriendNudge(client, routingHead, msgContent)
                 138, 139 -> parseFriendRecall(client, contentHead.subType, msgContent)
                 39 -> parseExtSnsFlagChange(client, msgContent)
@@ -396,14 +396,77 @@ internal object ProtocolEventDecoder {
         )
     }
 
-    private fun parseVoiceTranscribed(msgContent: ByteArray): List<ProtocolEvent> {
-        val item = msgContent.pbDecode<PttTransPush>().item ?: return emptyList()
+    private suspend fun parseVoiceTranscribed(
+        client: AcidifyClient<*>,
+        msgContent: ByteArray,
+    ): List<ProtocolEvent> {
+        val push = msgContent.pbDecode<PttTransPush>()
+        push.streamItem?.let { streamItem ->
+            if (streamItem.errorCode != 0) {
+                client.voiceTranscriptionContext.clearSession(streamItem.msgId)
+                client.createLogger("ProtocolEventDecoder").w {
+                    "Voice transcription stream push failed: errorCode=${streamItem.errorCode}, " +
+                            "msgId=${streamItem.msgId}, fileId=${streamItem.uuid}, md5=${streamItem.md5}"
+                }
+                return emptyList()
+            }
+            val (chunk, needFix) = when {
+                streamItem.fixed != null -> streamItem.fixed to true
+                streamItem.incremental != null -> streamItem.incremental to false
+                else -> {
+                    client.createLogger("ProtocolEventDecoder").w {
+                        "Voice transcription stream push missing text chunk: msgId=${streamItem.msgId}"
+                    }
+                    return emptyList()
+                }
+            }
+            val assembled = client.voiceTranscriptionContext.accumulate(
+                msgId = streamItem.msgId,
+                isStream = true,
+                curIdx = streamItem.curIdx,
+                needFix = needFix,
+                pos = chunk.pos,
+                len = chunk.len,
+                total = chunk.total,
+                seq = chunk.seq,
+                text = chunk.text,
+            ) ?: return emptyList()
+            return listOf(
+                ProtocolEvent.VoiceTranscribed(
+                    requestId = streamItem.msgId,
+                    senderUin = streamItem.senderUin,
+                    fileId = streamItem.uuid,
+                    text = assembled,
+                ),
+            )
+        }
+
+        val item = push.item ?: return emptyList()
+        if (item.errorCode != 0) {
+            client.voiceTranscriptionContext.clearSession(item.msgId)
+            client.createLogger("ProtocolEventDecoder").w {
+                "Voice transcription push failed: errorCode=${item.errorCode}, " +
+                        "msgId=${item.msgId}, fileId=${item.uuid}, md5=${item.md5}"
+            }
+            return emptyList()
+        }
+        val assembled = client.voiceTranscriptionContext.accumulate(
+            msgId = item.msgId,
+            isStream = false,
+            curIdx = 0,
+            needFix = false,
+            pos = item.pos,
+            len = item.len,
+            total = item.total,
+            seq = item.seq,
+            text = item.text,
+        ) ?: return emptyList()
         return listOf(
             ProtocolEvent.VoiceTranscribed(
                 requestId = item.msgId,
                 senderUin = item.senderUin,
                 fileId = item.uuid,
-                text = item.text,
+                text = assembled,
             ),
         )
     }
@@ -533,7 +596,7 @@ internal object ProtocolEventDecoder {
                         13579 if uid.isNotEmpty() -> {
                             if (info.value.isEmpty() || info.value.size >= 4) {
                                 val enabled = info.value.size >= 4 &&
-                                    (4 until minOf(8, info.value.size)).any { info.value[it] == 0xff.toByte() }
+                                        (4 until minOf(8, info.value.size)).any { info.value[it] == 0xff.toByte() }
                                 events.add(
                                     ProtocolEvent.FriendDoNotDisturbChanged(
                                         friendUin = getFriendUin(),

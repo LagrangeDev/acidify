@@ -12,12 +12,12 @@ import org.ntqqrev.acidify.internal.proto.message.elem.CustomFace
 import org.ntqqrev.acidify.internal.proto.message.elem.NotOnlineImage
 import org.ntqqrev.acidify.internal.proto.message.elem.SourceMsg
 import org.ntqqrev.acidify.internal.proto.message.extra.*
-import org.ntqqrev.acidify.internal.proto.message.media.FileId
 import org.ntqqrev.acidify.internal.proto.message.media.MsgInfo
 import org.ntqqrev.acidify.internal.service.message.GroupPicDown
 import org.ntqqrev.acidify.internal.service.message.OffPicDown
 import org.ntqqrev.acidify.internal.service.message.RecvLongMsg
 import org.ntqqrev.acidify.internal.util.BinaryReader
+import org.ntqqrev.acidify.internal.util.decodeFileIdOrNull
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.model.message.ImageSubType
 import org.ntqqrev.acidify.model.message.IncomingSegment
@@ -287,14 +287,7 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
     object Image : IncomingSegmentFactory<IncomingSegment.Image> {
         private fun isNtv2ImageFileUuid(candidate: String): Boolean {
             if (candidate.isEmpty() || '/' in candidate || ':' in candidate) return false
-            val remainder = candidate.length % 4
-            val paddedLength = if (remainder == 0) candidate.length else candidate.length + (4 - remainder)
-            val normalized = candidate
-                .replace('-', '+')
-                .replace('_', '/')
-                .padEnd(paddedLength, '=')
-            val decoded = runCatching { Base64.decode(normalized).pbDecode<FileId>() }.getOrNull()
-                ?: return false
+            val decoded = decodeFileIdOrNull(candidate) ?: return false
             return decoded.appId == 1406 || decoded.appId == 1407
         }
 

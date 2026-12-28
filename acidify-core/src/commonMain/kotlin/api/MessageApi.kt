@@ -5,29 +5,9 @@ import org.ntqqrev.acidify.internal.message.MessageBuildingContext
 import org.ntqqrev.acidify.internal.message.MessageParser
 import org.ntqqrev.acidify.internal.message.parseForwardedMessage
 import org.ntqqrev.acidify.internal.service.group.FetchGroupExtraInfo
-import org.ntqqrev.acidify.internal.service.message.ClickInlineKeyboardButton
-import org.ntqqrev.acidify.internal.service.message.FetchFriendMessages
-import org.ntqqrev.acidify.internal.service.message.FetchGroupMessages
-import org.ntqqrev.acidify.internal.service.message.GetFriendLatestSequence
-import org.ntqqrev.acidify.internal.service.message.RecallFriendMessage
-import org.ntqqrev.acidify.internal.service.message.RecallGroupMessage
-import org.ntqqrev.acidify.internal.service.message.RecvLongMsg
-import org.ntqqrev.acidify.internal.service.message.ReportMessageRead
-import org.ntqqrev.acidify.internal.service.message.SendFriendMessage
-import org.ntqqrev.acidify.internal.service.message.SendGroupMessage
-import org.ntqqrev.acidify.internal.service.message.TranscribeVoice
+import org.ntqqrev.acidify.internal.service.message.*
 import org.ntqqrev.acidify.model.Peer
-import org.ntqqrev.acidify.model.message.ForwardedMessage
-import org.ntqqrev.acidify.model.message.HistoryMessages
-import org.ntqqrev.acidify.model.message.IncomingMessage
-import org.ntqqrev.acidify.model.message.IncomingSegment
-import org.ntqqrev.acidify.model.message.InlineKeyboardClickResult
-import org.ntqqrev.acidify.model.message.MessageRecallReceipt
-import org.ntqqrev.acidify.model.message.MessageScene
-import org.ntqqrev.acidify.model.message.OutgoingSegment
-import org.ntqqrev.acidify.model.message.SendMessageOptions
-import org.ntqqrev.acidify.model.message.SendMessageResult
-import org.ntqqrev.acidify.model.message.VoiceTranscriptionRequestResult
+import org.ntqqrev.acidify.model.message.*
 import kotlin.random.Random
 
 public class MessageApi internal constructor(
@@ -230,11 +210,14 @@ public class MessageApi internal constructor(
      * @param requestId Optional positive correlation ID echoed back in
      *   [org.ntqqrev.acidify.event.ProtocolEvent.VoiceTranscribed.requestId]. Supplying one up
      *   front avoids races where the push arrives before this call returns.
+     * @param aiVoice Set to `true` for group AI voice messages (`translatePtt2TextAiVoice`),
+     *   which populates `Group.pttBizType = 2`.
      */
     public suspend fun requestVoiceTranscription(
         peer: Peer,
         sequence: Long,
         requestId: Long? = null,
+        aiVoice: Boolean = false,
     ): VoiceTranscriptionRequestResult {
         if (requestId != null) {
             require(requestId > 0L) { "requestId must be positive" }
@@ -242,7 +225,7 @@ public class MessageApi internal constructor(
         val message = fetchMessage(peer, sequence)
             ?: throw NoSuchElementException("Voice message not found")
         val record = message.segments.filterIsInstance<IncomingSegment.Record>().single()
-        require(message.senderUin > 0L && message.peerUin > 0L && record.fileId.isNotBlank()) {
+        require(message.senderUin > 0L && message.peerUin > 0L) {
             "Invalid voice message metadata"
         }
         // QQ echoes the recording's random field, which can be absent from history.
@@ -251,12 +234,11 @@ public class MessageApi internal constructor(
             ?: Random.nextInt(1, Int.MAX_VALUE).toLong()
         val service = when (message.peer) {
             is Peer.Group -> TranscribeVoice.Group
-            is Peer.Friend -> TranscribeVoice.Friend
-            is Peer.Temp -> throw IllegalArgumentException("Unsupported message scene: TEMP")
+            is Peer.Friend, is Peer.Temp -> TranscribeVoice.Friend
         }
         val text = client.callService(
             service,
-            TranscribeVoice.Req(message, record, resolvedRequestId),
+            TranscribeVoice.Req(message, record, resolvedRequestId, aiVoice = aiVoice),
         ).takeIf { it.isNotBlank() }
         return VoiceTranscriptionRequestResult(
             requestId = resolvedRequestId,
