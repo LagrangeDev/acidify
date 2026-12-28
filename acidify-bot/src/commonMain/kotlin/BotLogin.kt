@@ -41,8 +41,9 @@ public suspend fun PcBot.login(
             return
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // Fall through to EasyLogin renewal.
+            logger.w(e) { "EasyLogin 续期失败，尝试使用二维码登录" }
         }
     }
 
@@ -61,6 +62,7 @@ public suspend fun PcBot.login(
 
             is TicketRenewalResult.Rejected -> {
                 // Fall through to QR code login.
+                logger.w { "EasyLogin 续期失败，尝试使用二维码登录" }
             }
         }
     }
@@ -142,7 +144,8 @@ public suspend fun AndroidBot.login(
             return
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            logger.w(e) { "A2 登录失败，尝试使用 EasyLogin 续期" }
             session.clearCredentials()
         }
     }
