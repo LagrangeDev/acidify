@@ -2,14 +2,13 @@ package org.ntqqrev.acidify.internal.proto.message.extra
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
+import org.ntqqrev.acidify.internal.proto.message.elem.CustomFace
+import org.ntqqrev.acidify.internal.proto.message.elem.NotOnlineImage
 
-/**
- * Payload of `CommonElem(serviceType = 3)` (`MsgElemInfo_servtype3`), carrying legacy flash picture data.
- * - Field 1: `flash_troop_pic` (`CustomFace` wire bytes)
- * - Field 2: `flash_c2c_pic` (`NotOnlineImage` wire bytes)
- */
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: tencent.im.msg.hummer.servtype.hummer_commelem$MsgElemInfo_servtype3
 @Serializable
 internal class FlashPicExtra(
-    @ProtoNumber(1) val flashTroopPic: ByteArray? = null,
-    @ProtoNumber(2) val flashC2cPic: ByteArray? = null,
+    @ProtoNumber(1) val flashTroopPic: CustomFace? = null,
+    @ProtoNumber(2) val flashC2cPic: NotOnlineImage? = null,
 )

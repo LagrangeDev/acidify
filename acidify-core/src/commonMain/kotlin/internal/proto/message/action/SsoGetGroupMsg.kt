@@ -27,7 +27,7 @@ internal class SsoGetGroupMsgResp(
     internal class Body(
         @ProtoNumber(1) val retcode: Int = 0,
         @ProtoNumber(2) val errorMsg: String = "",
-        @ProtoNumber(3) val groupUin: Int = 0,
+        @ProtoNumber(3) val groupUin: Long = 0L,
         @ProtoNumber(4) val startSequence: Int = 0,
         @ProtoNumber(5) val endSequence: Int = 0,
         @ProtoNumber(6) val messages: List<CommonMessage> = emptyList(),

@@ -391,7 +391,7 @@ public class ContactApi internal constructor(
                     7 -> RequestState.REJECTED
                     else -> RequestState.DEFAULT
                 },
-                comment = raw.comment,
+                comment = raw.comment.joinToString("\n"),
                 via = raw.source,
                 isFiltered = false,
             )

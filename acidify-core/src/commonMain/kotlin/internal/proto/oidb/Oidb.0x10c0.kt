@@ -31,7 +31,7 @@ internal class GroupNotification(
     @ProtoNumber(6) val user2: User? = null,
     @ProtoNumber(7) val user3: User? = null,
     @ProtoNumber(8) val time: Long = 0L,
-    @ProtoNumber(9) val invitationExt: InvitationExt? = null,
+    @ProtoNumber(9) val invitationExt: MsgInviteExt? = null,
     @ProtoNumber(10) val comment: String = "",
     @ProtoNumber(11) val warningTips: String = "",
     @ProtoNumber(12) val templateSeq: Int = 0,
@@ -52,15 +52,19 @@ internal class GroupNotification(
         @ProtoNumber(2) val groupName: String = "",
     )
 
+    // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+    // Upstream PB: tencent.mobileim.structmsg.structmsg$MsgInviteExt
     @Serializable
-    internal class InvitationExt(
+    internal class MsgInviteExt(
         @ProtoNumber(1) val srcType: Int = 0,
         @ProtoNumber(2) val groupUin: Long = 0L,
         @ProtoNumber(3) val waitStatus: Int = 0,
     )
 
+    // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+    // Upstream PB: tencent.mobileim.structmsg.structmsg$GroupNotifyTransInfo
     @Serializable
-    internal class JoinGroupTransInfo(
+    internal class GroupNotifyTransInfo(
         @ProtoNumber(1) val suspiciousCode: Long = 0L,
     )
 }

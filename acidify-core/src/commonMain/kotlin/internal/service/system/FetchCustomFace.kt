@@ -18,13 +18,13 @@ internal object FetchCustomFace : NoInputService<List<CustomFace>>("Faceroam.OpR
         ),
         selfUin = ctx.uin,
         subCmd = 1,
-        field6 = 1,
+        capacityIncr = 1,
     ).pbEncode()
 
     override fun parse(ctx: ServiceContext, payload: ByteArray): List<CustomFace> {
         val resp = payload.pbDecode<FaceRoamResponse>()
-        if (resp.retCode != 0) {
-            throw ServiceInternalException(this, resp.retCode, resp.errMsg)
+        if (resp.retCode != 0L) {
+            throw ServiceInternalException(this, resp.retCode.toInt(), resp.errMsg)
         }
 
         val userInfo = resp.userInfo
@@ -63,10 +63,10 @@ internal object FetchCustomFace : NoInputService<List<CustomFace>>("Faceroam.OpR
     }
 }
 
-internal fun ServiceContext.faceRoamImPlat(): Int = when (appInfo.os.lowercase()) {
-    "android" -> 109
-    "ios" -> 110
-    else -> 1
+internal fun ServiceContext.faceRoamImPlat(): Long = when (appInfo.os.lowercase()) {
+    "android" -> 109L
+    "ios" -> 110L
+    else -> 1L
 }
 
 internal fun extractCustomFaceMd5(resId: String): String {

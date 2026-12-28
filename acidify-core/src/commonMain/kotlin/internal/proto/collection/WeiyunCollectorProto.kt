@@ -22,10 +22,8 @@ internal object WeiyunCollectorCmd {
     const val ADD_VIDEO_COLLECTION: Int = 20028
 }
 
-/**
- * Weiyun request head (`EncodeWeiyunMsgHead` in `weiyun_codec.cc`).
- * Request fields intentionally omit default values so zero values are never elided on the wire.
- */
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$MsgHead
 @Serializable
 internal class WeiyunMsgHeadReq(
     @ProtoNumber(1) val uin: Long,
@@ -35,32 +33,43 @@ internal class WeiyunMsgHeadReq(
     @ProtoNumber(5) val appId: Int,
     @ProtoNumber(6) val version: Int,
     @ProtoNumber(7) val netType: Int,
+    @ProtoNumber(8) val clientIp: String? = null,
+    @ProtoNumber(9) val encrypt: Int? = null,
     @ProtoNumber(10) val loginType: Int,
     @ProtoNumber(11) val loginKey: String,
     @ProtoNumber(14) val majorVersion: Int,
     @ProtoNumber(15) val minorVersion: Int,
 )
 
-/**
- * Weiyun response head (`OnRequestResponse` in `collection_request_worker.cc`).
- */
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$MsgHead
 @Serializable
 internal class WeiyunMsgHeadRsp(
+    @ProtoNumber(2) val seq: Int = 0,
+    @ProtoNumber(4) val cmd: Int = 0,
     @ProtoNumber(101) val retCode: Int = 0,
     @ProtoNumber(102) val retMsg: String = "",
     @ProtoNumber(103) val promptMsg: String = "",
+    @ProtoNumber(111) val totalSpace: Long = 0L,
+    @ProtoNumber(112) val usedSpace: Long = 0L,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$MsgBody
 @Serializable
 internal class WeiyunMsgBodyReq(
     @ProtoNumber(1) val reqMsgBody: WeiyunReqMsgBody,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$MsgBody
 @Serializable
 internal class WeiyunMsgBodyRsp(
     @ProtoNumber(2) val rspMsgBody: WeiyunRspMsgBody? = null,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$ReqMsgBody
 @Serializable
 internal class WeiyunReqMsgBody(
     @ProtoNumber(WeiyunCollectorCmd.GET_COLLECTION_LIST)
@@ -93,6 +102,8 @@ internal class WeiyunReqMsgBody(
     val addVideoCollection: AddVideoCollectionReq? = null,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$RspMsgBody
 @Serializable
 internal class WeiyunRspMsgBody(
     @ProtoNumber(WeiyunCollectorCmd.GET_COLLECTION_LIST)
@@ -127,19 +138,23 @@ internal class WeiyunRspMsgBody(
 
 // ======== cmd 20000: GetCollectionList ========
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$GetCollectionListMsgReq
 @Serializable
 internal class GetCollectionListReq(
     @ProtoNumber(1) val type: Int,
-    @ProtoNumber(2) val category: Int,
-    @ProtoNumber(3) val filter: Int,
+    @ProtoNumber(2) val bid: Int,
+    @ProtoNumber(3) val category: Int,
     @ProtoNumber(4) val startTime: Long,
     @ProtoNumber(5) val orderType: Int,
-    @ProtoNumber(6) val endTime: Long,
+    @ProtoNumber(6) val startPos: Long,
     @ProtoNumber(7) val count: Int,
-    @ProtoNumber(8) val reqSource: Int,
-    @ProtoNumber(9) val status: Int,
+    @ProtoNumber(8) val syncPolicy: Int,
+    @ProtoNumber(9) val reqSource: Int,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$GetCollectionListMsgRsp
 @Serializable
 internal class GetCollectionListRsp(
     @ProtoNumber(1) val items: List<CollectionInfoPb> = emptyList(),
@@ -149,11 +164,15 @@ internal class GetCollectionListRsp(
 
 // ======== cmd 20001: GetCollectionContent ========
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$GetCollectionContentMsgReq
 @Serializable
 internal class GetCollectionContentReq(
     @ProtoNumber(1) val cidList: List<String>,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$GetCollectionContentMsgRsp
 @Serializable
 internal class GetCollectionContentRsp(
     @ProtoNumber(1) val contents: List<CollectionContentPb> = emptyList(),
@@ -161,16 +180,22 @@ internal class GetCollectionContentRsp(
 
 // ======== cmd 20013: GetCollectionFullInfo ========
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$GetCollectionFullInfoMsgReq
 @Serializable
 internal class GetCollectionFullInfoReq(
     @ProtoNumber(1) val cidList: List<String>,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$GetCollectionFullInfoMsgRsp
 @Serializable
 internal class GetCollectionFullInfoRsp(
     @ProtoNumber(1) val entries: List<CollectionFullInfoEntryPb> = emptyList(),
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$CollectionFullInfo
 @Serializable
 internal class CollectionFullInfoEntryPb(
     @ProtoNumber(1) val info: CollectionInfoPb? = null,
@@ -179,6 +204,8 @@ internal class CollectionFullInfoEntryPb(
 
 // ======== cmd 20014: ApplyDownloadFile ========
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$ApplyDownloadFileMsgReq
 @Serializable
 internal class ApplyDownloadFileReq(
     @ProtoNumber(1) val cid: String,
@@ -186,6 +213,8 @@ internal class ApplyDownloadFileReq(
     @ProtoNumber(3) val needThumb: Boolean,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$ApplyDownloadFileMsgRsp
 @Serializable
 internal class ApplyDownloadFileRsp(
     @ProtoNumber(1) val downloadEncryptUrl: ByteArray = byteArrayOf(),
@@ -198,21 +227,27 @@ internal class ApplyDownloadFileRsp(
     @ProtoNumber(8) val httpsDownloadPort: Int = 0,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$DownloadControl
 @Serializable
 internal class DownloadControlPb(
     @ProtoNumber(1) val allowDownload: Int = 0,
-    @ProtoNumber(2) val flag2: Int = 0,
-    @ProtoNumber(3) val flag3: Int = 0,
+    @ProtoNumber(2) val dangerLevel: Int = 0,
+    @ProtoNumber(3) val renameFile: Int = 0,
     @ProtoNumber(4) val message: String = "",
 )
 
 // ======== cmd 20020: GetCollectorUserInfo ========
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$GetCollectorUserInfoReq
 @Serializable
 internal class GetCollectorUserInfoReq(
     @ProtoNumber(1) val flag: Int,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$GetCollectorUserInfoRsp
 @Serializable
 internal class GetCollectorUserInfoRsp(
     @ProtoNumber(1) val totalSpace: Long = 0L,
@@ -221,60 +256,76 @@ internal class GetCollectorUserInfoRsp(
 
 // ======== cmd 20021: GetCustomGroup ========
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$GetCustomGroupMsgReq
 @Serializable
 internal class GetCustomGroupReq(
-    @ProtoNumber(1) val modifyGroupIdTime: Int,
-    @ProtoNumber(2) val modifyGroupTime: Int,
+    @ProtoNumber(1) val modifyGroupIdTime: Long,
+    @ProtoNumber(2) val modifyGroupTime: Long,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$GetCustomGroupMsgRsp
 @Serializable
 internal class GetCustomGroupRsp(
-    @ProtoNumber(1) val flag1: Int = 0,
-    @ProtoNumber(2) val modifyGroupTime: Int = 0,
-    @ProtoNumber(3) val modifyGroupIdTime: Int = 0,
+    @ProtoNumber(1) val modifyGroupIdTime: Long = 0L,
+    @ProtoNumber(2) val totalCount: Int = 0,
+    @ProtoNumber(3) val modifyGroupTime: Long = 0L,
     @ProtoNumber(4) val groups: List<CollectionCustomGroupPb> = emptyList(),
-    @ProtoNumber(5) val flag5: Int = 0,
+    @ProtoNumber(5) val maxGroupCount: Int = 0,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$CustomGroupInfo
 @Serializable
 internal class CollectionCustomGroupPb(
     @ProtoNumber(1) val groupId: Int = 0,
     @ProtoNumber(2) val name: String = "",
-    @ProtoNumber(3) val createTime: Int = 0,
-    @ProtoNumber(4) val modifyTime: Int = 0,
+    @ProtoNumber(3) val createTime: Long = 0L,
+    @ProtoNumber(4) val modifyTime: Long = 0L,
     @ProtoNumber(5) val totalCount: Int = 0,
 )
 
 // ======== cmd 20026: GetCollectionGroupList ========
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$GetCollectionGroupListMsgReq
 @Serializable
 internal class GetCollectionGroupListReq(
-    @ProtoNumber(1) val startTime: Int,
-    @ProtoNumber(2) val flag: Int,
+    @ProtoNumber(1) val startTime: Long,
+    @ProtoNumber(2) val orderType: Int,
     @ProtoNumber(3) val count: Int,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$GetCollectionGroupListMsgRsp
 @Serializable
 internal class GetCollectionGroupListRsp(
     @ProtoNumber(1) val items: List<CollectionGroupMappingPb> = emptyList(),
-    @ProtoNumber(2) val nextTime: Int = 0,
-    @ProtoNumber(3) val hasMore: Int = 0,
+    @ProtoNumber(2) val totalCount: Int = 0,
+    @ProtoNumber(3) val result: Int = 0,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$CollectionGroupIdInfo
 @Serializable
 internal class CollectionGroupMappingPb(
     @ProtoNumber(1) val cid: String = "",
     @ProtoNumber(2) val groupId: Int = 0,
-    @ProtoNumber(3) val modifyTime: Int = 0,
+    @ProtoNumber(3) val modifyTime: Long = 0L,
 )
 
 // ======== cmd 20002: DelCollection ========
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$DelCollectionMsgReq
 @Serializable
 internal class DelCollectionReq(
     @ProtoNumber(1) val cidList: List<String>,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$DelCollectionMsgRsp
 @Serializable
 internal class DelCollectionRsp(
     @ProtoNumber(1) val results: List<Int> = emptyList(),
@@ -282,6 +333,8 @@ internal class DelCollectionRsp(
 
 // ======== cmd 20006: AddAudioCollection ========
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$AddAudioCollectionMsgReq
 @Serializable
 internal class AddAudioCollectionReq(
     @ProtoNumber(1) val commonInfo: CollectionCommonInfoReqPb,
@@ -289,28 +342,36 @@ internal class AddAudioCollectionReq(
     @ProtoNumber(3) val audioContent: CollectionAudioContentReqPb,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$AddAudioCollectionMsgRsp
 @Serializable
 internal class AddAudioCollectionRsp(
     @ProtoNumber(1) val cid: String = "",
-    @ProtoNumber(2) val modifyTime: Long = 0L,
+    @ProtoNumber(2) val collectTime: Long = 0L,
 )
 
 // ======== cmd 20007: AddFileCollection ========
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$AddFileCollectionMsgReq
 @Serializable
 internal class AddFileCollectionReq(
     @ProtoNumber(1) val commonInfo: CollectionCommonInfoReqPb,
     @ProtoNumber(2) val fileSummary: CollectionFileSummaryReqPb,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$AddFileCollectionMsgRsp
 @Serializable
 internal class AddFileCollectionRsp(
     @ProtoNumber(1) val cid: String = "",
-    @ProtoNumber(2) val modifyTime: Long = 0L,
+    @ProtoNumber(2) val collectTime: Long = 0L,
 )
 
 // ======== cmd 20009: AddRichMediaCollection ========
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$AddRichMediaCollectionMsgReq
 @Serializable
 internal class AddRichMediaCollectionReq(
     @ProtoNumber(1) val commonInfo: CollectionCommonInfoReqPb,
@@ -319,44 +380,56 @@ internal class AddRichMediaCollectionReq(
     @ProtoNumber(4) val needShareUrl: Boolean,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$AddRichMediaCollectionMsgRsp
 @Serializable
 internal class AddRichMediaCollectionRsp(
     @ProtoNumber(1) val cid: String = "",
-    @ProtoNumber(2) val modifyTime: Long = 0L,
+    @ProtoNumber(2) val collectTime: Long = 0L,
     @ProtoNumber(3) val shareUrl: String = "",
 )
 
 // ======== cmd 20010: FastUploadResource ========
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$FastUploadResourceMsgReq
 @Serializable
 internal class FastUploadResourceReq(
     @ProtoNumber(1) val picList: List<CollectionPicInfoReqPb> = emptyList(),
     @ProtoNumber(2) val fileList: List<CollectionFileInfoReqPb> = emptyList(),
-    @ProtoNumber(3) val flag3: Int,
-    @ProtoNumber(4) val flag4: Int,
+    @ProtoNumber(3) val hostFlag: Int,
+    @ProtoNumber(4) val httpsFlag: Int,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$FastUploadResourceMsgRsp
 @Serializable
 internal class FastUploadResourceRsp(
     @ProtoNumber(1) val picList: List<FastUploadPicRspPb> = emptyList(),
     @ProtoNumber(2) val fileList: List<FastUploadFileRspPb> = emptyList(),
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$FastUploadPicResult
 @Serializable
 internal class FastUploadPicRspPb(
     @ProtoNumber(1) val status: Int = 0,
     @ProtoNumber(2) val picInfo: CollectionPicInfoPb? = null,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$FastUploadFileResult
 @Serializable
 internal class FastUploadFileRspPb(
     @ProtoNumber(1) val status: Int = 0,
     @ProtoNumber(2) val fileInfo: CollectionFileInfoPb? = null,
     @ProtoNumber(3) val uploadInfo: UploadFileInfoPb? = null,
-    @ProtoNumber(4) val retCode: Int = 0,
+    @ProtoNumber(4) val notRetransmission: Int = 0,
     @ProtoNumber(5) val errMsg: String = "",
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$UploadFileInfo
 @Serializable
 internal class UploadFileInfoPb(
     @ProtoNumber(1) val fid: String = "",
@@ -370,12 +443,16 @@ internal class UploadFileInfoPb(
 
 // ======== cmd 20012: ModCollection ========
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$ModCollectionMsgReq
 @Serializable
 internal class ModCollectionReq(
     @ProtoNumber(1) val info: CollectionInfoReqPb,
     @ProtoNumber(2) val content: CollectionContentReqPb,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$ModCollectionMsgRsp
 @Serializable
 internal class ModCollectionRsp(
     @ProtoNumber(1) val modifyTime: Long = 0L,
@@ -383,14 +460,18 @@ internal class ModCollectionRsp(
 
 // ======== cmd 20028: AddVideoCollection ========
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$AddVideoCollectionMsgReq
 @Serializable
 internal class AddVideoCollectionReq(
     @ProtoNumber(1) val commonInfo: CollectionCommonInfoReqPb,
     @ProtoNumber(2) val videoSummary: CollectionVideoSummaryReqPb,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.qqfav.protocal.WeiyunCommonMessage$AddVideoCollectionMsgRsp
 @Serializable
 internal class AddVideoCollectionRsp(
     @ProtoNumber(1) val cid: String = "",
-    @ProtoNumber(2) val modifyTime: Long = 0L,
+    @ProtoNumber(2) val collectTime: Long = 0L,
 )

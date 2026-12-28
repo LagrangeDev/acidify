@@ -146,43 +146,74 @@ internal class InfoSyncPush(
         @Serializable
         internal class FriendItem(
             @ProtoNumber(1) val uid: String = "",
-            @ProtoNumber(2) val pinTime: Int = 0,
+            @ProtoNumber(2) val pinTime: Long = 0L,
         )
 
         @Serializable
         internal class GroupItem(
             @ProtoNumber(1) val groupUin: Long = 0L,
-            @ProtoNumber(2) val pinTime: Int = 0,
+            @ProtoNumber(2) val pinTime: Long = 0L,
         )
     }
 }
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: tencent.im.msg.nt_register_proxy$PushParams
 @Serializable
 internal class InfoSyncPushParams(
     @ProtoNumber(1) val result: Int = 0,
     @ProtoNumber(2) val errMsg: String = "",
     @ProtoNumber(3) val rspSeq: Int = 0,
-    @ProtoNumber(4) val onlineDevices: List<OnlineDev> = emptyList(),
-    @ProtoNumber(6) val switchInfo: SwitchInfo? = null,
+    @ProtoNumber(4) val onlineDevices: List<OnlineInfo> = emptyList(),
+    @ProtoNumber(5) val pcStatInfo: PCStatInfo? = null,
+    @ProtoNumber(6) val switchInfo: UdcFlag? = null,
+    @ProtoNumber(7) val snsInfo: SnsInfo? = null,
     @ProtoNumber(9) val groupMsgStorageTime: Long = 0L,
 ) {
+    // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+    // Upstream PB: tencent.im.msg.nt_register_proxy$OnlineInfo
     @Serializable
-    internal class OnlineDev(
+    internal class OnlineInfo(
         @ProtoNumber(1) val instanceId: Int = 0,
         @ProtoNumber(2) val clientType: Int = 0,
         @ProtoNumber(3) val state: Int = 0,
         @ProtoNumber(4) val platformId: Int = 0,
+        @ProtoNumber(5) val subPlatform: String = "",
         @ProtoNumber(6) val newClientType: Int = 0,
-        @ProtoNumber(8) val subInfo: String = "",
-        @ProtoNumber(9) val subClientType: Int = 0,
-        @ProtoNumber(10) val flag: Int = 0,
-        @ProtoNumber(11) val deviceName: String = "",
+        @ProtoNumber(7) val deviceName: String = "",
+        @ProtoNumber(8) val encryptGuid: ByteArray = byteArrayOf(),
+        @ProtoNumber(9) val loginSigAppid: Int = 0,
+        @ProtoNumber(10) val encryptGuidVersion: Int = 0,
+        @ProtoNumber(11) val appName: String = "",
         @ProtoNumber(12) val lockStatus: Int = 0,
+        @ProtoNumber(13) val systemBitness: Int = 0,
     )
 
+    // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+    // Upstream PB: tencent.im.msg.nt_register_proxy$PCStatInfo
     @Serializable
-    internal class SwitchInfo(
+    internal class PCStatInfo(
+        @ProtoNumber(1) val supportDataline: Int = 0,
+        @ProtoNumber(2) val supportPrint: Int = 0,
+        @ProtoNumber(3) val supportViewPcFile: Int = 0,
+        @ProtoNumber(4) val pcVersion: Int = 0,
+    )
+
+    // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+    // Upstream PB: tencent.im.msg.nt_register_proxy$UdcFlag
+    @Serializable
+    internal class UdcFlag(
+        @ProtoNumber(1) val guildFlag: Int = 0,
         @ProtoNumber(2) val guildSwitchFlag: Int = 0,
         @ProtoNumber(3) val serviceMessageNoticeFlag: Int = 0,
+        @ProtoNumber(4) val c2cRoamMsgFlag: Int = 0,
+    )
+
+    // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+    // Upstream PB: tencent.im.msg.nt_register_proxy$SnsInfo
+    @Serializable
+    internal class SnsInfo(
+        @ProtoNumber(1) val notDisturbList: List<Long> = emptyList(),
+        @ProtoNumber(2) val hideFriendList: List<Long> = emptyList(),
     )
 }

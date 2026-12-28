@@ -45,7 +45,7 @@ public class Bot<out A : AuthApi>(
     public val client: AcidifyClient<A>,
     public val botConfig: BotConfig = BotConfig(),
 ) {
-    private val logger = client.createLogger("Bot")
+    internal val logger = client.createLogger("Bot")
 
     private val friendCache: EntityCache<Long, BotFriend> = EntityCache {
         fetchFriendsInternal()

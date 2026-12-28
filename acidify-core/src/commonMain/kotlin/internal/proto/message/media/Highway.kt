@@ -3,6 +3,8 @@ package org.ntqqrev.acidify.internal.proto.message.media
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.tencent.mobileqq.highway.protocol.CSDataHighwayHead$ReqDataHighwayHead
 @Serializable
 internal class ReqDataHighwayHead(
     @ProtoNumber(1) val msgBaseHead: DataHighwayHead = DataHighwayHead(),
@@ -12,6 +14,8 @@ internal class ReqDataHighwayHead(
     @ProtoNumber(5) val msgLoginSigHead: LoginSigHead = LoginSigHead(),
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.tencent.mobileqq.highway.protocol.CSDataHighwayHead$RspDataHighwayHead
 @Serializable
 internal class RespDataHighwayHead(
     @ProtoNumber(1) val msgBaseHead: DataHighwayHead = DataHighwayHead(),
@@ -27,6 +31,8 @@ internal class RespDataHighwayHead(
     @ProtoNumber(11) val delayTime: Int = 0,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.tencent.mobileqq.highway.protocol.CSDataHighwayHead$DataHighwayHead
 @Serializable
 internal class DataHighwayHead(
     @ProtoNumber(1) val version: Int = 0,
@@ -38,9 +44,12 @@ internal class DataHighwayHead(
     @ProtoNumber(7) val dataFlag: Int = 0,
     @ProtoNumber(8) val commandId: Int = 0,
     @ProtoNumber(9) val buildVer: ByteArray = byteArrayOf(),
-    @ProtoNumber(11) val localeId: Int = 0,
+    @ProtoNumber(10) val localeId: Int = 0,
+    @ProtoNumber(11) val envId: Int = 0,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.tencent.mobileqq.highway.protocol.CSDataHighwayHead$LoginSigHead
 @Serializable
 internal class LoginSigHead(
     @ProtoNumber(1) val uint32LoginSigType: Int = 0,
@@ -48,6 +57,8 @@ internal class LoginSigHead(
     @ProtoNumber(3) val appId: Int = 0,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.tencent.mobileqq.highway.protocol.CSDataHighwayHead$SegHead
 @Serializable
 internal class SegHead(
     @ProtoNumber(1) val serviceId: Int = 0,
@@ -65,11 +76,15 @@ internal class SegHead(
     @ProtoNumber(13) val cachePort: Int = 0,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.tencent.mobileqq.highway.protocol.CSDataHighwayHead$RspBody
 @Serializable
 internal class QueryHoleRspBody(
     @ProtoNumber(1) val queryHoleRsp: QueryHoleRsp = QueryHoleRsp(),
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.tencent.mobileqq.highway.protocol.CSDataHighwayHead$QueryHoleRsp
 @Serializable
 internal class QueryHoleRsp(
     @ProtoNumber(1) val result: Int = 0,
@@ -77,6 +92,8 @@ internal class QueryHoleRsp(
     @ProtoNumber(3) val compFlag: Boolean = false,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: com.tencent.mobileqq.highway.protocol.CSDataHighwayHead$DataHole
 @Serializable
 internal class DataHole(
     @ProtoNumber(1) val begin: Long = 0L,

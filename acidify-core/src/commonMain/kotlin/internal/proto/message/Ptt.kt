@@ -3,6 +3,8 @@ package org.ntqqrev.acidify.internal.proto.message
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: tencent.im.msg.nt_im_msg_body$Ptt
 @Serializable
 internal class Ptt(
     @ProtoNumber(1) val fileType: Int = 0,
@@ -12,8 +14,8 @@ internal class Ptt(
     @ProtoNumber(5) val fileName: String = "",
     @ProtoNumber(6) val fileSize: Long = 0L,
     @ProtoNumber(7) val reserve: ByteArray = byteArrayOf(),
-    @ProtoNumber(8) val fileId: Int = 0,
-    @ProtoNumber(9) val serverIp: Int = 0,
+    @ProtoNumber(8) val fileId: Long = 0L,
+    @ProtoNumber(9) val serverIp: Long = 0L,
     @ProtoNumber(10) val serverPort: Int = 0,
     @ProtoNumber(11) val valid: Boolean = false,
     @ProtoNumber(12) val signature: ByteArray = byteArrayOf(),

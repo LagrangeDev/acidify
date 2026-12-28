@@ -16,8 +16,10 @@ internal class SsoReadedReportC2C(
     @ProtoNumber(4) val startSequence: Long = 0L,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: msf.msgsvc.msg_svc$PbGroupReadedReportReq
 @Serializable
 internal class SsoReadedReportGroup(
     @ProtoNumber(1) val groupUin: Long = 0L,
-    @ProtoNumber(2) val startSequence: Long = 0L,
+    @ProtoNumber(2) val lastReadSequence: Long = 0L,
 )

@@ -16,6 +16,6 @@ internal object SendFriendNudge : NoOutputOidbService<SendFriendNudge.Req>(0xed3
             targetUin = if (payload.isSelf) ctx.uin else payload.friendUin,
             groupUin = 0,
             friendUin = payload.friendUin,
-            ext = 0,
+            nudgeType = 0,
         ).pbEncode()
 }

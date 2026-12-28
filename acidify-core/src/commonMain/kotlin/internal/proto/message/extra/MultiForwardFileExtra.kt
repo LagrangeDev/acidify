@@ -3,23 +3,29 @@ package org.ntqqrev.acidify.internal.proto.message.extra
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
-/**
- * Outer wrapper for file extension fields in multi-forward messages:
- * - For offline/private files, stored at field 6 of `PrivateFileExtra` (`SubMsgType0x4.MsgBody`);
- * - For group files, Base64-encoded under the `"ExtInfo"` JSON key in `GroupFileExtra.Inner.Info.extInfoJson` (field 7).
- */
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: tencent.im.msg.resv21.hummer_resv_21$ResvAttr
 @Serializable
 internal class MultiForwardFileExtraWrapper(
+    @ProtoNumber(1) val fileImageInfo: FileImgInfo? = null,
     @ProtoNumber(2) val fileExt: MultiForwardFileExt? = null,
-)
+) {
+    // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+    // Upstream PB: tencent.im.msg.resv21.hummer_resv_21$FileImgInfo
+    @Serializable
+    internal class FileImgInfo(
+        @ProtoNumber(1) val fileWidth: Int = 0,
+        @ProtoNumber(2) val fileHeight: Int = 0,
+    )
+}
 
-/**
- * Extended metadata for NTQQ multi-forward file messages (corresponds to `FileMsgCodec::ParseMultiforwardMsg`).
- */
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: tencent.im.msg.resv21.hummer_resv_21$ForwardExtFileInfo
 @Serializable
 internal class MultiForwardFileExt(
     @ProtoNumber(1) val fileType: Int = 0,
-    @ProtoNumber(3) val groupCode: Long = 0L,
+    @ProtoNumber(2) val senderUin: Long = 0L,
+    @ProtoNumber(3) val receiverUin: Long = 0L,
     @ProtoNumber(4) val fileUuid: String = "",
     @ProtoNumber(5) val fileName: String = "",
     @ProtoNumber(6) val fileSize: Long = 0L,
@@ -30,7 +36,7 @@ internal class MultiForwardFileExt(
     @ProtoNumber(11) val picHeight: Int = 0,
     @ProtoNumber(12) val videoDuration: Long = 0L,
     @ProtoNumber(13) val fileBizId: Int = 0,
-    @ProtoNumber(14) val fileSubId: String = "",
+    @ProtoNumber(14) val fileIdCrc: String = "",
     @ProtoNumber(15) val senderUid: String = "",
     @ProtoNumber(16) val peerUid: String = "",
 )

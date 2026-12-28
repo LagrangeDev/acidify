@@ -5,18 +5,24 @@ import kotlinx.serialization.protobuf.ProtoNumber
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 import org.ntqqrev.acidify.internal.service.ServiceContext
 
+// Verified against Linux QQ version 54395 (pb-extra), 2026-12-28
+// Upstream PB: nt_multi_msg$PbMultiMsgTransmit
 @Serializable
 internal class PbMultiMsgTransmit(
     @ProtoNumber(1) val messages: List<CommonMessage> = emptyList(),
     @ProtoNumber(2) val items: List<PbMultiMsgItem> = emptyList(),
 )
 
+// Verified against Linux QQ version 54395 (pb-extra), 2026-12-28
+// Upstream PB: nt_multi_msg$PbMultiMsgItem
 @Serializable
 internal class PbMultiMsgItem(
     @ProtoNumber(1) val fileName: String = "",
     @ProtoNumber(2) val buffer: PbMultiMsgNew? = null,
 )
 
+// Verified against Linux QQ version 54395 (pb-extra), 2026-12-28
+// Upstream PB: nt_multi_msg$PbMultiMsgNew
 @Serializable
 internal class PbMultiMsgNew(
     @ProtoNumber(1) val msg: List<CommonMessage> = emptyList(),

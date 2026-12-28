@@ -9,7 +9,7 @@ internal fun QunRight.toModel(): GroupAlbumRights = GroupAlbumRights(
 )
 
 internal fun QunUser.toModel(): GroupAlbumUser = GroupAlbumUser(
-    uin = uin.toLongOrNull() ?: dittoUin.toLongOrNull() ?: 0L,
+    uin = uin.toLongOrNull() ?: dittoUin,
     uid = uid,
     nickname = nick,
     portrait = portrait,
@@ -25,7 +25,7 @@ internal fun QunLbs.toModel(): GroupAlbumLbs = GroupAlbumLbs(
 internal fun QunLike.toModel(): GroupAlbumLikeInfo = GroupAlbumLikeInfo(
     key = key,
     count = count,
-    liked = liked != 0L,
+    liked = liked,
 )
 
 internal fun QunSpecUrl.toModel(): GroupAlbumPicUrl? {
@@ -55,8 +55,8 @@ internal fun QunImage.toModel(): GroupAlbumImage = GroupAlbumImage(
     lloc = lloc,
     urls = photoUrl.mapNotNull { it.toModel() },
     defaultUrl = defaultUrl?.toDefaultModel(),
-    isGif = isGif != 0L,
-    hasRaw = hasRaw != 0L,
+    isGif = isGif,
+    hasRaw = hasRaw,
 )
 
 internal fun QunVideo.toModel(): GroupAlbumVideo = GroupAlbumVideo(

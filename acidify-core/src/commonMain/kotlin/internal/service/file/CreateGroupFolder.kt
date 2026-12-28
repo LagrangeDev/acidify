@@ -19,7 +19,7 @@ internal object CreateGroupFolder : OidbService<CreateGroupFolder.Req, CreateGro
 
     override fun buildOidb(ctx: ServiceContext, payload: Req): ByteArray =
         Oidb0x6D7Req(
-            createFolder = Oidb0x6D7Req.CreateFolder(
+            createFolder = Oidb0x6D7Req.CreateFolderReqBody(
                 groupUin = payload.groupUin,
                 rootDirectory = "/",
                 folderName = payload.folderName,
@@ -29,6 +29,6 @@ internal object CreateGroupFolder : OidbService<CreateGroupFolder.Req, CreateGro
     override fun parseOidb(ctx: ServiceContext, payload: ByteArray): Resp {
         val resp = payload.pbDecode<Oidb0x6D7Resp>().createFolder
         checkRetCode(resp.retCode, resp.retMsg)
-        return Resp(folderId = resp.folderId)
+        return Resp(folderId = resp.folderInfo?.folderId.orEmpty())
     }
 }

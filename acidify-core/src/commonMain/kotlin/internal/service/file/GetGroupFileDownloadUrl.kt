@@ -15,7 +15,7 @@ internal object GetGroupFileDownloadUrl : OidbService<GetGroupFileDownloadUrl.Re
 
     override fun buildOidb(ctx: ServiceContext, payload: Req): ByteArray =
         Oidb0x6D6Req(
-            downloadFile = Oidb0x6D6Req.DownloadFile(
+            downloadFile = Oidb0x6D6Req.DownloadFileReqBody(
                 groupUin = payload.groupUin,
                 appId = 7,
                 busId = 102,

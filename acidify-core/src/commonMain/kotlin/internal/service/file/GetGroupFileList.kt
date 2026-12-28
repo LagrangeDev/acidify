@@ -33,8 +33,8 @@ internal object GetGroupFileList : OidbService<GetGroupFileList.Req, GetGroupFil
                 fileCount = payload.batchSize,
                 sortBy = 1,
                 startIndex = payload.startIndex,
-                field17 = 2,
-                field18 = 0,
+                sortOrder = 2,
+                showOnlineDocFolder = 0,
             ),
         ).pbEncode()
 

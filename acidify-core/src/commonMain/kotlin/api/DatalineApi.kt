@@ -69,9 +69,9 @@ public class DatalineApi internal constructor(
                     size = chunks.size,
                     index = index,
                     type = SendDatalineMessage.GENERIC_TYPE_TEXT,
-                    textMsg = DatalineSendMsgBody.TextMsg(
+                    textMsg = DatalineSendMsgBody.QQDataTextMsg(
                         items = listOf(
-                            DatalineSendMsgBody.TextMsg.Item(
+                            DatalineSendMsgBody.QQDataTextMsg.MsgItem(
                                 type = 1,
                                 text = chunk,
                             ),

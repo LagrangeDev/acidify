@@ -15,7 +15,7 @@ internal object DeleteGroupFolder : OidbService<DeleteGroupFolder.Req, Unit>(0x6
 
     override fun buildOidb(ctx: ServiceContext, payload: Req): ByteArray =
         Oidb0x6D7Req(
-            deleteFolder = Oidb0x6D7Req.DeleteFolder(
+            deleteFolder = Oidb0x6D7Req.DeleteFolderReqBody(
                 groupUin = payload.groupUin,
                 folderId = payload.folderId,
             ),

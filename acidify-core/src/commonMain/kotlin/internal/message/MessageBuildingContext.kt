@@ -237,11 +237,11 @@ internal class MessageBuildingContext(
                             aniStickerPackId = faceDetail.aniStickerPackId.toString(),
                             aniStickerId = faceDetail.aniStickerId.toString(),
                             faceId = faceId,
-                            field4 = 1,
+                            sourceType = 1,
                             aniStickerType = faceDetail.aniStickerType,
-                            field6 = "",
+                            resultId = "",
                             preview = faceDetail.qDes,
-                            field9 = 1,
+                            randomType = 1,
                         ).pbEncode(),
                         businessType = faceDetail.aniStickerType,
                     )
@@ -342,7 +342,7 @@ internal class MessageBuildingContext(
                         null
                     },
                     group = if (scene == MessageScene.GROUP) {
-                        RoutingHead.CommonGroup(
+                        RoutingHead.Group(
                             groupCode = peerUin,
                             groupCard = name,
                             groupCardType = 2,
@@ -561,8 +561,16 @@ internal class MessageBuildingContext(
 
             buildList {
                 when (scene) {
-                    MessageScene.FRIEND -> this += Elem(notOnlineImage = uploadResp.compatQMsg)
-                    MessageScene.GROUP -> this += Elem(customFace = uploadResp.compatQMsg)
+                    MessageScene.FRIEND -> uploadResp.compatQMsg
+                        .takeIf { it.isNotEmpty() }
+                        ?.pbDecode<NotOnlineImage>()
+                        ?.let { this += Elem(notOnlineImage = it) }
+
+                    MessageScene.GROUP -> uploadResp.compatQMsg
+                        .takeIf { it.isNotEmpty() }
+                        ?.pbDecode<CustomFace>()
+                        ?.let { this += Elem(customFace = it) }
+
                     MessageScene.TEMP -> {}
                 }
 
@@ -866,7 +874,7 @@ internal class MessageBuildingContext(
                 key = key,
                 width = 300,
                 height = 300,
-                pbReserve = MarketFace.PbReserve(field8 = 1),
+                pbReserve = MarketFace.ResvAttr(emojiType = 1),
             )
         )
     }
@@ -982,7 +990,7 @@ internal class MessageBuildingContext(
                             null
                         },
                         group = if (ctx.scene == MessageScene.GROUP) {
-                            RoutingHead.CommonGroup(
+                            RoutingHead.Group(
                                 groupCode = ctx.peerUin,
                                 groupCard = senderName,
                                 groupCardType = 2,
@@ -997,7 +1005,7 @@ internal class MessageBuildingContext(
                             MessageScene.GROUP -> 82
                             MessageScene.TEMP -> 141
                         },
-                        random = Random.nextInt(1, Int.MAX_VALUE),
+                        random = Random.nextInt(1, Int.MAX_VALUE).toLong(),
                         sequence = nodeSequence,
                         time = timestamp,
                         pkgNum = 1,

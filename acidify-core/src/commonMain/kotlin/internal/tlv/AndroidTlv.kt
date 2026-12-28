@@ -309,9 +309,9 @@ internal class AndroidTlv(
     fun tlv542() = writeTlv(0x542u) {
         writeBytes(
             AndroidTlvBody542(
-                field9 = AndroidTlvBody542.Field9(
-                    field12 = 1,
-                    field15 = 1,
+                commonInfo = AndroidTlvBody542.ReqCommonInfo(
+                    supportDiffPasswdCanVerify = true,
+                    passwdErrSupportIdentityVerify = true,
                 ),
                 field17 = 1,
             ).pbEncode(),

@@ -62,11 +62,11 @@ internal class PcQrCodeTlv(
 
     fun tlvD1() = writeTlv(0xd1u) {
         val body = TlvQRCodeBodyD1Req(
-            system = TlvQRCodeBodyD1Req.System(
+            system = TlvQRCodeBodyD1Req.DevInfo(
                 os = appInfo.os,
                 deviceName = session.deviceName,
             ),
-            typeBuf = "3001".hexToByteArray(),
+            genInfo = TlvQRCodeBodyD1Req.GenInfo(type = 1),
         ).pbEncode()
         writeBytes(body)
     }

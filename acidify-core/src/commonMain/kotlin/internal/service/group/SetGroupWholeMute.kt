@@ -19,7 +19,7 @@ internal object SetGroupWholeMute : NoOutputOidbService<SetGroupWholeMute.Req>(0
     override fun buildOidb(ctx: ServiceContext, payload: Req): ByteArray = protobufModule.encodeToByteArray(
         SetGroupWholeMuteReq(
             groupCode = payload.groupUin,
-            state = SetGroupWholeMuteReq.State(
+            state = SetGroupWholeMuteReq.GroupInfo(
                 isMute = if (payload.isMute) -1 else 0,
             ),
         ),

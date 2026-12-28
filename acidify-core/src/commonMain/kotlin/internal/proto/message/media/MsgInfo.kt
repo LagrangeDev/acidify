@@ -24,7 +24,7 @@ internal class IndexNode(
     @ProtoNumber(1) val info: FileInfo = FileInfo(),
     @ProtoNumber(2) val fileUuid: String = "",
     @ProtoNumber(3) val storeId: Int = 0,
-    @ProtoNumber(4) val uploadTime: Int = 0,
+    @ProtoNumber(4) val uploadTime: Long = 0L,
     @ProtoNumber(5) val ttl: Int = 0,
     @ProtoNumber(6) val subType: Int = 0,
     @ProtoNumber(7) val appId: Int = 0,

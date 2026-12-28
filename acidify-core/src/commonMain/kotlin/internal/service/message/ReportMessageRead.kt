@@ -31,7 +31,7 @@ internal object ReportMessageRead :
             SsoReadedReportReq(
                 group = SsoReadedReportGroup(
                     groupUin = payload.groupUin!!,
-                    startSequence = payload.startSequence,
+                    lastReadSequence = payload.startSequence,
                 )
             ).pbEncode()
         }

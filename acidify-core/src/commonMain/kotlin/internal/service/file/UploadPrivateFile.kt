@@ -32,7 +32,7 @@ internal object UploadPrivateFile : OidbService<UploadPrivateFile.Req, UploadPri
         Oidb0xE37Req(
             subCommand = 1700,
             seq = 0,
-            uploadBody = Oidb0xE37Req.UploadBody(
+            uploadBody = Oidb0xE37Req.ApplyUploadReqV3(
                 senderUid = payload.senderUid,
                 receiverUid = payload.receiverUid,
                 fileSize = payload.fileSize,
@@ -43,9 +43,9 @@ internal object UploadPrivateFile : OidbService<UploadPrivateFile.Req, UploadPri
                 md5CheckSum = payload.fileMd5,
                 sha3CheckSum = payload.fileTriSha1,
             ),
-            field101 = 3,
-            field102 = 1,
-            field200 = 1,
+            businessId = 3,
+            clientType = 1,
+            flagSupportMediaPlatform = 1,
         ).pbEncode()
 
     override fun parseOidb(ctx: ServiceContext, payload: ByteArray): Resp {

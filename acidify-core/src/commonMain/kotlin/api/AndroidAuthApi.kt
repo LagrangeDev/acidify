@@ -6,7 +6,7 @@ import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.internal.context.AndroidProtocolDriver
 import org.ntqqrev.acidify.internal.crypto.pow.POW
 import org.ntqqrev.acidify.internal.crypto.tea.TEA
-import org.ntqqrev.acidify.internal.proto.system.AndroidThirdPartyLoginResponse
+import org.ntqqrev.acidify.internal.proto.login.TlvBody543
 import org.ntqqrev.acidify.internal.service.system.AndroidOnline
 import org.ntqqrev.acidify.internal.service.system.Offline
 import org.ntqqrev.acidify.internal.service.system.WtLogin
@@ -170,7 +170,7 @@ public class AndroidAuthApi internal constructor(
                     wloginSigs.psKey = map
                 }
                 internalTlvPack[0x543u]?.let { raw ->
-                    uid = raw.pbDecode<AndroidThirdPartyLoginResponse>().commonInfo.rspNT.uid
+                    uid = raw.pbDecode<TlvBody543>().commonInfo.rspNT.uid
                 }
             }
             client.emitSessionUpdated()

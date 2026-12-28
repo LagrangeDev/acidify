@@ -10,7 +10,7 @@ import org.ntqqrev.acidify.model.DbEncryptKey
 
 internal object FetchDbEncryptKey : OidbService<Int, DbEncryptKey>(0xcde, 1) {
     override fun buildOidb(ctx: ServiceContext, payload: Int): ByteArray = Oidb0xcdeReq(
-        encryptReq = Oidb0xcdeReq.EncryptKeyReq(keyType = payload),
+        encryptReq = Oidb0xcdeReq.GetEncryptKeyReq(keyType = payload),
     ).pbEncode()
 
     override fun parseOidb(ctx: ServiceContext, payload: ByteArray): DbEncryptKey {
@@ -25,7 +25,7 @@ internal object FetchDbEncryptKey : OidbService<Int, DbEncryptKey>(0xcde, 1) {
 
 internal object FetchDbDecryptKey : OidbService<ByteArray, ByteArray>(0xcde, 2) {
     override fun buildOidb(ctx: ServiceContext, payload: ByteArray): ByteArray = Oidb0xcdeReq(
-        decryptReq = Oidb0xcdeReq.DecryptKeyReq(meta = payload),
+        decryptReq = Oidb0xcdeReq.GetDecryptKeyReq(meta = payload),
     ).pbEncode()
 
     override fun parseOidb(ctx: ServiceContext, payload: ByteArray): ByteArray {

@@ -102,7 +102,7 @@ public class MessageApi internal constructor(
                     val contentHead = raw.contentHead
                     MessageRecallReceipt(
                         clientSequence = contentHead.sequence,
-                        random = contentHead.random,
+                        random = contentHead.random.toInt(),
                         timestamp = contentHead.time,
                     )
                 }

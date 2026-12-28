@@ -17,7 +17,7 @@ internal object MoveGroupFile : OidbService<MoveGroupFile.Req, Unit>(0x6d6, 5, t
 
     override fun buildOidb(ctx: ServiceContext, payload: Req): ByteArray =
         Oidb0x6D6Req(
-            moveFile = Oidb0x6D6Req.MoveFile(
+            moveFile = Oidb0x6D6Req.MoveFileReqBody(
                 groupUin = payload.groupUin,
                 appId = 7,
                 busId = 102,

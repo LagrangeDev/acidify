@@ -15,7 +15,7 @@ internal object FetchHighwayInfo : NoInputService<FetchHighwayInfo.Resp>("HttpCo
     )
 
     override fun build(ctx: ServiceContext, payload: Unit): ByteArray = FetchHighwayInfoReq(
-        reqBody = FetchHighwayInfoReq.Body(
+        reqBody = FetchHighwayInfoReq.SubCmd0x501ReqBody(
             uin = ctx.uin,
             idcId = 0,
             appid = 16,
@@ -24,9 +24,9 @@ internal object FetchHighwayInfo : NoInputService<FetchHighwayInfo.Resp>("HttpCo
             requestFlag = 3,
             serviceTypes = listOf(1, 5, 10, 21),
             bid = 2,
-            field9 = 9,
-            field10 = 8,
-            field11 = 0,
+            term = 9,
+            plat = 8,
+            net = 0,
             version = "1.0.1",
         ),
     ).pbEncode()

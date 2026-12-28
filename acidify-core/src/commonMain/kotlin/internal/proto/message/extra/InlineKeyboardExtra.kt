@@ -3,12 +3,16 @@ package org.ntqqrev.acidify.internal.proto.message.extra
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: tencent.im.msg.hummer.servtype.hummer_commelem$MsgElemInfo_servtype46
 @Serializable
 internal class InlineKeyboardExtra(
-    @ProtoNumber(1) val content: Content? = null,
+    @ProtoNumber(1) val content: InlineKeyboard? = null,
 ) {
+    // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+    // Upstream PB: tencent.im.msg.hummer.servtype.InlineKeyboardMsg$InlineKeyboard
     @Serializable
-    internal class Content(
+    internal class InlineKeyboard(
         @ProtoNumber(1) val rows: List<Row> = emptyList(),
         @ProtoNumber(2) val botAppId: Long = 0L,
         @ProtoNumber(3) val style: KeyboardStyle? = null,
@@ -22,11 +26,15 @@ internal class InlineKeyboardExtra(
         @ProtoNumber(2) val col: Int = 0,
     )
 
+    // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+    // Upstream PB: tencent.im.msg.hummer.servtype.InlineKeyboardMsg$Row
     @Serializable
     internal class Row(
         @ProtoNumber(1) val buttons: List<Button> = emptyList(),
     )
 
+    // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+    // Upstream PB: tencent.im.msg.hummer.servtype.InlineKeyboardMsg$Button
     @Serializable
     internal class Button(
         @ProtoNumber(1) val id: String = "",
@@ -37,6 +45,8 @@ internal class InlineKeyboardExtra(
         @ProtoNumber(6) val opaqueData: ByteArray = byteArrayOf(),
     )
 
+    // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+    // Upstream PB: tencent.im.msg.hummer.servtype.InlineKeyboardMsg$RenderData
     @Serializable
     internal class RenderData(
         @ProtoNumber(1) val label: String = "",
@@ -44,6 +54,8 @@ internal class InlineKeyboardExtra(
         @ProtoNumber(3) val style: Int = 0,
     )
 
+    // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+    // Upstream PB: tencent.im.msg.hummer.servtype.InlineKeyboardMsg$Action
     @Serializable
     internal class Action(
         @ProtoNumber(1) val type: Int = 0,
@@ -61,6 +73,8 @@ internal class InlineKeyboardExtra(
         @ProtoNumber(14) val hideSeconds: Long = 0L,
     )
 
+    // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+    // Upstream PB: tencent.im.msg.hummer.servtype.InlineKeyboardMsg$Permission
     @Serializable
     internal class Permission(
         @ProtoNumber(1) val type: Int = 0,

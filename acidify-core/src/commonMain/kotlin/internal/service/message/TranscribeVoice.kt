@@ -38,11 +38,11 @@ internal sealed class TranscribeVoice(cmd: String) : Service<TranscribeVoice.Req
                 require(isValidMd5Hex(md5)) { "Invalid recording MD5" }
                 PttTransReq(
                     type = 1,
-                    group = PttTransReq.Group(
-                        msgId = payload.msgId,
+                    group = PttTransReq.TransGroupPttReq(
+                        sessionId = payload.msgId,
                         senderUin = message.senderUin,
                         groupUin = peer.uin,
-                        fileId = legacyPtt?.fileId ?: 0,
+                        fileId = (legacyPtt?.fileId ?: 0L).toInt(),
                         md5 = md5,
                         duration = record.duration,
                         size = info.fileSize,
@@ -53,7 +53,7 @@ internal sealed class TranscribeVoice(cmd: String) : Service<TranscribeVoice.Req
                     ),
                     isNtv2 = isNtv2,
                     storeId = storeId,
-                    reqFlag = 0,
+                    pttVersion = 0,
                 )
             }
 
@@ -64,8 +64,8 @@ internal sealed class TranscribeVoice(cmd: String) : Service<TranscribeVoice.Req
                 }
                 PttTransReq(
                     type = 2,
-                    c2c = PttTransReq.C2C(
-                        msgId = payload.msgId,
+                    c2c = PttTransReq.TransC2CPttReq(
+                        sessionId = payload.msgId,
                         senderUin = message.senderUin,
                         receiverUin = if (message.senderUin == ctx.uin) peer.uin else ctx.uin,
                         uuid = record.fileId,
@@ -77,7 +77,7 @@ internal sealed class TranscribeVoice(cmd: String) : Service<TranscribeVoice.Req
                     ),
                     isNtv2 = isNtv2,
                     storeId = storeId,
-                    reqFlag = 0,
+                    pttVersion = 0,
                 )
             }
         }.pbEncode()

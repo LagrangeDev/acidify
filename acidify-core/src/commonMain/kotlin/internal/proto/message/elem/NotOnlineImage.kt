@@ -3,6 +3,8 @@ package org.ntqqrev.acidify.internal.proto.message.elem
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: tencent.im.msg.im_msg_body$NotOnlineImage
 @Serializable
 internal class NotOnlineImage(
     @ProtoNumber(1) val filePath: ByteArray = byteArrayOf(),
@@ -24,7 +26,7 @@ internal class NotOnlineImage(
     @ProtoNumber(17) val result: Int = 0,
     @ProtoNumber(18) val index: Int = 0,
     @ProtoNumber(19) val opFaceBuf: ByteArray = byteArrayOf(),
-    @ProtoNumber(20) val oldPicMd5: Int = 0,
+    @ProtoNumber(20) val oldPicMd5: Boolean = false,
     @ProtoNumber(21) val thumbWidth: Int = 0,
     @ProtoNumber(22) val thumbHeight: Int = 0,
     @ProtoNumber(23) val fileId: Long = 0L,
@@ -33,29 +35,36 @@ internal class NotOnlineImage(
     @ProtoNumber(26) val url400: String = "",
     @ProtoNumber(27) val width400: Int = 0,
     @ProtoNumber(28) val height400: Int = 0,
-    @ProtoNumber(29) val pbReserve: ByteArray = byteArrayOf(),
+    @ProtoNumber(29) val pbReserve: ResvAttr? = null,
 ) {
+    // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+    // Upstream PB: tencent.im.msg.hummer.resv6.NotOnlineImageExtPb$ResvAttr
     @Serializable
-    internal class PbReserve(
+    internal class ResvAttr(
         @ProtoNumber(1) val subType: Int = 0,
-        @ProtoNumber(3) val field3: Int = 0,
-        @ProtoNumber(4) val field4: Int = 0,
+        @ProtoNumber(2) val customFaceType: Int = 0,
+        @ProtoNumber(3) val emojiPackageId: Int = 0,
+        @ProtoNumber(4) val emojiId: Int = 0,
+        @ProtoNumber(5) val text: String = "",
         @ProtoNumber(8) val summary: String = "",
         @ProtoNumber(10) val emojiFrom: Int = 0,
-        @ProtoNumber(20) val emojiMall: EmojiMall? = null,
+        @ProtoNumber(20) val zplanSticker: ZPlanStickerMessageInfo? = null,
         @ProtoNumber(31) val originImageMd5: String = "",
         @ProtoNumber(34) val emojiAigcTemplateId: Int = 0,
         @ProtoNumber(35) val picExtBizType: Int = 0,
         @ProtoNumber(36) val picExtBizInfo: ByteArray = byteArrayOf(),
     ) {
+        // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+        // Upstream PB: tencent.im.msg.hummer.resv6.NotOnlineImageExtPb$ZPlanStickerMessageInfo
         @Serializable
-        internal class EmojiMall(
-            @ProtoNumber(1) val packageId: Int = 0,
-            @ProtoNumber(2) val emojiId: String = "",
-            @ProtoNumber(3) val field3: Int = 0,
-            @ProtoNumber(4) val field4: Int = 0,
-            @ProtoNumber(5) val field5: Long = 0L,
-            @ProtoNumber(7) val md5Str: String = "",
+        internal class ZPlanStickerMessageInfo(
+            @ProtoNumber(1) val actionId: Int = 0,
+            @ProtoNumber(2) val actionName: String = "",
+            @ProtoNumber(3) val playerNumber: Int = 0,
+            @ProtoNumber(4) val actionType: Int = 0,
+            @ProtoNumber(5) val peerUin: Long = 0L,
+            @ProtoNumber(6) val picUrl: String = "",
+            @ProtoNumber(7) val reserveInfo: String = "",
         )
     }
 }

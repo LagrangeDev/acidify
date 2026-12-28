@@ -60,7 +60,7 @@ internal abstract class FetchQzoneFeeds<T>(
             if (payload.attachInfo == null) payload.refreshId else super.traceId(ctx, payload)
 
         override fun buildQWeb(ctx: ServiceContext, payload: Req): ByteArray = StreamReq(
-            ext = StreamReq.Ext(
+            ext = StreamReq.StCommonExt(
                 mapInfo = mapOf("refer" to "QZONE_EVENT_RECOMMEND_FEEDS_REFRESH"),
             ),
             attachInfo = payload.attachInfo,

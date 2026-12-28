@@ -14,14 +14,16 @@ internal object BroadcastGroupFile : NoOutputOidbService<BroadcastGroupFile.Req>
 
     override fun buildOidb(ctx: ServiceContext, payload: Req): ByteArray =
         Oidb0x6D9Req(
-            broadcastBody = Oidb0x6D9Req.BroadcastBody(
+            broadcastBody = Oidb0x6D9Req.FeedsReqBody(
                 groupUin = payload.groupUin,
-                type = 2,
-                info = Oidb0x6D9Req.BroadcastBody.Info(
-                    busiType = 102,
-                    fileId = payload.fileId,
-                    field3 = Random.nextInt(),
-                    field5 = true,
+                appId = 2,
+                info = listOf(
+                    Oidb0x6D9Req.FeedsReqBody.FeedsInfo(
+                        busiType = 102,
+                        fileId = payload.fileId,
+                        msgRandom = Random.nextInt(),
+                        feedFlag = 1,
+                    ),
                 ),
             ),
         ).pbEncode()

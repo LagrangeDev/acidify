@@ -15,7 +15,7 @@ internal object DeleteGroupFile : OidbService<DeleteGroupFile.Req, Unit>(0x6d6, 
 
     override fun buildOidb(ctx: ServiceContext, payload: Req): ByteArray =
         Oidb0x6D6Req(
-            deleteFile = Oidb0x6D6Req.DeleteFile(
+            deleteFile = Oidb0x6D6Req.DeleteFileReqBody(
                 groupUin = payload.groupUin,
                 appId = 7,
                 busId = 102,

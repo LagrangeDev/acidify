@@ -58,7 +58,7 @@ internal object ApplyFavEmojiUpload :
                     platformType = 8,
                     buType = 1,
                     buildVer = "1.0.0",
-                    addressBook = true,
+                    originalPic = 1,
                 ),
             ),
             commandId = 9,

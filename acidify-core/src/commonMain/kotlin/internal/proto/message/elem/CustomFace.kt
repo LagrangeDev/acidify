@@ -3,6 +3,8 @@ package org.ntqqrev.acidify.internal.proto.message.elem
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: tencent.im.msg.nt_im_msg_body$CustomFace
 @Serializable
 internal class CustomFace(
     @ProtoNumber(1) val guid: ByteArray = byteArrayOf(),
@@ -38,26 +40,36 @@ internal class CustomFace(
     @ProtoNumber(31) val x400Url: String = "",
     @ProtoNumber(32) val x400Width: Int = 0,
     @ProtoNumber(33) val x400Height: Int = 0,
-    @ProtoNumber(34) val pbReserve: ByteArray = byteArrayOf(),
+    @ProtoNumber(34) val pbReserve: ResvAttr? = null,
 ) {
+    // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+    // Upstream PB: tencent.im.msg.hummer.resv3.CustomFaceExtPb$ResvAttr
     @Serializable
-    internal class PbReserve1(
+    internal class ResvAttr(
         @ProtoNumber(1) val subType: Int = 0,
-        @ProtoNumber(3) val field3: Int = 0,
-        @ProtoNumber(4) val field4: Int = 0,
+        @ProtoNumber(2) val customFaceType: Int = 0,
+        @ProtoNumber(3) val emojiPackageId: Int = 0,
+        @ProtoNumber(4) val emojiId: Int = 0,
+        @ProtoNumber(5) val text: String = "",
         @ProtoNumber(9) val summary: String = "",
-        @ProtoNumber(10) val field10: Int = 0,
-        @ProtoNumber(21) val field21: PbReserve2 = PbReserve2(),
-        @ProtoNumber(31) val field31: String = "",
+        @ProtoNumber(10) val emojiFrom: Int = 0,
+        @ProtoNumber(20) val downloadIndex: ByteArray = byteArrayOf(),
+        @ProtoNumber(21) val zplanSticker: ZPlanStickerMessageInfo? = null,
+        @ProtoNumber(31) val originImageMd5: String = "",
     ) {
+        // Verified against Android QQ version 9.5.0.44475, 2026-12-28
+        // Upstream PB: tencent.im.msg.hummer.resv3.CustomFaceExtPb$ZPlanStickerMessageInfo
         @Serializable
-        internal class PbReserve2(
-            @ProtoNumber(1) val field1: Int = 0,
-            @ProtoNumber(2) val field2: String = "",
-            @ProtoNumber(3) val field3: Int = 0,
-            @ProtoNumber(4) val field4: Int = 0,
-            @ProtoNumber(5) val field5: Int = 0,
-            @ProtoNumber(7) val md5Str: String = "",
+        internal class ZPlanStickerMessageInfo(
+            @ProtoNumber(1) val actionId: Int = 0,
+            @ProtoNumber(2) val actionName: String = "",
+            @ProtoNumber(3) val playerNumber: Int = 0,
+            @ProtoNumber(4) val actionType: Int = 0,
+            @ProtoNumber(5) val peerUin: Long = 0L,
+            @ProtoNumber(6) val picUrl: String = "",
+            @ProtoNumber(7) val reserveInfo: String = "",
+            @ProtoNumber(8) val memeWidth: Int = 0,
+            @ProtoNumber(9) val memeHeight: Int = 0,
         )
     }
 }

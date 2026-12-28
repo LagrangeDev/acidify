@@ -47,14 +47,14 @@ public class CollectionApi internal constructor(
             reqBody = WeiyunReqMsgBody(
                 getCollectionList = GetCollectionListReq(
                     type = type,
+                    bid = 0,
                     category = category,
-                    filter = 0,
                     startTime = effectiveStartTime,
                     orderType = orderType.rawValue,
-                    endTime = 0L,
+                    startPos = 0L,
                     count = count,
+                    syncPolicy = 0,
                     reqSource = effectiveReqSource,
-                    status = 0,
                 ),
             ),
         )
@@ -122,8 +122,8 @@ public class CollectionApi internal constructor(
             cmd = WeiyunCollectorCmd.GET_CUSTOM_GROUP,
             reqBody = WeiyunReqMsgBody(
                 getCustomGroup = GetCustomGroupReq(
-                    modifyGroupIdTime = modifyGroupIdTime,
-                    modifyGroupTime = modifyGroupTime,
+                    modifyGroupIdTime = modifyGroupIdTime.toLong(),
+                    modifyGroupTime = modifyGroupTime.toLong(),
                 ),
             ),
         )
@@ -133,13 +133,13 @@ public class CollectionApi internal constructor(
                 CollectionCustomGroup(
                     groupId = it.groupId,
                     name = it.name,
-                    createTime = it.createTime.toUInt().toLong(),
-                    modifyTime = it.modifyTime.toUInt().toLong(),
+                    createTime = it.createTime,
+                    modifyTime = it.modifyTime,
                     totalCount = it.totalCount,
                 )
             },
-            modifyGroupTime = rsp.modifyGroupTime.toUInt().toLong(),
-            modifyGroupIdTime = rsp.modifyGroupIdTime.toUInt().toLong(),
+            modifyGroupTime = rsp.modifyGroupTime,
+            modifyGroupIdTime = rsp.modifyGroupIdTime,
         )
     }
 
@@ -155,23 +155,31 @@ public class CollectionApi internal constructor(
             cmd = WeiyunCollectorCmd.GET_COLLECTION_GROUP_LIST,
             reqBody = WeiyunReqMsgBody(
                 getCollectionGroupList = GetCollectionGroupListReq(
-                    startTime = startTime,
-                    flag = 0,
+                    startTime = startTime.toLong(),
+                    orderType = 0,
                     count = count,
                 ),
             ),
         )
         val rsp = rspBody.getCollectionGroupList ?: GetCollectionGroupListRsp()
+        val items = rsp.items.map {
+            CollectionGroupMapping(
+                cid = it.cid,
+                groupId = it.groupId,
+                modifyTime = it.modifyTime,
+            )
+        }
+        val hasMore = rsp.result == 0 && items.isNotEmpty()
+        val nextStartTime = if (!hasMore) {
+            null
+        } else {
+            items.maxOfOrNull { it.modifyTime }
+                ?.takeIf { it != startTime.toLong() }
+        }
         return CollectionGroupMappingPage(
-            items = rsp.items.map {
-                CollectionGroupMapping(
-                    cid = it.cid,
-                    groupId = it.groupId,
-                    modifyTime = it.modifyTime.toUInt().toLong(),
-                )
-            },
-            nextTime = rsp.nextTime,
-            hasMore = rsp.hasMore != 0 && rsp.items.isNotEmpty(),
+            items = items,
+            nextTime = nextStartTime?.toInt() ?: 0,
+            hasMore = hasMore && nextStartTime != null,
         )
     }
 
@@ -297,7 +305,7 @@ public class CollectionApi internal constructor(
         val rsp = rspBody.addRichMediaCollection ?: AddRichMediaCollectionRsp()
         return CollectionCreateResult(
             cid = rsp.cid,
-            modifyTime = rsp.modifyTime,
+            modifyTime = rsp.collectTime,
             shareUrl = rsp.shareUrl,
         )
     }
@@ -361,7 +369,7 @@ public class CollectionApi internal constructor(
                 val rsp = rspBody.addRichMediaCollection ?: AddRichMediaCollectionRsp()
                 CollectionCreateResult(
                     cid = rsp.cid,
-                    modifyTime = rsp.modifyTime,
+                    modifyTime = rsp.collectTime,
                     shareUrl = rsp.shareUrl,
                 )
             }
@@ -393,7 +401,7 @@ public class CollectionApi internal constructor(
                 val rsp = rspBody.addFileCollection ?: AddFileCollectionRsp()
                 CollectionCreateResult(
                     cid = rsp.cid,
-                    modifyTime = rsp.modifyTime,
+                    modifyTime = rsp.collectTime,
                 )
             }
 
@@ -442,7 +450,7 @@ public class CollectionApi internal constructor(
                 val rsp = rspBody.addVideoCollection ?: AddVideoCollectionRsp()
                 CollectionCreateResult(
                     cid = rsp.cid,
-                    modifyTime = rsp.modifyTime,
+                    modifyTime = rsp.collectTime,
                 )
             }
 
@@ -467,7 +475,7 @@ public class CollectionApi internal constructor(
                 val rsp = rspBody.addAudioCollection ?: AddAudioCollectionRsp()
                 CollectionCreateResult(
                     cid = rsp.cid,
-                    modifyTime = rsp.modifyTime,
+                    modifyTime = rsp.collectTime,
                 )
             }
         }
@@ -521,8 +529,8 @@ public class CollectionApi internal constructor(
                 status = baseInfo.status,
                 author = baseInfo.author,
                 bid = baseInfo.bid,
-                subBid = baseInfo.subBid,
-                ext = baseInfo.ext,
+                srcAppId = baseInfo.srcAppId,
+                srcAppVer = baseInfo.srcAppVer,
                 category = baseInfo.category,
                 createTime = baseInfo.createTime,
                 collectTime = baseInfo.collectTime,
@@ -532,9 +540,9 @@ public class CollectionApi internal constructor(
                 bizDataList = baseInfo.bizDataList,
                 summary = mergedSummary,
                 isFavorite = baseInfo.isFavorite,
-                extTime = baseInfo.extTime,
+                starTime = baseInfo.starTime,
                 shareUrl = baseInfo.shareUrl,
-                shareStatus = baseInfo.shareStatus,
+                originalAppId = baseInfo.originalAppId,
                 customGroupId = baseInfo.customGroupId,
                 securityBeat = baseInfo.securityBeat,
                 qzoneUgcKey = baseInfo.qzoneUgcKey,
@@ -607,11 +615,11 @@ public class CollectionApi internal constructor(
             category = category,
             author = defaultAuthorReqPb(),
             createTime = nowMs,
-            collectTime = nowMs,
+            sequence = nowMs,
             bizKey = "",
             bizDataList = bizDataList,
+            originalAppId = 0,
             customGroupId = customGroupId,
-            flag = 0,
             qzoneUgcKey = "",
         )
     }
@@ -738,8 +746,8 @@ public class CollectionApi internal constructor(
                 fastUploadResource = FastUploadResourceReq(
                     picList = preparedPics.map { it.req },
                     fileList = preparedFiles.map { it.req },
-                    flag3 = 1,
-                    flag4 = 1,
+                    hostFlag = 1,
+                    httpsFlag = 1,
                 ),
             ),
         )
@@ -786,15 +794,17 @@ public class CollectionApi internal constructor(
 
         val finalFiles = preparedFiles.mapIndexed { idx, prepared ->
             val fileRsp = fastRsp.fileList[idx]
-            if (fileRsp.retCode != 0) {
-                throw ServiceException(
-                    cmd = "weiyun.collector.${WeiyunCollectorCmd.FAST_UPLOAD_RESOURCE}",
-                    retCode = fileRsp.retCode,
-                    extra = fileRsp.errMsg.ifEmpty { "FastUploadResource failed for file '${prepared.req.name}'" },
-                )
-            }
             val svr = fileRsp.fileInfo
             val uploadInfo = fileRsp.uploadInfo
+            if (fileRsp.errMsg.isNotEmpty() || (fileRsp.status != 0 && uploadInfo == null)) {
+                throw ServiceException(
+                    cmd = "weiyun.collector.${WeiyunCollectorCmd.FAST_UPLOAD_RESOURCE}",
+                    retCode = fileRsp.status,
+                    extra = fileRsp.errMsg.ifEmpty {
+                        "FastUploadResource failed for file '${prepared.req.name}' (status=${fileRsp.status})"
+                    },
+                )
+            }
             val req = prepared.req
             val resolvedFid = svr?.fid?.ifEmpty { uploadInfo?.fid.orEmpty() }
                 ?: uploadInfo?.fid.orEmpty()
@@ -1148,17 +1158,17 @@ private fun CollectionContentPb.toModel(): CollectionContent = CollectionContent
                                     text = p.text,
                                     style = p.style?.let { s ->
                                         CollectionRichMediaStyle(
-                                            style1 = s.style1,
-                                            style2 = s.style2,
-                                            style3 = s.style3,
-                                            style4 = s.style4,
+                                            style1 = s.color,
+                                            style2 = s.fontFamily,
+                                            style3 = s.fontWeight,
+                                            style4 = s.fontSize,
                                         )
                                     },
                                 )
                             },
                             anchor = item.anchor?.let { a ->
                                 CollectionAnchor(
-                                    text = a.text,
+                                    text = a.desc,
                                     url = a.url,
                                 )
                             },
@@ -1287,8 +1297,8 @@ internal fun CollectionItem.toReqPb(): CollectionInfoReqPb = CollectionInfoReqPb
     status = status,
     author = author.toReqPb(),
     bid = bid,
-    subBid = 0,
-    ext = "",
+    srcAppId = 0,
+    srcAppVer = "",
     category = category,
     createTime = createTime,
     collectTime = collectTime,
@@ -1298,9 +1308,9 @@ internal fun CollectionItem.toReqPb(): CollectionInfoReqPb = CollectionInfoReqPb
     bizDataList = bizDataList,
     summary = summary?.toReqPb(),
     isFavorite = false,
-    extTime = 0L,
+    starTime = 0L,
     shareUrl = shareUrl,
-    shareStatus = 0,
+    originalAppId = 0,
     customGroupId = customGroupId,
     securityBeat = if (securityBeat) 1 else 0,
     qzoneUgcKey = qzoneUgcKey,

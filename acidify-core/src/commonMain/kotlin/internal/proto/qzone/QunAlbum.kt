@@ -99,6 +99,8 @@ internal class QunRight(
     @ProtoNumber(2) val normalUpload: Long = 0,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: qzone.QZoneBaseAlbumMeta$AlbumInfo
 @Serializable
 internal class QunAlbumInfo(
     @ProtoNumber(1) val albumId: String = "",
@@ -124,6 +126,8 @@ internal class QunAlbumInfo(
     @ProtoNumber(30) val sortType: Int = 0,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: qzone.QZoneBaseAlbumMeta$BatchInfo
 @Serializable
 internal class QunBatchInfo(
     @ProtoNumber(1) val batchId: Long = 0,
@@ -139,6 +143,8 @@ internal class QunBatchInfo(
     @ProtoNumber(13) val dayTime: Long = 0,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: qzone.QZoneBaseMeta$StMedia
 @Serializable
 internal class QunMedia(
     @ProtoNumber(1) val type: Int = 0,
@@ -155,12 +161,15 @@ internal class QunMedia(
     @ProtoNumber(12) val uploadUser: QunUser? = null,
     @ProtoNumber(14) val shootTime: Long = 0,
     @ProtoNumber(15) val linkId: Long = 0,
+    @ProtoNumber(16) val opMask: List<Int> = emptyList(),
     @ProtoNumber(17) val lbsSource: Int = 0,
     @ProtoNumber(18) val isLivePhoto: Long = 0,
     @ProtoNumber(20) val clientKey: String = "",
     @ProtoNumber(21) val fileSize: Long = 0,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: qzone.QZoneBaseMeta$StImage
 @Serializable
 internal class QunImage(
     @ProtoNumber(1) val name: String = "",
@@ -168,10 +177,13 @@ internal class QunImage(
     @ProtoNumber(3) val lloc: String = "",
     @ProtoNumber(4) val photoUrl: List<QunSpecUrl> = emptyList(),
     @ProtoNumber(5) val defaultUrl: PicUrl? = null,
-    @ProtoNumber(6) val isGif: Long = 0,
-    @ProtoNumber(7) val hasRaw: Long = 0,
+    @ProtoNumber(6) val isGif: Boolean = false,
+    @ProtoNumber(7) val type: Int = 0,
+    @ProtoNumber(8) val hasRaw: Boolean = false,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: qzone.QZoneBaseMeta$StVideo
 @Serializable
 internal class QunVideo(
     @ProtoNumber(1) val id: String = "",
@@ -181,35 +193,47 @@ internal class QunVideo(
     @ProtoNumber(5) val height: Int = 0,
     @ProtoNumber(6) val videoTime: Long = 0,
     @ProtoNumber(7) val videoUrl: List<QunSpecUrl> = emptyList(),
+    @ProtoNumber(8) val size: Long = 0L,
+    @ProtoNumber(9) val hasRaw: Boolean = false,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: qzone.QZoneBaseMeta$StPicSpecUrlEntry
 @Serializable
 internal class QunSpecUrl(
     @ProtoNumber(1) val spec: Int = 0,
     @ProtoNumber(2) val url: PicUrl? = null,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: qzone.QZoneBaseMeta$StUser
 @Serializable
 internal class QunUser(
     @ProtoNumber(1) val uid: String = "",
     @ProtoNumber(2) val nick: String = "",
-    @ProtoNumber(8) val portrait: String = "",
-    @ProtoNumber(10) val dittoUin: String = "",
+    @ProtoNumber(10) val portrait: String = "",
     @ProtoNumber(13) val uin: String = "",
+    @ProtoNumber(14) val dittoUin: Long = 0L,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: qzone.QZoneBaseMeta$StMediaLike
 @Serializable
 internal class QunLike(
     @ProtoNumber(1) val key: String = "",
     @ProtoNumber(2) val count: Int = 0,
-    @ProtoNumber(3) val liked: Long = 0,
+    @ProtoNumber(3) val liked: Boolean = false,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: qzone.QZoneBaseMeta$StMediaComment
 @Serializable
 internal class QunMediaComment(
     @ProtoNumber(1) val count: Int = 0,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: qzone.QZoneBaseMeta$StLBS
 @Serializable
 internal class QunLbs(
     @ProtoNumber(1) val gps: QunGps? = null,
@@ -218,6 +242,8 @@ internal class QunLbs(
     @ProtoNumber(4) val address: String = "",
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: qzone.QZoneBaseMeta$StGPS
 @Serializable
 internal class QunGps(
     @ProtoNumber(1) val lat: Long = 0,

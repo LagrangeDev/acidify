@@ -29,7 +29,7 @@ internal class DownloadResp(
     @ProtoNumber(1) val rKeyParam: String = "",
     @ProtoNumber(2) val rKeyTtlSecond: Int = 0,
     @ProtoNumber(3) val info: DownloadInfo = DownloadInfo(),
-    @ProtoNumber(4) val rKeyCreateTime: Int = 0,
+    @ProtoNumber(4) val rKeyCreateTime: Long = 0L,
 )
 
 @Serializable
@@ -105,7 +105,7 @@ internal class RKeyInfo(
     @ProtoNumber(1) val rkey: String = "",
     @ProtoNumber(2) val rkeyTtlSec: Long = 0L,
     @ProtoNumber(3) val storeId: Int = 0,
-    @ProtoNumber(4) val rkeyCreateTime: Int = 0,
+    @ProtoNumber(4) val rkeyCreateTime: Long = 0L,
     @ProtoNumber(5) val type: Int = 0,
 )
 

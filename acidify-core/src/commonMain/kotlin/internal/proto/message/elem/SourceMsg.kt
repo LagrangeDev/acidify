@@ -5,6 +5,8 @@ import kotlinx.serialization.protobuf.ProtoNumber
 import kotlinx.serialization.protobuf.ProtoPacked
 import org.ntqqrev.acidify.internal.proto.message.Elem
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: tencent.im.msg.nt_im_msg_body$SourceMsg
 @Serializable
 internal class SourceMsg(
     @ProtoNumber(1) @ProtoPacked val origSeqs: List<Long> = emptyList(),

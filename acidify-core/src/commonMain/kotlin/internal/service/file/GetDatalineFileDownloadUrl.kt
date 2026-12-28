@@ -2,8 +2,8 @@ package org.ntqqrev.acidify.internal.service.file
 
 import kotlinx.atomicfu.atomic
 import org.ntqqrev.acidify.exception.ServiceException
-import org.ntqqrev.acidify.internal.proto.misc.Cmd0x346ApplyDownloadReq
-import org.ntqqrev.acidify.internal.proto.misc.Cmd0x346ApplyDownloadResp
+import org.ntqqrev.acidify.internal.proto.misc.Cmd0x346Req
+import org.ntqqrev.acidify.internal.proto.misc.Cmd0x346Resp
 import org.ntqqrev.acidify.internal.service.Service
 import org.ntqqrev.acidify.internal.service.ServiceContext
 import org.ntqqrev.acidify.internal.util.pbDecode
@@ -24,10 +24,10 @@ internal object GetDatalineFileDownloadUrl : Service<GetDatalineFileDownloadUrl.
     )
 
     override fun build(ctx: ServiceContext, payload: Req): ByteArray =
-        Cmd0x346ApplyDownloadReq(
+        Cmd0x346Req(
             cmd = 1200,
             seq = seqCounter.incrementAndGet(),
-            applyDownloadReq = Cmd0x346ApplyDownloadReq.ApplyDownloadReq(
+            applyDownloadReq = Cmd0x346Req.ApplyDownloadReq(
                 uin = ctx.uin,
                 uuid = payload.fileUuid.encodeToByteArray(),
                 ownerType = payload.ownerType,
@@ -37,7 +37,7 @@ internal object GetDatalineFileDownloadUrl : Service<GetDatalineFileDownloadUrl.
         ).pbEncode()
 
     override fun parse(ctx: ServiceContext, payload: ByteArray): DatalineFileDownloadInfo {
-        val body = payload.pbDecode<Cmd0x346ApplyDownloadResp>().applyDownloadResp
+        val body = payload.pbDecode<Cmd0x346Resp>().applyDownloadResp
         if (body.retCode != 0) {
             throw ServiceException(cmd, body.retCode, body.retMsg)
         }
@@ -83,10 +83,10 @@ internal object GetDatalineFileDownloadUrl : Service<GetDatalineFileDownloadUrl.
             else -> ""
         }
         check(url.isNotEmpty()) {
-            "Empty download url info in Cmd0x346ApplyDownloadResp " +
-                "(httpsDomain=${info.httpsDomain}, downloadDomain=${info.downloadDomain}, " +
-                "downloadDns=${info.downloadDns}, downloadIp=${info.downloadIp}, " +
-                "hasDownloadUrl=${info.downloadUrl.isNotEmpty()}, hasDownloadKey=${downloadKeyHex.isNotEmpty()})"
+            "Empty download url info in Cmd0x346Resp " +
+                    "(httpsDomain=${info.httpsDomain}, downloadDomain=${info.downloadDomain}, " +
+                    "downloadDns=${info.downloadDns}, downloadIp=${info.downloadIp}, " +
+                    "hasDownloadUrl=${info.downloadUrl.isNotEmpty()}, hasDownloadKey=${downloadKeyHex.isNotEmpty()})"
         }
         return DatalineFileDownloadInfo(
             url = url,

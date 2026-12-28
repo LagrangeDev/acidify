@@ -28,7 +28,7 @@ internal object FetchMarketFacePackages :
     override fun build(ctx: ServiceContext, payload: Req): ByteArray = MarketEmoticonRequest(
         subCmd = 2,
         uin = ctx.uin,
-        fetchTabReq = MarketEmoticonRequest.Cmd0x2ReqFetchTab(
+        fetchTabReq = MarketEmoticonRequest.SubCmd0x2ReqFetchTab(
             timeStamp = payload.timeStamp,
             segmentFlag = payload.segmentFlag,
         ),

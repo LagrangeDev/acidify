@@ -16,7 +16,7 @@ internal object OffPicDown : Service<OffPicDown.Req, String>("LongConn.OffPicDow
     internal class Req(
         val peerUid: String,
         val fileResId: String,
-        val picUpTimestamp: Int = 0,
+        val picUpTimestamp: Long = 0L,
         val useHttps: Boolean = true,
     )
 
@@ -88,7 +88,7 @@ internal object GroupPicDown : Service<GroupPicDown.Req, String>("ImgStore.Group
         val groupUin: Long,
         val fileId: Long,
         val md5: ByteArray,
-        val picUpTimestamp: Int = 0,
+        val picUpTimestamp: Long = 0L,
         val useHttps: Boolean = true,
     )
 

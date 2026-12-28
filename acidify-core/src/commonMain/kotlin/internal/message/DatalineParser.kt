@@ -87,7 +87,7 @@ internal object DatalineParser {
             sequence = contentHead.clientSequence,
             clientSequence = contentHead.sequence,
             timestamp = contentHead.time,
-            random = contentHead.random,
+            random = contentHead.random.toInt(),
             messageUid = contentHead.msgUid,
         )
 

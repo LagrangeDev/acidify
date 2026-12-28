@@ -406,10 +406,10 @@ internal object ProtocolEventDecoder {
         val push = msgContent.pbDecode<PttTransPush>()
         push.streamItem?.let { streamItem ->
             if (streamItem.errorCode != 0) {
-                client.voiceTranscriptionContext.clearSession(streamItem.msgId)
+                client.voiceTranscriptionContext.clearSession(streamItem.sessionId)
                 client.createLogger("ProtocolEventDecoder").w {
                     "Voice transcription stream push failed: errorCode=${streamItem.errorCode}, " +
-                            "msgId=${streamItem.msgId}, fileId=${streamItem.uuid}, md5=${streamItem.md5}"
+                            "msgId=${streamItem.sessionId}, fileId=${streamItem.uuid}, md5=${streamItem.md5}"
                 }
                 return emptyList()
             }
@@ -418,13 +418,13 @@ internal object ProtocolEventDecoder {
                 streamItem.incremental != null -> streamItem.incremental to false
                 else -> {
                     client.createLogger("ProtocolEventDecoder").w {
-                        "Voice transcription stream push missing text chunk: msgId=${streamItem.msgId}"
+                        "Voice transcription stream push missing text chunk: msgId=${streamItem.sessionId}"
                     }
                     return emptyList()
                 }
             }
             val assembled = client.voiceTranscriptionContext.accumulate(
-                msgId = streamItem.msgId,
+                msgId = streamItem.sessionId,
                 isStream = true,
                 curIdx = streamItem.curIdx,
                 needFix = needFix,
@@ -436,7 +436,7 @@ internal object ProtocolEventDecoder {
             ) ?: return emptyList()
             return listOf(
                 ProtocolEvent.VoiceTranscribed(
-                    requestId = streamItem.msgId,
+                    requestId = streamItem.sessionId,
                     senderUin = streamItem.senderUin,
                     fileId = streamItem.uuid,
                     text = assembled,
@@ -446,15 +446,15 @@ internal object ProtocolEventDecoder {
 
         val item = push.item ?: return emptyList()
         if (item.errorCode != 0) {
-            client.voiceTranscriptionContext.clearSession(item.msgId)
+            client.voiceTranscriptionContext.clearSession(item.sessionId)
             client.createLogger("ProtocolEventDecoder").w {
                 "Voice transcription push failed: errorCode=${item.errorCode}, " +
-                        "msgId=${item.msgId}, fileId=${item.uuid}, md5=${item.md5}"
+                        "msgId=${item.sessionId}, fileId=${item.uuid}, md5=${item.md5}"
             }
             return emptyList()
         }
         val assembled = client.voiceTranscriptionContext.accumulate(
-            msgId = item.msgId,
+            msgId = item.sessionId,
             isStream = false,
             curIdx = 0,
             needFix = false,
@@ -466,7 +466,7 @@ internal object ProtocolEventDecoder {
         ) ?: return emptyList()
         return listOf(
             ProtocolEvent.VoiceTranscribed(
-                requestId = item.msgId,
+                requestId = item.sessionId,
                 senderUin = item.senderUin,
                 fileId = item.uuid,
                 text = assembled,
@@ -780,7 +780,7 @@ internal object ProtocolEventDecoder {
         val wrapper = GroupGeneral0x2DC(msgContent)
         val body = wrapper.body
         return when (body.type) {
-            1 -> when (body.field13) {
+            1 -> when (body.serviceType) {
                 6 -> parseGroupSpecialTitleGrant(wrapper, body)
                 12 -> parseGroupNameChange(client, wrapper, body)
                 else -> emptyList()
@@ -788,7 +788,7 @@ internal object ProtocolEventDecoder {
 
             17 -> parseGroupMsgMaskChange(wrapper, body)
 
-            36 -> when (body.field13) {
+            36 -> when (body.serviceType) {
                 35 -> parseGroupReaction(client, wrapper, body)
                 else -> emptyList()
             }
@@ -799,12 +799,12 @@ internal object ProtocolEventDecoder {
 
     private fun parseGroupSpecialTitleGrant(
         wrapper: GroupGeneral0x2DC,
-        body: GroupGeneral0x2DC.Body,
+        body: GroupGeneral0x2DC.NotifyMsgBody,
     ): List<ProtocolEvent> {
-        val grant = body.eventParam?.pbDecode<GroupSpecialTitleGrant>() ?: return emptyList()
-        if (grant.userUin <= 0) return emptyList()
+        val grant = body.eventParam?.pbDecode<AioGrayTipsInfo>() ?: return emptyList()
+        if (grant.uin <= 0) return emptyList()
 
-        val title = GroupSpecialTitleGrant.noticeTag.findAll(grant.notice).firstNotNullOfOrNull { match ->
+        val title = AioGrayTipsInfo.noticeTag.findAll(grant.content).firstNotNullOfOrNull { match ->
             val tag = try {
                 Json.parseToJsonElement(match.groupValues[1]) as? JsonObject
             } catch (_: Exception) {
@@ -818,7 +818,7 @@ internal object ProtocolEventDecoder {
         return listOf(
             ProtocolEvent.GroupSpecialTitleGranted(
                 groupUin = groupUin,
-                userUin = grant.userUin,
+                userUin = grant.uin,
                 specialTitle = title,
             )
         )
@@ -827,17 +827,17 @@ internal object ProtocolEventDecoder {
     private suspend fun parseGroupNameChange(
         client: AcidifyClient<*>,
         wrapper: GroupGeneral0x2DC,
-        body: GroupGeneral0x2DC.Body,
+        body: GroupGeneral0x2DC.NotifyMsgBody,
     ): List<ProtocolEvent> {
         val eventParam = body.eventParam ?: return emptyList()
-        val content = eventParam.pbDecode<GroupNameChange>()
+        val content = eventParam.pbDecode<AioGrayTipsInfo>()
         val groupUin = if (body.groupUin != 0L) body.groupUin else wrapper.groupUin
         val operatorUid = body.operatorUid ?: return emptyList()
 
         return listOf(
             ProtocolEvent.GroupNameChanged(
                 groupUin = groupUin,
-                name = content.name,
+                name = content.content,
                 operatorUin = resolveUin(client, operatorUid),
                 operatorUid = operatorUid,
             )
@@ -846,7 +846,7 @@ internal object ProtocolEventDecoder {
 
     private fun parseGroupMsgMaskChange(
         wrapper: GroupGeneral0x2DC,
-        body: GroupGeneral0x2DC.Body,
+        body: GroupGeneral0x2DC.NotifyMsgBody,
     ): List<ProtocolEvent> {
         val groupUin = if (body.groupUin != 0L) body.groupUin else wrapper.groupUin
         if (groupUin == 0L) return emptyList()
@@ -861,7 +861,7 @@ internal object ProtocolEventDecoder {
     private suspend fun parseGroupReaction(
         client: AcidifyClient<*>,
         wrapper: GroupGeneral0x2DC,
-        body: GroupGeneral0x2DC.Body,
+        body: GroupGeneral0x2DC.NotifyMsgBody,
     ): List<ProtocolEvent> {
         val dataMiddle = body.reaction?.data?.data ?: return emptyList()
         val target = dataMiddle.target ?: return emptyList()

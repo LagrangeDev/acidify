@@ -20,7 +20,7 @@ internal object FetchMarketFaceKeys :
     override fun build(ctx: ServiceContext, payload: Req): ByteArray = MarketEmoticonRequest(
         subCmd = 3,
         uin = ctx.uin,
-        fetchKeyReq = MarketEmoticonRequest.Cmd0x3ReqFetch(
+        fetchKeyReq = MarketEmoticonRequest.SubCmd0x3ReqFetchBq(
             tabId = payload.emojiPackageId,
             strIds = payload.emojiIds,
         ),

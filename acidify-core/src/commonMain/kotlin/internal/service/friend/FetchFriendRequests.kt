@@ -1,12 +1,6 @@
 package org.ntqqrev.acidify.internal.service.friend
 
-import org.ntqqrev.acidify.internal.proto.oidb.FetchFilteredFriendRequestsReq
-import org.ntqqrev.acidify.internal.proto.oidb.FetchFilteredFriendRequestsResp
-import org.ntqqrev.acidify.internal.proto.oidb.FetchFriendRequestsReq
-import org.ntqqrev.acidify.internal.proto.oidb.FetchFriendRequestsResp
-import org.ntqqrev.acidify.internal.proto.oidb.FilteredFriendRequestItem
-import org.ntqqrev.acidify.internal.proto.oidb.FilteredRequestCount
-import org.ntqqrev.acidify.internal.proto.oidb.FriendRequestItem
+import org.ntqqrev.acidify.internal.proto.oidb.*
 import org.ntqqrev.acidify.internal.service.OidbService
 import org.ntqqrev.acidify.internal.service.ServiceContext
 import org.ntqqrev.acidify.internal.util.pbDecode
@@ -26,7 +20,7 @@ internal abstract class FetchFriendRequests<R>(
                 startIndex = 0,
                 reqNum = payload,
                 getFlag = 2,
-                startTime = 0,
+                startTime = 0L,
                 needCommFriend = 1,
                 field22 = 1,
             ).pbEncode()
@@ -38,8 +32,8 @@ internal abstract class FetchFriendRequests<R>(
     object Filtered : FetchFriendRequests<List<FilteredFriendRequestItem>>(0xd69, 0, true) {
         override fun buildOidb(ctx: ServiceContext, payload: Int): ByteArray =
             FetchFilteredFriendRequestsReq(
-                field1 = 1,
-                field2 = FilteredRequestCount(count = payload),
+                cmdType = 1,
+                getListBody = FilteredRequestCount(count = payload),
             ).pbEncode()
 
         override fun parseOidb(ctx: ServiceContext, payload: ByteArray): List<FilteredFriendRequestItem> =

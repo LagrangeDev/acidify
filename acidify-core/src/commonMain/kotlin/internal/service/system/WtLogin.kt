@@ -7,7 +7,6 @@ import org.ntqqrev.acidify.exception.WtLoginException
 import org.ntqqrev.acidify.internal.crypto.ecdh.Ecdh
 import org.ntqqrev.acidify.internal.crypto.pow.POW
 import org.ntqqrev.acidify.internal.crypto.tea.TEA
-import org.ntqqrev.acidify.internal.proto.login.AndroidTlvBody543
 import org.ntqqrev.acidify.internal.proto.login.TlvBody543
 import org.ntqqrev.acidify.internal.proto.login.TlvQRCodeBodyD1Resp
 import org.ntqqrev.acidify.internal.service.EncryptType
@@ -272,7 +271,7 @@ internal abstract class WtLogin<T, R>(
                 val internalTlvPack = TEA.decrypt(tlv119, session.tgtgt).parseTlv()
                 return Result(
                     d2Key = internalTlvPack[0x305u]!!,
-                    uid = internalTlvPack[0x543u]!!.pbDecode<TlvBody543>().layer1.layer2.uid,
+                    uid = internalTlvPack[0x543u]!!.pbDecode<TlvBody543>().commonInfo.rspNT.uid,
                     a2 = internalTlvPack[0x10Au]!!,
                     d2 = internalTlvPack[0x143u]!!,
                     encryptedA1 = internalTlvPack[0x106u]!!,
@@ -315,11 +314,11 @@ internal abstract class WtLogin<T, R>(
                     return Resp(state, tlvPack)
                 }
                 if (code == 237 && 0x543u in tlvPack) {
-                    val tlv543 = tlvPack[0x543u]!!.pbDecode<AndroidTlvBody543>()
+                    val tlv543 = tlvPack[0x543u]!!.pbDecode<TlvBody543>()
                     throw UnstableNetworkException(
                         tag = tag,
                         msg = message,
-                        manualVerifyUrl = tlv543.buttonInfo.actions.firstNotNullOf { a -> a.url },
+                        manualVerifyUrl = tlv543.tipsInfo.buttons.firstNotNullOf { a -> a.url },
                     )
                 }
                 throw WtLoginException(code, tag, message)

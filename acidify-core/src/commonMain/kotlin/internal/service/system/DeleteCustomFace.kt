@@ -23,8 +23,8 @@ internal object DeleteCustomFace : Service<List<String>, Unit>("Faceroam.OpReq")
 
     override fun parse(ctx: ServiceContext, payload: ByteArray) {
         val resp = payload.pbDecode<FaceRoamResponse>()
-        if (resp.retCode != 0) {
-            throw ServiceInternalException(this, resp.retCode, resp.errMsg)
+        if (resp.retCode != 0L) {
+            throw ServiceInternalException(this, resp.retCode.toInt(), resp.errMsg)
         }
     }
 }

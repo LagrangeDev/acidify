@@ -13,7 +13,7 @@ internal object PersistGroupFile : NoOutputOidbService<PersistGroupFile.Req>(0x6
 
     override fun buildOidb(ctx: ServiceContext, payload: Req): ByteArray =
         Oidb0x6D9Req(
-            persistBody = Oidb0x6D9Req.PersistBody(
+            persistBody = Oidb0x6D9Req.TransFileReqBody(
                 groupUin = payload.groupUin,
                 busiType = 102,
                 fileId = payload.fileId,

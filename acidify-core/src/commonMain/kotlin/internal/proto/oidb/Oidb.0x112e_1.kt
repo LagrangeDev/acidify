@@ -3,6 +3,8 @@ package org.ntqqrev.acidify.internal.proto.oidb
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: tencent.im.oidb.cmd0x112e.oidb_0x112e$ClickButtonRequest
 @Serializable
 internal class ClickInlineKeyboardButtonReq(
     @ProtoNumber(1) val guildId: Long? = null,
@@ -16,6 +18,8 @@ internal class ClickInlineKeyboardButtonReq(
     @ProtoNumber(9) val chatType: Int = 0,
 )
 
+// Verified against Android QQ version 9.5.0.44475, 2026-12-28
+// Upstream PB: tencent.im.oidb.cmd0x112e.oidb_0x112e$ClickButtonReply
 @Serializable
 internal class ClickInlineKeyboardButtonResp(
     @ProtoNumber(1) val status: Int = 0,

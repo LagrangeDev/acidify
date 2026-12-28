@@ -11,7 +11,7 @@ internal class GroupMute(
 ) {
     @Serializable
     internal class Info(
-        @ProtoNumber(1) val timestamp: Int = 0,
+        @ProtoNumber(1) val timestamp: Long = 0L,
         @ProtoNumber(3) val state: State? = null,
     ) {
         @Serializable

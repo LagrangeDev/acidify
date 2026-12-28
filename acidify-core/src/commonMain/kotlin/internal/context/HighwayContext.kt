@@ -3,29 +3,18 @@ package org.ntqqrev.acidify.internal.context
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeout
 import kotlinx.io.Buffer
 import kotlinx.io.readByteArray
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.internal.proto.message.media.*
 import org.ntqqrev.acidify.internal.proto.misc.FavEmojiBdhExtInfo
 import org.ntqqrev.acidify.internal.service.system.FetchHighwayInfo
-import org.ntqqrev.acidify.internal.util.md5
-import org.ntqqrev.acidify.internal.util.pbDecode
-import org.ntqqrev.acidify.internal.util.pbEncode
-import org.ntqqrev.acidify.internal.util.readUInt32BE
-import org.ntqqrev.acidify.internal.util.toIpString
+import org.ntqqrev.acidify.internal.util.*
 import org.ntqqrev.acidify.logging.Logger
 import org.ntqqrev.acidify.model.message.MessageScene
 import org.ntqqrev.acidify.spi.AsyncMediaReader
@@ -372,11 +361,11 @@ internal class HighwayContext(
         imageMd5: ByteArray,
     ) {
         val extra = GroupAvatarExtra(
-            type = 101,
+            protoVer = 101,
             groupUin = groupUin,
-            field3 = GroupAvatarExtraField3(field1 = 1),
-            field5 = 3,
-            field6 = 1,
+            info = NewGroupFaceInfo(subCmd = 1),
+            imgType = 3,
+            isFromPc = 1,
         ).pbEncode()
         upload(3000, imageSource, imageSource.size, imageMd5, extra)
     }
@@ -742,6 +731,7 @@ internal class HighwayContext(
                         }
                         logger.w { "Highway QueryOffset requested reset ($resetCount/$maxResets), restarting from slice 0" }
                     }
+
                     HoleQueryOutcome.HasHoles -> {
                         // Next loop iteration will selectively re-upload only the reopened hole pieces.
                     }
@@ -965,7 +955,7 @@ internal class HighwayContext(
                     if (!e.retryable || attempt >= maxSliceRetries) {
                         logger.e(e) {
                             "Highway slice $pieceIndex (offset=$offset) failed permanently " +
-                                "(attempt=$attempt/$maxSliceRetries, retryable=${e.retryable}): ${e.message}"
+                                    "(attempt=$attempt/$maxSliceRetries, retryable=${e.retryable}): ${e.message}"
                         }
                         throw e
                     }
@@ -973,7 +963,7 @@ internal class HighwayContext(
                     attempt++
                     logger.w {
                         "Highway slice $pieceIndex (offset=$offset) failed on ${hostSlot.host}:${hostSlot.port} " +
-                            "(attempt $attempt/$maxSliceRetries), retrying in ${backoffMs}ms: ${e.message}"
+                                "(attempt $attempt/$maxSliceRetries), retrying in ${backoffMs}ms: ${e.message}"
                     }
                     delay(backoffMs)
                 } finally {
@@ -1020,7 +1010,7 @@ internal class HighwayContext(
                 if (headData.errorCode != 0) {
                     logger.w {
                         "Highway PicUp.QueryOffset returned errorCode=${headData.errorCode} " +
-                            "(attempt=$attemptNum/$maxHoleQueries); treating all-acknowledged upload as complete"
+                                "(attempt=$attemptNum/$maxHoleQueries); treating all-acknowledged upload as complete"
                     }
                     return HoleQueryOutcome.Completed
                 }
@@ -1053,7 +1043,8 @@ internal class HighwayContext(
                         val endPos = hole.end.coerceAtMost(dataSize)
                         if (endPos <= startPos) continue
                         val startPiece = (startPos / blockSize.toLong()).toInt().coerceIn(0, totalPieces - 1)
-                        val endPiece = ((endPos - 1L) / blockSize.toLong()).toInt().coerceIn(startPiece, totalPieces - 1)
+                        val endPiece =
+                            ((endPos - 1L) / blockSize.toLong()).toInt().coerceIn(startPiece, totalPieces - 1)
                         for (p in startPiece..endPiece) {
                             if (donePieces[p]) {
                                 donePieces[p] = false
@@ -1067,7 +1058,7 @@ internal class HighwayContext(
                 }
                 logger.w {
                     "Highway PicUp.QueryOffset ($attemptNum/$maxHoleQueries) found ${holeRsp.dataHole.size} hole(s), " +
-                        "re-uploading $reopened piece(s)"
+                            "re-uploading $reopened piece(s)"
                 }
                 return HoleQueryOutcome.HasHoles
             } catch (e: CancellationException) {

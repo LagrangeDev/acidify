@@ -3,6 +3,7 @@ package org.ntqqrev.acidify.internal.service.system
 import org.ntqqrev.acidify.exception.ServiceInternalException
 import org.ntqqrev.acidify.internal.proto.oidb.FavEmojiDescReq
 import org.ntqqrev.acidify.internal.proto.oidb.FavEmojiDescResp
+import org.ntqqrev.acidify.internal.proto.oidb.FavEmojiPicInfo
 import org.ntqqrev.acidify.internal.service.OidbService
 import org.ntqqrev.acidify.internal.service.ServiceContext
 import org.ntqqrev.acidify.internal.util.pbDecode
@@ -11,12 +12,12 @@ import org.ntqqrev.acidify.model.face.CustomFaceDescUpdate
 
 internal object ModifyCustomFaceDesc : OidbService<List<CustomFaceDescUpdate>, Unit>(0x902e, 1) {
     override fun buildOidb(ctx: ServiceContext, payload: List<CustomFaceDescUpdate>): ByteArray = FavEmojiDescReq(
-        field1 = 1,
-        osVersion = "",
+        srcTerm = 1,
+        clientVersion = "",
         opType = 3,
         modifyList = payload.map { item ->
-            FavEmojiDescReq.ModifyItem(
-                key = FavEmojiDescReq.EmojiKey(
+            FavEmojiDescReq.ModifyReq(
+                key = FavEmojiPicInfo(
                     resId = item.resId,
                     md5 = item.md5.ifEmpty { extractCustomFaceMd5(item.resId) },
                 ),

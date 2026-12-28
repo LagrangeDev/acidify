@@ -37,7 +37,7 @@ internal class InfoSyncContext(
         var c2cMsgCookie: ByteArray? = null
         var lastC2cMsgCookie: ByteArray? = null
         var topInfos: InfoSyncPush.TopInfos? = null
-        var onlineDevices: List<InfoSyncPushParams.OnlineDev> = emptyList()
+        var onlineDevices: List<InfoSyncPushParams.OnlineInfo> = emptyList()
         var groupMsgStorageTime: Long = 0L
     }
 

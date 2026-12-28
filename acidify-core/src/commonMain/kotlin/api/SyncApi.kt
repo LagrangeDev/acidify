@@ -134,7 +134,7 @@ public class SyncApi internal constructor(
                     state = dev.state,
                     lockStatus = dev.lockStatus,
                     deviceName = dev.deviceName,
-                    subInfo = dev.subInfo,
+                    subInfo = dev.subPlatform.ifEmpty { dev.appName },
                 )
             }
             if (onlineDevices.isNotEmpty()) {

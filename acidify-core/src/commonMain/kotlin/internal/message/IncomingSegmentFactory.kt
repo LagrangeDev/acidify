@@ -336,12 +336,10 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
 
         private fun parseNotOnlineImage(
             ctx: MessageParsingContext,
-            bytes: ByteArray,
+            img: NotOnlineImage,
             isFlash: Boolean = false,
         ): IncomingSegment.Image? {
-            val img = runCatching { bytes.pbDecode<NotOnlineImage>() }.getOrNull() ?: return null
-            val reserve = img.pbReserve.takeIf { it.isNotEmpty() }
-                ?.let { runCatching { it.pbDecode<NotOnlineImage.PbReserve>() }.getOrNull() }
+            val reserve = img.pbReserve
             val resIdStr = img.resId.decodeToString()
             val downloadPathStr = img.downloadPath.decodeToString()
             val fileId = resolveDirectUrlOrNtv2Uuid(
@@ -372,12 +370,10 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
 
         private fun parseCustomFace(
             ctx: MessageParsingContext,
-            bytes: ByteArray,
+            face: CustomFace,
             isFlash: Boolean = false,
         ): IncomingSegment.Image? {
-            val face = runCatching { bytes.pbDecode<CustomFace>() }.getOrNull() ?: return null
-            val reserve = face.pbReserve.takeIf { it.isNotEmpty() }
-                ?.let { runCatching { it.pbDecode<CustomFace.PbReserve1>() }.getOrNull() }
+            val reserve = face.pbReserve
             val fileId = resolveDirectUrlOrNtv2Uuid(
                 urls = listOf(face.origUrl, face.bigUrl, face.thumbUrl, face.x400Url),
                 defaultDomain = GroupPicDown.DEFAULT_DOMAIN,
@@ -433,10 +429,8 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
                     val flashExtra = runCatching { common.pbElem.pbDecode<FlashPicExtra>() }.getOrNull()
                         ?: return null
                     val parsed = flashExtra.flashC2cPic
-                        ?.takeIf { it.isNotEmpty() }
                         ?.let { parseNotOnlineImage(ctx, it, isFlash = true) }
                         ?: flashExtra.flashTroopPic
-                            ?.takeIf { it.isNotEmpty() }
                             ?.let { parseCustomFace(ctx, it, isFlash = true) }
                         ?: return null
                     ctx.consume()
@@ -448,16 +442,16 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
             }
 
             if (!ctx.hasNtv2Image) {
-                ctx.tryPeekType { notOnlineImage }?.takeIf { it.isNotEmpty() }?.let { bytes ->
-                    val parsed = parseNotOnlineImage(ctx, bytes)
+                ctx.tryPeekType { notOnlineImage }?.let { img ->
+                    val parsed = parseNotOnlineImage(ctx, img)
                     if (parsed != null) {
                         ctx.consume()
                         return parsed
                     }
                 }
 
-                ctx.tryPeekType { customFace }?.takeIf { it.isNotEmpty() }?.let { bytes ->
-                    val parsed = parseCustomFace(ctx, bytes)
+                ctx.tryPeekType { customFace }?.let { face ->
+                    val parsed = parseCustomFace(ctx, face)
                     if (parsed != null) {
                         ctx.consume()
                         return parsed
@@ -572,7 +566,7 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
                 fileId = multiForwardExt.fileUuid.ifEmpty { info.fileId }
                 fileName = multiForwardExt.fileName.ifEmpty { fallbackName }
                 fileSize = multiForwardExt.fileSize.takeIf { it > 0L } ?: info.fileSize
-                fileHash = multiForwardExt.fileSubId.takeIf { it.isNotEmpty() }
+                fileHash = multiForwardExt.fileIdCrc.takeIf { it.isNotEmpty() }
             } else {
                 fileId = info.fileId
                 fileName = fallbackName

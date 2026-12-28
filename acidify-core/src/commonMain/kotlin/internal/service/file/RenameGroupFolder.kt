@@ -16,7 +16,7 @@ internal object RenameGroupFolder : OidbService<RenameGroupFolder.Req, Unit>(0x6
 
     override fun buildOidb(ctx: ServiceContext, payload: Req): ByteArray =
         Oidb0x6D7Req(
-            renameFolder = Oidb0x6D7Req.RenameFolder(
+            renameFolder = Oidb0x6D7Req.RenameFolderReqBody(
                 groupUin = payload.groupUin,
                 folderId = payload.folderId,
                 newFolderName = payload.newFolderName,

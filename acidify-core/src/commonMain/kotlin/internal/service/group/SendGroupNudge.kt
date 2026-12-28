@@ -16,6 +16,6 @@ internal object SendGroupNudge : NoOutputOidbService<SendGroupNudge.Req>(0xed3, 
             targetUin = payload.targetUin,
             groupUin = payload.groupUin,
             friendUin = 0L,
-            ext = 0,
+            nudgeType = 0,
         ).pbEncode()
 }

@@ -36,7 +36,7 @@ internal object SendDatalineMessage : Service<SendDatalineMessage.Req, SendMessa
     internal fun buildHeader(
         srcDevice: DatalineDeviceType,
         dstDevice: DatalineDeviceType,
-    ): DatalineSendMsgBody.Header = DatalineSendMsgBody.Header(
+    ): DatalineSendMsgBody.MsgHeader = DatalineSendMsgBody.MsgHeader(
         srcAppId = srcDevice.defaultAppId,
         srcInstId = srcDevice.defaultInstId,
         dstAppId = dstDevice.defaultAppId,

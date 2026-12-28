@@ -241,6 +241,7 @@ public class GroupApi internal constructor(
             (messages.firstOrNull { it.contentHead.sequence == sequence } ?: messages.firstOrNull())
                 ?.contentHead
                 ?.random
+                ?.toInt()
                 ?: throw IllegalStateException("Message $sequence not found in group $groupUin; cannot obtain random field")
         }
         client.callService(
@@ -630,7 +631,7 @@ public class GroupApi internal constructor(
         }
         val suspiciousCode = if (raw.joinGroupTransInfo.isNotEmpty()) {
             runCatching {
-                raw.joinGroupTransInfo.pbDecode<ProtoGroupNotification.JoinGroupTransInfo>().suspiciousCode
+                raw.joinGroupTransInfo.pbDecode<ProtoGroupNotification.GroupNotifyTransInfo>().suspiciousCode
             }.getOrDefault(0L)
         } else {
             0L

@@ -17,15 +17,15 @@ internal object SetGroupMsgMask : OidbService<SetGroupMsgMask.Req, Unit>(0xa80, 
 
     override fun buildOidb(ctx: ServiceContext, payload: Req): ByteArray = SetGroupMsgMaskReq(
         groups = listOf(
-            SetGroupMsgMaskReq.Group(
+            SetGroupMsgMaskReq.ReqGroupInfo(
                 groupUin = payload.groupUin,
                 settings = listOf(
-                    SetGroupMsgMaskReq.Group.Setting(
+                    SetGroupMsgMaskReq.ReqGroupInfo.MemberInfo(
                         uid = ctx.uid,
                         msgMask = payload.msgMask.value,
                     ),
                 ),
-                field3 = 1,
+                op = 1,
                 // What the official clients send: 2 on Windows, 3 on macOS, 1 on every other platform.
                 clientType = when (ctx.appInfo.os) {
                     "Windows" -> 2

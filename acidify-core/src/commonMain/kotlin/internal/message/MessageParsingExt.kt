@@ -130,7 +130,7 @@ private suspend fun buildDraftMessage(
                 senderUin = senderUin,
                 senderUid = routingHead.fromUid,
                 clientSequence = contentHead.sequence,
-                random = contentHead.random,
+                random = contentHead.random.toInt(),
                 messageUid = contentHead.msgUid,
                 segments = emptyList(),
             )
@@ -145,7 +145,7 @@ private suspend fun buildDraftMessage(
             senderUin = senderUin,
             senderUid = routingHead.fromUid,
             clientSequence = contentHead.clientSequence,
-            random = contentHead.random,
+            random = contentHead.random.toInt(),
             messageUid = contentHead.msgUid,
             segments = emptyList(),
         )
@@ -311,8 +311,8 @@ private fun extractReactions(elems: List<Elem>): List<Reaction> {
             Reaction(
                 faceId = info.faceId,
                 type = info.type,
-                count = info.count,
-                isAdded = info.isAdded != 0,
+                count = info.count.toInt(),
+                isAdded = info.isAdded,
             )
         }
 }
@@ -385,7 +385,7 @@ internal fun parseOfflineFileSegment(msgContent: ByteArray): IncomingSegment.Fil
             fileId = ext.fileUuid,
             fileName = ext.fileName,
             fileSize = ext.fileSize,
-            fileHash = ext.fileSubId.takeIf { it.isNotEmpty() },
+            fileHash = ext.fileIdCrc.takeIf { it.isNotEmpty() },
         )
     }
     val notOnlineFile = extra.notOnlineFile
