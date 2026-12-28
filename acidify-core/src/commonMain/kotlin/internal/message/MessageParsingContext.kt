@@ -3,6 +3,7 @@ package org.ntqqrev.acidify.internal.message
 import kotlinx.coroutines.CancellationException
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.internal.proto.message.Elem
+import org.ntqqrev.acidify.internal.proto.message.elem.GeneralFlags
 import org.ntqqrev.acidify.model.face.FaceDetail
 import org.ntqqrev.acidify.model.message.MessageScene
 
@@ -49,6 +50,14 @@ internal class MessageParsingContext(
                         common.pbElem.isNotEmpty()
             } == true
         }
+
+    val generalFlags: GeneralFlags? = elems.firstNotNullOfOrNull { it.generalFlags }
+
+    val longTextFlag: Int
+        get() = generalFlags?.longTextFlag ?: 0
+
+    val longTextResId: String
+        get() = generalFlags?.longTextResId.orEmpty()
 
     var currentIndex: Int = 0
 

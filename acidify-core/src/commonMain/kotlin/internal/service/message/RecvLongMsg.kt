@@ -24,16 +24,33 @@ internal object RecvLongMsg :
         "$outerResId$NESTED_RES_ID_SEPARATOR$fileName"
 
     /**
-     * Parses a composite or plain `resId` into `(outerRealResId, targetFileName)`.
-     * A plain `resId` without `:` defaults to [ROOT_FILE_NAME] (`"MultiMsg"`).
+     * Parses a composite or plain `resId` into `(outerRealResId, nestedFileName)`.
+     * A plain `resId` without `:` leaves `nestedFileName` as `null` to resolve the root item.
      */
-    internal fun decodeResId(resId: String): Pair<String, String> {
+    internal fun decodeResId(resId: String): Pair<String, String?> {
         val sepIndex = resId.indexOf(NESTED_RES_ID_SEPARATOR)
         return if (sepIndex > 0 && sepIndex < resId.lastIndex) {
             resId.substring(0, sepIndex) to resId.substring(sepIndex + 1)
         } else {
-            resId to ROOT_FILE_NAME
+            resId to null
         }
+    }
+
+    /**
+     * Selects the target message list from a parsed `PbMultiMsgTransmit` item map:
+     * - Nested composite resIds (`nestedFileName != null`) require an exact key match.
+     * - Root resIds prefer [ROOT_FILE_NAME] (`"MultiMsg"`, standard multi-forward), then
+     *   `outerResId` (single-message LongMsg wrappers), and finally the sole item if only one exists.
+     */
+    internal fun resolveTargetMessages(
+        items: Map<String, List<CommonMessage>>,
+        outerResId: String,
+        nestedFileName: String?,
+    ): List<CommonMessage>? {
+        if (nestedFileName != null) return items[nestedFileName]
+        return items[ROOT_FILE_NAME]
+            ?: items[outerResId]
+            ?: items.values.singleOrNull()
     }
 
     override fun build(ctx: ServiceContext, payload: Req): ByteArray {

@@ -286,9 +286,10 @@ public class MessageApi internal constructor(
     }
 
     public suspend fun fetchForwardedMessages(resId: String): List<ForwardedMessage> {
-        val [outerResId, targetFileName] = RecvLongMsg.decodeResId(resId)
+        val [outerResId, nestedFileName] = RecvLongMsg.decodeResId(resId)
         val items = client.callService(RecvLongMsg, RecvLongMsg.Req(outerResId))
-        val targetMessages = items[targetFileName] ?: return emptyList()
+        val targetMessages = RecvLongMsg.resolveTargetMessages(items, outerResId, nestedFileName)
+            ?: return emptyList()
         return targetMessages.mapNotNull {
             parseForwardedMessage(
                 client = client,

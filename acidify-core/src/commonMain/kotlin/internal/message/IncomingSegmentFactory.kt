@@ -639,7 +639,9 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
 
                 val titles = body.items.flatMap { it.titles }.map { it.text }
                 val summaries = body.items.flatMap { it.summaries }.map { it.text }
-                val rawResId = body.resId.ifEmpty { forward.bytesMsgResid.decodeToString() }
+                val rawResId = body.resId
+                    .ifEmpty { forward.bytesMsgResid.decodeToString().trim() }
+                    .ifEmpty { if (ctx.forwardOuterResId == null) ctx.longTextResId else "" }
                 return IncomingSegment.Forward(
                     resId = resolveForwardResId(ctx, rawResId, body.fileName),
                     title = titles.firstOrNull().orEmpty(),
@@ -662,8 +664,11 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
                 val forwardPayload = lightAppJsonModule.decodeFromString<ForwardJsonPayload>(json)
                 val detail = forwardPayload.meta.detail
                 val extraFileName = extractExtraFileName(forwardPayload)
+                val rawResId = detail.resid
+                    .ifEmpty { elem.bytesMsgResid.decodeToString().trim() }
+                    .ifEmpty { if (ctx.forwardOuterResId == null) ctx.longTextResId else "" }
                 return IncomingSegment.Forward(
-                    resId = resolveForwardResId(ctx, detail.resid, extraFileName, detail.uniseq),
+                    resId = resolveForwardResId(ctx, rawResId, extraFileName, detail.uniseq),
                     title = detail.source,
                     preview = detail.news.map { it.text },
                     summary = detail.summary,

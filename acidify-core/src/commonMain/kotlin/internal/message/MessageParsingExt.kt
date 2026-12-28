@@ -1,5 +1,6 @@
 package org.ntqqrev.acidify.internal.message
 
+import kotlinx.coroutines.CancellationException
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 import org.ntqqrev.acidify.internal.proto.message.Elem
@@ -9,6 +10,7 @@ import org.ntqqrev.acidify.internal.proto.message.extra.InlineKeyboardExtra
 import org.ntqqrev.acidify.internal.proto.message.extra.PrivateFileExtra
 import org.ntqqrev.acidify.internal.proto.message.media.FileInfo
 import org.ntqqrev.acidify.internal.proto.message.media.FileType
+import org.ntqqrev.acidify.internal.service.message.RecvLongMsg
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.model.GroupMemberRole
 import org.ntqqrev.acidify.model.Peer
@@ -55,11 +57,19 @@ internal suspend fun parseIncomingMessage(
                 peerUin = draftMsg.peerUin,
                 peerUid = peerUid,
             )
-            val segments = if (parsedSegments.none { it is IncomingSegment.Record }) {
+            val resolvedSegments = tryExpandLongMsgSegments(
+                client = client,
+                elems = elems,
+                parsedSegments = parsedSegments,
+                scene = draftMsg.scene,
+                peerUin = draftMsg.peerUin,
+                peerUid = peerUid,
+            ) ?: parsedSegments
+            val segments = if (resolvedSegments.none { it is IncomingSegment.Record }) {
                 val legacyRecord = raw.messageBody.richText.ptt?.let { parseLegacyPttSegment(it, draftMsg.scene) }
-                if (legacyRecord != null) parsedSegments + legacyRecord else parsedSegments
+                if (legacyRecord != null) resolvedSegments + legacyRecord else resolvedSegments
             } else {
-                parsedSegments
+                resolvedSegments
             }
             ParsedBody(
                 segments = segments,
@@ -139,6 +149,91 @@ private suspend fun buildDraftMessage(
         )
 
         else -> null
+    }
+}
+
+private const val LONG_MSG_PLACEHOLDER_TITLE = "标题"
+private const val LONG_MSG_PLACEHOLDER_SUMMARY = "点击查看完整消息"
+
+private fun IncomingSegment.Forward.isLongMsgPlaceholder(): Boolean =
+    preview.isEmpty() &&
+        title == LONG_MSG_PLACEHOLDER_TITLE &&
+        summary == LONG_MSG_PLACEHOLDER_SUMMARY
+
+/**
+ * Unwraps server-generated LongMsg placeholders back into the real message segments:
+ * - Classic truncated long text (`GeneralFlags.longTextFlag == 1`), where inline elements only carry a snippet.
+ * - Single-message LongMsg degradation wrappers (`RichMsg`/`com.tencent.multimsg` placeholder cards whose
+ *   `SsoRecvLongMsg` payload is stored under `fileName == resId` with a single inner `CommonMessage`).
+ *
+ * Messages that already carry inline content (e.g. `longTextFlag == 2` alongside inline `CommonElem(48, 20)` images)
+ * and genuine multi-message forward bundles are left untouched without issuing extra RPCs.
+ */
+private suspend fun tryExpandLongMsgSegments(
+    client: AcidifyClient<*>,
+    elems: List<Elem>,
+    parsedSegments: List<IncomingSegment>,
+    scene: MessageScene,
+    peerUin: Long,
+    peerUid: String?,
+): List<IncomingSegment>? {
+    val generalFlags = elems.firstNotNullOfOrNull { it.generalFlags }
+    val longTextFlag = generalFlags?.longTextFlag ?: 0
+    val longTextResId = generalFlags?.longTextResId.orEmpty()
+
+    val soleForward = parsedSegments.singleOrNull() as? IncomingSegment.Forward
+    val hasLongTextRef = longTextFlag != 0 && longTextResId.isNotEmpty()
+    val isClassicLongText = longTextFlag == 1 && longTextResId.isNotEmpty()
+    val isEmptyWithLongMsg = parsedSegments.isEmpty() && hasLongTextRef
+    val isWrappedLongMsgForward = soleForward != null && (hasLongTextRef || soleForward.isLongMsgPlaceholder())
+
+    if (!isClassicLongText && !isEmptyWithLongMsg && !isWrappedLongMsgForward) return null
+
+    val resId = longTextResId.ifEmpty { soleForward?.resId.orEmpty() }
+    if (resId.isEmpty()) return null
+
+    val items = try {
+        client.callService(
+            RecvLongMsg,
+            RecvLongMsg.Req(resId = resId, isGroup = scene == MessageScene.GROUP),
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        return null
+    }
+
+    val innerMessages = if (isWrappedLongMsgForward && !isClassicLongText) {
+        val candidate = items[resId]
+            ?: RecvLongMsg.resolveTargetMessages(items, resId, nestedFileName = null)
+            ?: return null
+        // Genuine multi-forward bundles live under `"MultiMsg"` with multiple nodes; only flatten
+        // single-message LongMsg wrappers (`fileName == resId` or a single inner message).
+        if (resId !in items && candidate.size != 1) return null
+        candidate
+    } else {
+        items[resId]
+            ?: RecvLongMsg.resolveTargetMessages(items, resId, nestedFileName = null)
+            ?: return null
+    }
+
+    val innerElems = innerMessages.flatMap { it.messageBody.richText.elems }
+    if (innerElems.isEmpty()) return null
+
+    val expanded = buildSegments(
+        client = client,
+        elems = innerElems,
+        scene = scene,
+        peerUin = peerUin,
+        peerUid = peerUid,
+    )
+    if (expanded.isEmpty()) return null
+
+    val outerReply = parsedSegments.firstOrNull { it is IncomingSegment.Reply }
+    return if (outerReply != null && expanded.none { it is IncomingSegment.Reply }) {
+        listOf(outerReply) + expanded
+    } else {
+        expanded
     }
 }
 
