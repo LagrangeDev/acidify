@@ -4,6 +4,8 @@ package org.ntqqrev.acidify.event.internal
 
 import io.ktor.http.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.*
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.UnsafeAcidifyApi
@@ -21,10 +23,10 @@ import org.ntqqrev.acidify.model.RawSsoPacket
 import org.ntqqrev.acidify.model.message.IncomingSegment
 
 /**
- * Pure, side-effect-free decoder from raw SSO server pushes to [ProtocolEvent]s.
+ * Decoder from raw SSO server pushes to [ProtocolEvent]s.
  *
- * Strictly performs no network or SSO RPCs; identity resolution uses only the configured
- * [org.ntqqrev.acidify.spi.IdentityResolver] in memory.
+ * Runs off the socket receive loop because long-message expansion or identity resolution
+ * may issue SSO RPCs.
  */
 internal object ProtocolEventDecoder {
     private const val CMD_MSG_PUSH = "trpc.msg.olpush.OlPushService.MsgPush"
@@ -47,9 +49,10 @@ internal object ProtocolEventDecoder {
 
         return try {
             decodeMsgPush(client, push.payload)
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
+            if (e is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
             client.createLogger("ProtocolEventDecoder").w(e) {
                 "Failed to decode MsgPush (seq=${push.sequence})"
             }

@@ -1,6 +1,8 @@
 package org.ntqqrev.acidify.internal.message
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 import org.ntqqrev.acidify.internal.proto.message.Elem
@@ -157,8 +159,8 @@ private const val LONG_MSG_PLACEHOLDER_SUMMARY = "点击查看完整消息"
 
 private fun IncomingSegment.Forward.isLongMsgPlaceholder(): Boolean =
     preview.isEmpty() &&
-        title == LONG_MSG_PLACEHOLDER_TITLE &&
-        summary == LONG_MSG_PLACEHOLDER_SUMMARY
+            title == LONG_MSG_PLACEHOLDER_TITLE &&
+            summary == LONG_MSG_PLACEHOLDER_SUMMARY
 
 /**
  * Unwraps server-generated LongMsg placeholders back into the real message segments:
@@ -197,9 +199,13 @@ private suspend fun tryExpandLongMsgSegments(
             RecvLongMsg,
             RecvLongMsg.Req(resId = resId, isGroup = scene == MessageScene.GROUP),
         )
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        if (e is CancellationException) {
+            currentCoroutineContext().ensureActive()
+        }
+        client.createLogger("MessageParser").w(e) {
+            "Failed to expand LongMsg (resId=$resId)"
+        }
         return null
     }
 

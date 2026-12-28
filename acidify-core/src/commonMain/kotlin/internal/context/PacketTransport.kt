@@ -22,8 +22,11 @@ import org.ntqqrev.acidify.logging.Logger
 import org.ntqqrev.acidify.model.KickInfo
 import org.ntqqrev.acidify.model.RawSsoPacket
 import org.ntqqrev.acidify.model.SsoResponse
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /**
  * Explicit-lifecycle MSF TCP/SSO transport.
@@ -106,7 +109,7 @@ internal class PacketTransport(
             ownedAttempt.checkActive()
             val newSession = ActiveSession(connectedSocket, manager)
             session = newSession
-            val reader = scope.launch(start = CoroutineStart.LAZY) {
+            val reader = scope.launch(ReceiveLoopMarker, start = CoroutineStart.LAZY) {
                 runReceiveLoop(newSession)
             }
             newSession.readerJob = reader
@@ -242,15 +245,26 @@ internal class PacketTransport(
                 ssoSecureInfo = ssoSecureInfo,
             ),
         )
+        var sent = false
+        val start = TimeSource.Monotonic.markNow()
+        val onReaderCoroutine = currentCoroutineContext()[ReceiveLoopMarkerKey] != null
         return try {
             withTimeout(timeoutMillis.milliseconds) {
                 session.request(sequence, packet) {
+                    sent = true
                     logger.v { "[seq=$sequence] -> $command" }
                     onOutgoing(command, sequence, payload)
                 }
             }
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
+            if (e is TimeoutCancellationException) {
+                logger.w {
+                    "SSO request timed out after ${start.elapsedNow()} (limit=${timeoutMillis}ms): " +
+                            "[seq=$sequence] cmd=$command sent=$sent onReader=$onReaderCoroutine " +
+                            "otherPending=${session.pending.size()} disconnected=${session.isDisconnected}"
+                }
+            }
             val fatal = session.isDisconnected || when (e) {
                 is ClosedByteChannelException,
                 is ClosedWriteChannelException,
@@ -301,7 +315,12 @@ internal class PacketTransport(
                     logger.v { "Ignoring duplicate push [seq=${sso.sequence}] <- ${sso.command}" }
                     continue
                 }
+                val pushStart = TimeSource.Monotonic.markNow()
                 onPush(RawSsoPacket.Push(sso.command, sso.sequence, sso.response))
+                val pushCost = pushStart.elapsedNow()
+                if (pushCost > SLOW_PUSH_WARN_THRESHOLD) {
+                    logger.w { "Slow onPush [seq=${sso.sequence}] ${sso.command} took $pushCost" }
+                }
             }
         } catch (e: CancellationException) {
             disconnectReason = e.message ?: "Connection cancelled"
@@ -542,6 +561,16 @@ internal class PacketTransport(
             }
             abandoned.forEach { it.completeExceptionally(cause) }
         }
+
+        suspend fun size(): Int = mutex.withLock { requests.size }
+    }
+
+    private object ReceiveLoopMarkerKey : CoroutineContext.Key<ReceiveLoopMarker>
+
+    private object ReceiveLoopMarker : AbstractCoroutineContextElement(ReceiveLoopMarkerKey)
+
+    private companion object {
+        val SLOW_PUSH_WARN_THRESHOLD = 500.milliseconds
     }
 
     private class RecentPushSequenceCache(private val capacity: Int) {

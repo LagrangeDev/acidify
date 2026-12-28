@@ -3,6 +3,8 @@ package org.ntqqrev.acidify.bot
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -467,9 +469,10 @@ public class Bot<out A : AuthApi>(
                 logger.d {
                     "Preloaded ${friends.size} friends, ${groups.size} groups, and $memberCount group members"
                 }
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Exception) {
+                if (e is CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                }
                 logger.w(e) { "Failed to preload contacts on online" }
             }
         }
@@ -488,9 +491,10 @@ public class Bot<out A : AuthApi>(
         return try {
             val info = client.contacts.fetchUserInfo(uid)
             info.uin.takeIf { it > 0L }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (e is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
             null
         }
     }

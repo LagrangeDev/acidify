@@ -3,9 +3,13 @@ package org.ntqqrev.acidify
 import io.ktor.client.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.serialization.kotlinx.json.*
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import org.ntqqrev.acidify.api.*
 import org.ntqqrev.acidify.event.ProtocolEvent
@@ -83,6 +87,8 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
     public val events: SharedFlow<ProtocolEvent> = eventsMut.asSharedFlow()
 
     internal val pushRouter: PushRouter = PushRouter()
+    private val pushDecodeMutex = Mutex()
+    private val pushDecodeDispatcher = atomic<PushDecodeDispatcher?>(null)
 
     internal val ticket: TicketContext = TicketContext(this)
     internal val highway: HighwayContext = HighwayContext(this)
@@ -161,15 +167,13 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
                     }
                 }
                 if (!handledInternally) {
-                    val decoded = ProtocolEventDecoder.decode(this, push)
-                    for (event in decoded) {
-                        eventsMut.emit(event)
-                    }
+                    enqueuePushForDecode(push)
                 }
             }
         },
         onDisconnect = { reason, cause, kickInfo, reconnectable ->
             connectionStateMut.value = ConnectionState.Disconnected
+            stopPushDecoder()
             clearSessionContexts()
             eventsMut.emit(ProtocolEvent.Disconnected(reason, cause, kickInfo, reconnectable))
         },
@@ -203,6 +207,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
         infoSync.registerWith(pushRouter)
         if (transport.isConnected) return
         connectionStateMut.value = ConnectionState.Connecting
+        ensurePushDecoderStarted()
         try {
             transport.connect()
             if (transport.isConnected && connectionStateMut.value == ConnectionState.Connecting) {
@@ -210,6 +215,9 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
             }
         } catch (e: Throwable) {
             if (!transport.isConnected) {
+                withContext(NonCancellable) {
+                    stopPushDecoder()
+                }
                 connectionStateMut.value = ConnectionState.Disconnected
             }
             throw e
@@ -219,6 +227,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
     public suspend fun disconnect(reason: String = "Disconnected by client") {
         connectionStateMut.value = ConnectionState.Closing
         transport.disconnect(reason)
+        stopPushDecoder()
         connectionStateMut.value = ConnectionState.Disconnected
     }
 
@@ -298,6 +307,59 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
             connectionStateMut.value = ConnectionState.Disconnected
         }
     }
+
+    @OptIn(UnsafeAcidifyApi::class)
+    private suspend fun ensurePushDecoderStarted() {
+        if (pushDecodeDispatcher.value?.job?.isActive == true) return
+        pushDecodeMutex.withLock {
+            if (pushDecodeDispatcher.value?.job?.isActive == true) return
+            val channel = Channel<RawSsoPacket.Push>(Channel.UNLIMITED)
+            val job = scope.launch {
+                for (push in channel) {
+                    try {
+                        val decoded = ProtocolEventDecoder.decode(this@AcidifyClient, push)
+                        for (event in decoded) {
+                            eventsMut.emit(event)
+                        }
+                    } catch (e: Exception) {
+                        if (e is CancellationException) {
+                            currentCoroutineContext().ensureActive()
+                        }
+                        logger.w(e) { "Failed to process push [seq=${push.sequence}] ${push.command}" }
+                    }
+                }
+            }
+            pushDecodeDispatcher.value = PushDecodeDispatcher(channel, job)
+        }
+    }
+
+    @OptIn(UnsafeAcidifyApi::class)
+    private fun enqueuePushForDecode(push: RawSsoPacket.Push) {
+        val dispatcher = pushDecodeDispatcher.value
+        if (dispatcher == null || dispatcher.channel.trySend(push).isFailure) {
+            logger.w { "Dropped push [seq=${push.sequence}] ${push.command}: push decoder not active" }
+        }
+    }
+
+    @OptIn(UnsafeAcidifyApi::class)
+    private suspend fun stopPushDecoder() {
+        val callerJob = currentCoroutineContext()[Job]
+        val dispatcher = pushDecodeMutex.withLock {
+            pushDecodeDispatcher.getAndSet(null)
+        } ?: return
+        val _ = dispatcher.channel.close()
+        if (dispatcher.job === callerJob) {
+            dispatcher.job.cancel()
+        } else {
+            dispatcher.job.cancelAndJoin()
+        }
+    }
+
+    @OptIn(UnsafeAcidifyApi::class)
+    private class PushDecodeDispatcher(
+        val channel: Channel<RawSsoPacket.Push>,
+        val job: Job,
+    )
 
     private suspend fun clearSessionContexts() {
         infoSync.cancelAll()

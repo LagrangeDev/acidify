@@ -2,6 +2,8 @@ package org.ntqqrev.acidify.bot
 
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.spi.IdentityResolver
 import org.ntqqrev.acidify.spi.InMemoryIdentityResolver
@@ -68,9 +70,10 @@ public class AutoFetchIdentityResolver(
                 delegate.recordAll(friends.map { it.uin to it.uid })
             }
             delegate.resolveUid(uin, groupHint)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (e is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
             null
         }
     }
@@ -93,9 +96,10 @@ public class AutoFetchIdentityResolver(
             } else {
                 null
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (e is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
             null
         }
     }

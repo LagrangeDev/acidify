@@ -28,9 +28,10 @@ internal class EventEnricher(
             bot.client.events.collect { event ->
                 try {
                     handleProtocolEvent(event, enrichmentScope)
-                } catch (e: CancellationException) {
-                    throw e
                 } catch (e: Exception) {
+                    if (e is CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                    }
                     logger.e(e) { "Failed to enrich protocol event $event" }
                 }
             }
@@ -218,9 +219,10 @@ internal class EventEnricher(
                 val _ = enrichmentScope.launch {
                     try {
                         enrichFriendCategoriesChanged()
-                    } catch (e: CancellationException) {
-                        throw e
                     } catch (e: Exception) {
+                        if (e is CancellationException) {
+                            currentCoroutineContext().ensureActive()
+                        }
                         logger.w(e) { "Failed to enrich FriendCategoriesChanged" }
                     }
                 }
@@ -447,9 +449,10 @@ internal class EventEnricher(
                 val _ = enrichmentScope.launch {
                     try {
                         enrichGroupMsgMaskChanged(event)
-                    } catch (e: CancellationException) {
-                        throw e
                     } catch (e: Exception) {
+                        if (e is CancellationException) {
+                            currentCoroutineContext().ensureActive()
+                        }
                         logger.w(e) { "Failed to enrich GroupMsgMaskChanged for group ${event.groupUin}" }
                     }
                 }
@@ -473,9 +476,10 @@ internal class EventEnricher(
                 val _ = enrichmentScope.launch {
                     try {
                         enrichGroupJoinRequest(event)
-                    } catch (e: CancellationException) {
-                        throw e
                     } catch (e: Exception) {
+                        if (e is CancellationException) {
+                            currentCoroutineContext().ensureActive()
+                        }
                         logger.w(e) { "Failed to enrich GroupJoinRequestPush for group ${event.groupUin}" }
                     }
                 }
@@ -485,9 +489,10 @@ internal class EventEnricher(
                 val _ = enrichmentScope.launch {
                     try {
                         enrichGroupInvitedJoinRequest(event)
-                    } catch (e: CancellationException) {
-                        throw e
                     } catch (e: Exception) {
+                        if (e is CancellationException) {
+                            currentCoroutineContext().ensureActive()
+                        }
                         logger.w(e) { "Failed to enrich GroupInvitedJoinRequestPush for group ${event.groupUin}" }
                     }
                 }
@@ -511,9 +516,10 @@ internal class EventEnricher(
         bot.invalidateFriends()
         val categories = try {
             bot.client.contacts.fetchFriendCategories()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (e is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
             null
         }
         bot.emitEvent(
@@ -526,9 +532,10 @@ internal class EventEnricher(
     private suspend fun enrichGroupMsgMaskChanged(event: ProtocolEvent.GroupMsgMaskChanged) {
         val resolvedMask = event.msgMask ?: try {
             bot.getGroup(event.groupUin, forceUpdate = true)?.msgMask
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (e is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
             null
         }
         if (resolvedMask != null) {
@@ -591,17 +598,19 @@ internal class EventEnricher(
     private suspend fun fetchRecentNotifications(): List<GroupNotification> {
         val normal = try {
             bot.client.groups.fetchNotifications(isFiltered = false, count = 30).first
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
+            if (e is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
             logger.w(e) { "Failed to fetch normal group notifications" }
             emptyList()
         }
         val filtered = try {
             bot.client.groups.fetchNotifications(isFiltered = true, count = 10).first
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
+            if (e is CancellationException) {
+                currentCoroutineContext().ensureActive()
+            }
             logger.w(e) { "Failed to fetch filtered group notifications" }
             emptyList()
         }
