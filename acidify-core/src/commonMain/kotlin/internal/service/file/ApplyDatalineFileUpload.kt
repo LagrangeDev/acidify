@@ -70,7 +70,7 @@ internal object ApplyDatalineFileUpload {
             return Resp(
                 fileUuid = fileUuid,
                 uploadKey = body.uploadKey,
-                fileExist = body.boolFileExist,
+                fileExist = body.boolFileExist != 0L,
                 uploadedSize = body.uploadedSize,
                 packSize = body.packSize,
                 uploadMethod = body.uploadMethod,
@@ -110,7 +110,7 @@ internal object ApplyDatalineFileUpload {
             return Resp(
                 fileUuid = fileUuid,
                 uploadKey = body.uploadKey,
-                fileExist = body.boolFileExist,
+                fileExist = body.boolFileExist != 0L,
                 uploadedSize = body.uploadedSize,
                 packSize = body.packSize,
                 uploadMethod = 0,

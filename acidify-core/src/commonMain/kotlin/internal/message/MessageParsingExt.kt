@@ -312,7 +312,7 @@ private fun extractReactions(elems: List<Elem>): List<Reaction> {
                 faceId = info.faceId,
                 type = info.type,
                 count = info.count.toInt(),
-                isAdded = info.isAdded,
+                isAdded = info.isAdded != 0,
             )
         }
 }

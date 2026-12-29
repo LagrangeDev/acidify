@@ -134,7 +134,9 @@ internal class FeedBase(
     @ProtoNumber(5) val curLikeKey: String = "",
     @ProtoNumber(7) val clientKey: String = "",
     @ProtoNumber(9) val ugcKey: String = "",
-    @ProtoNumber(15) val unionId: FeedUnionId? = null,
+    // Kept as raw ByteArray because this opaque server UnionID token is echoed back verbatim in FeedDetailReq/CommentReq/RepliesReq;
+    // decoding into FeedUnionId and re-encoding would strip unknown fields. Decode on demand via FeedBase.decodeUnionId().
+    @ProtoNumber(15) val rawUnionId: ByteArray = byteArrayOf(),
 )
 
 // Verified against Android QQ version 9.5.0.44475, 2026-12-28
@@ -271,8 +273,9 @@ internal class Image(
     @ProtoNumber(1) val name: String = "",
     @ProtoNumber(4) val urls: List<SpecUrl> = emptyList(),
     @ProtoNumber(5) val defaultUrl: PicUrl? = null,
-    @ProtoNumber(6) val isGif: Boolean = false,
-    @ProtoNumber(8) val hasRaw: Boolean = false,
+    // Stored as Long instead of Boolean because kotlinx.serialization.protobuf rejects varints other than 0/1, while QZone may send non-0/1 values.
+    @ProtoNumber(6) val isGif: Long = 0,
+    @ProtoNumber(8) val hasRaw: Long = 0,
 )
 
 // Verified against Android QQ version 9.5.0.44475, 2026-12-28

@@ -25,7 +25,7 @@ internal fun QunLbs.toModel(): GroupAlbumLbs = GroupAlbumLbs(
 internal fun QunLike.toModel(): GroupAlbumMedia.LikeInfo = GroupAlbumMedia.LikeInfo(
     key = key,
     count = count,
-    liked = liked,
+    liked = liked != 0L,
 )
 
 internal fun QunSpecUrl.toModel(): GroupAlbumMedia.PicUrl? {
@@ -55,8 +55,8 @@ internal fun QunImage.toModel(): GroupAlbumMedia.Image = GroupAlbumMedia.Image(
     lloc = lloc,
     urls = photoUrl.mapNotNull { it.toModel() },
     defaultUrl = defaultUrl?.toDefaultModel(),
-    isGif = isGif,
-    hasRaw = hasRaw,
+    isGif = isGif != 0L,
+    hasRaw = hasRaw != 0L,
 )
 
 internal fun QunVideo.toModel(): GroupAlbumMedia.Video = GroupAlbumMedia.Video(

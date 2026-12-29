@@ -177,9 +177,11 @@ internal class QunImage(
     @ProtoNumber(3) val lloc: String = "",
     @ProtoNumber(4) val photoUrl: List<QunSpecUrl> = emptyList(),
     @ProtoNumber(5) val defaultUrl: PicUrl? = null,
-    @ProtoNumber(6) val isGif: Boolean = false,
+    // Stored as Long instead of Boolean because kotlinx.serialization.protobuf rejects varints other than 0/1, while QZone may send non-0/1 values.
+    @ProtoNumber(6) val isGif: Long = 0,
     @ProtoNumber(7) val type: Int = 0,
-    @ProtoNumber(8) val hasRaw: Boolean = false,
+    // Stored as Long instead of Boolean for the same kotlinx.serialization.protobuf strict-boolean reason.
+    @ProtoNumber(8) val hasRaw: Long = 0,
 )
 
 // Verified against Android QQ version 9.5.0.44475, 2026-12-28
@@ -194,7 +196,8 @@ internal class QunVideo(
     @ProtoNumber(6) val videoTime: Long = 0,
     @ProtoNumber(7) val videoUrl: List<QunSpecUrl> = emptyList(),
     @ProtoNumber(8) val size: Long = 0L,
-    @ProtoNumber(9) val hasRaw: Boolean = false,
+    // Stored as Long instead of Boolean because kotlinx.serialization.protobuf rejects varints other than 0/1.
+    @ProtoNumber(9) val hasRaw: Long = 0,
 )
 
 // Verified against Android QQ version 9.5.0.44475, 2026-12-28
@@ -222,7 +225,8 @@ internal class QunUser(
 internal class QunLike(
     @ProtoNumber(1) val key: String = "",
     @ProtoNumber(2) val count: Int = 0,
-    @ProtoNumber(3) val liked: Boolean = false,
+    // Stored as Long instead of Boolean because kotlinx.serialization.protobuf rejects varints other than 0/1, while QZone may send non-0/1 values.
+    @ProtoNumber(3) val liked: Long = 0,
 )
 
 // Verified against Android QQ version 9.5.0.44475, 2026-12-28

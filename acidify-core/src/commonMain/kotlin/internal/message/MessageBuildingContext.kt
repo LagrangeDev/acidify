@@ -563,12 +563,10 @@ internal class MessageBuildingContext(
                 when (scene) {
                     MessageScene.FRIEND -> uploadResp.compatQMsg
                         .takeIf { it.isNotEmpty() }
-                        ?.pbDecode<NotOnlineImage>()
                         ?.let { this += Elem(notOnlineImage = it) }
 
                     MessageScene.GROUP -> uploadResp.compatQMsg
                         .takeIf { it.isNotEmpty() }
-                        ?.pbDecode<CustomFace>()
                         ?.let { this += Elem(customFace = it) }
 
                     MessageScene.TEMP -> {}

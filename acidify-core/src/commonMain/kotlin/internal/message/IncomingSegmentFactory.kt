@@ -442,16 +442,16 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
             }
 
             if (!ctx.hasNtv2Image) {
-                ctx.tryPeekType { notOnlineImage }?.let { img ->
-                    val parsed = parseNotOnlineImage(ctx, img)
+                ctx.tryPeekType { notOnlineImage }?.takeIf { it.isNotEmpty() }?.let { bytes ->
+                    val parsed = parseNotOnlineImage(ctx, bytes.pbDecode())
                     if (parsed != null) {
                         ctx.consume()
                         return parsed
                     }
                 }
 
-                ctx.tryPeekType { customFace }?.let { face ->
-                    val parsed = parseCustomFace(ctx, face)
+                ctx.tryPeekType { customFace }?.takeIf { it.isNotEmpty() }?.let { bytes ->
+                    val parsed = parseCustomFace(ctx, bytes.pbDecode())
                     if (parsed != null) {
                         ctx.consume()
                         return parsed

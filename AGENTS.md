@@ -23,6 +23,10 @@
 - **时间戳类字段统一使用 `Long`**：凡表示 Unix 时间戳（秒级或毫秒级）的 Protobuf 字段，即使上游 PB 定义为 `uint32`，在 Kotlin
   中也统一使用 `Long`（默认 `0L`），避免无符号 32 位时间戳溢出或 2038 年问题（`fixed32` 固定 32 位编码字段除外，因
   `@ProtoType(ProtoIntegerType.FIXED)` 在 `Long` 上会变为 `fixed64`）。
+- **解码侧谨慎使用 `Boolean`**：`kotlinx.serialization.protobuf` 反序列化 `Boolean` 时仅接受 `0`/`1`，遇到其他整数会直接抛
+  `SerializationException`；而 QQ/QZone 服务端（或上游 `uint32`/`bool` 兼容字段）可能下发非 `0`/`1` 的 varint。对响应/推送中存在此风险的布尔语义字段，统一使用 `Int`/`Long` 并在业务层以 `!= 0` 判真，同时加单行注释说明原因。
+- **原样回传的不透明字段保留 `ByteArray`**：需要原样回传服务端的不透明嵌套 PB（如 `Elem.notOnlineImage`/`Elem.customFace` 承载的 `compatQMsg`、`FeedBase.rawUnionId`），保持字段类型为 `ByteArray`（仅在读取时按需 `pbDecode<...>()`），避免解码再重编码丢失未知字段，并加单行注释说明原因；仅用于解析的嵌套结构直接声明为对应 PB 类型即可。
+- **多模式共用回包跳过冲突字段**：若同一命令在不同模式下（如 `0xfe1_2` 的 UIN/UID 模式）同一 tag 的 wire type 不同，共用响应类应显式省略冲突且业务无需读取的字段并加单行注释说明，切勿机械照搬单一模式的上游 PB。
 - **对标标注**：与 Android QQ PB dump 核对过的 Protobuf `class`，在类定义开头注明对标版本与上游 PB 全名：
   ```kotlin
   // Verified against Android QQ version <version>, <YYYY-MM-DD>

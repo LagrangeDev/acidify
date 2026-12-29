@@ -31,7 +31,8 @@ internal class GroupReactionExtra(
             @ProtoNumber(1) val faceId: String = "",
             @ProtoNumber(2) val type: Int = 0,
             @ProtoNumber(3) val count: Long = 0L,
-            @ProtoNumber(4) val isAdded: Boolean = false,
+            // Stored as Int instead of Boolean because kotlinx.serialization.protobuf rejects varints other than 0/1.
+            @ProtoNumber(4) val isAdded: Int = 0,
         )
     }
 }

@@ -38,14 +38,14 @@ internal class ReqData(
 @Serializable
 internal class FetchUserInfoResp(
     @ProtoNumber(1) val body: List<UserData> = emptyList(),
-    @ProtoNumber(2) val unfinishedUins: List<Long> = emptyList(),
+    // Field 2 is intentionally omitted: UIN mode returns repeated uint64 (unfinishedUins), while UID mode returns repeated string.
     @ProtoNumber(4) val fieldIdErrMsg: Map<Int, ByteArray> = emptyMap(),
 ) {
     // Verified against Android QQ version 9.5.0.44475, 2026-12-28
     // Upstream PB: com.tencent.mobileqq.profilecard.pb.oidb_0xfe1$UserData
     @Serializable
     internal class UserData(
-        @ProtoNumber(1) val fuin: Long = 0L,
+        // Field 1 is intentionally omitted: UIN mode returns uint64 (fuin), while UID mode (0xfe1_2) returns string (uid).
         @ProtoNumber(2) val properties: UserDataInfo = UserDataInfo(),
         @ProtoNumber(3) val uin: Long = 0L,
         @ProtoNumber(5) val userState: Long = 0L,

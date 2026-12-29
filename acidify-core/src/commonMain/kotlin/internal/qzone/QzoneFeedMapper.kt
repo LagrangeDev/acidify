@@ -1,11 +1,12 @@
 package org.ntqqrev.acidify.internal.qzone
 
 import org.ntqqrev.acidify.internal.proto.qzone.*
+import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.pbEncode
 import org.ntqqrev.acidify.model.qzone.*
 
 internal fun FeedBase.decodeUnionId(): FeedUnionId =
-    unionId ?: FeedUnionId()
+    if (rawUnionId.isNotEmpty()) rawUnionId.pbDecode() else FeedUnionId()
 
 internal fun Feed.isAdvertisement(): Boolean = base.decodeUnionId().advId != null
 
@@ -82,7 +83,7 @@ internal fun Feed.toModel(): QzoneFeed {
         feedId = resolvedFeedId,
         ugcId = unionId.ugcId,
         ufKey = unionId.ufKey,
-        rawUnionId = base.unionId?.pbEncode()?.takeIf { it.isNotEmpty() }?.toHexString(),
+        rawUnionId = base.rawUnionId.takeIf { it.isNotEmpty() }?.toHexString(),
         cellFeedTransfer = cellFeedTransfer?.takeIf { it.isNotEmpty() }?.toHexString(),
     )
     return QzoneFeed(

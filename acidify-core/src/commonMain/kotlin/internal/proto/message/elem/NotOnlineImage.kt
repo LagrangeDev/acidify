@@ -26,7 +26,8 @@ internal class NotOnlineImage(
     @ProtoNumber(17) val result: Int = 0,
     @ProtoNumber(18) val index: Int = 0,
     @ProtoNumber(19) val opFaceBuf: ByteArray = byteArrayOf(),
-    @ProtoNumber(20) val oldPicMd5: Boolean = false,
+    // Stored as Int instead of Boolean because kotlinx.serialization.protobuf rejects varints other than 0/1.
+    @ProtoNumber(20) val oldPicMd5: Int = 0,
     @ProtoNumber(21) val thumbWidth: Int = 0,
     @ProtoNumber(22) val thumbHeight: Int = 0,
     @ProtoNumber(23) val fileId: Long = 0L,

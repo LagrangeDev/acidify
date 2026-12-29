@@ -80,7 +80,8 @@ internal class Cmd0x346Resp(
         @ProtoNumber(80) val uploadPort: Int = 0,
         @ProtoNumber(90) val uuid: ByteArray = byteArrayOf(),
         @ProtoNumber(100) val uploadKey: ByteArray = byteArrayOf(),
-        @ProtoNumber(110) val boolFileExist: Boolean = false,
+        // Stored as Long instead of Boolean because kotlinx.serialization.protobuf rejects varints other than 0/1.
+        @ProtoNumber(110) val boolFileExist: Long = 0L,
         @ProtoNumber(120) val packSize: Int = 0,
         @ProtoNumber(130) val uploadIpList: List<String> = emptyList(),
         @ProtoNumber(140) val uploadMethod: Int = 0,
@@ -105,7 +106,8 @@ internal class Cmd0x346Resp(
         @ProtoNumber(80) val uploadPort: Int = 0,
         @ProtoNumber(90) val uuid: ByteArray = byteArrayOf(),
         @ProtoNumber(100) val uploadKey: ByteArray = byteArrayOf(),
-        @ProtoNumber(110) val boolFileExist: Boolean = false,
+        // Stored as Long instead of Boolean because kotlinx.serialization.protobuf rejects varints other than 0/1.
+        @ProtoNumber(110) val boolFileExist: Long = 0L,
         @ProtoNumber(120) val packSize: Int = 0,
         @ProtoNumber(130) val uploadIpList: List<String> = emptyList(),
         @ProtoNumber(140) val httpsPort: Int = 0,
