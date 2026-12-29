@@ -10,15 +10,14 @@ import org.ntqqrev.acidify.internal.service.ServiceContext
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.pbEncode
 import org.ntqqrev.acidify.model.qzone.QzoneComment
-import org.ntqqrev.acidify.model.qzone.QzoneCommentRef
-import org.ntqqrev.acidify.model.qzone.QzoneFeedRef
+import org.ntqqrev.acidify.model.qzone.QzoneFeed
 
 internal object FetchQzoneReplies : QzoneQWebService<FetchQzoneReplies.Req, FetchQzoneReplies.Resp>(
     "QzoneV4Service.trpc.qzone.feeds_reader.FeedsReader.GetReplies",
 ) {
     class Req(
-        val feed: QzoneFeedRef,
-        val comment: QzoneCommentRef,
+        val feed: QzoneFeed.Ref,
+        val comment: QzoneComment.Ref,
         val attachInfo: String?,
         val commentAttachInfo: String?,
     )

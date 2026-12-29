@@ -9,13 +9,12 @@ import org.ntqqrev.acidify.internal.service.ServiceContext
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.pbEncode
 import org.ntqqrev.acidify.model.qzone.QzoneFeed
-import org.ntqqrev.acidify.model.qzone.QzoneFeedRef
 
 internal object FetchQzoneFeedDetail : QzoneQWebService<FetchQzoneFeedDetail.Req, FetchQzoneFeedDetail.Resp>(
     "QzoneV4Service.trpc.qzone.feeds_reader.FeedsReader.GetFeedDetail",
 ) {
     class Req(
-        val feed: QzoneFeedRef?,
+        val feed: QzoneFeed.Ref?,
         val clientKey: String?,
         val shareKey: String?,
         val entryUrlSchema: String?,

@@ -130,7 +130,7 @@ public class CollectionApi internal constructor(
         val rsp = rspBody.getCustomGroup ?: GetCustomGroupRsp()
         return CollectionCustomGroupList(
             groups = rsp.groups.map {
-                CollectionCustomGroup(
+                CollectionCustomGroupList.Group(
                     groupId = it.groupId,
                     name = it.name,
                     createTime = it.createTime,
@@ -163,7 +163,7 @@ public class CollectionApi internal constructor(
         )
         val rsp = rspBody.getCollectionGroupList ?: GetCollectionGroupListRsp()
         val items = rsp.items.map {
-            CollectionGroupMapping(
+            CollectionGroupMappingPage.Mapping(
                 cid = it.cid,
                 groupId = it.groupId,
                 modifyTime = it.modifyTime,
@@ -1008,7 +1008,7 @@ public class CollectionApi internal constructor(
 
 private fun CollectionInfoPb.toModel(): CollectionItem = CollectionItem(
     cid = cid,
-    type = CollectionType.fromRawValue(type),
+    type = CollectionItem.Type.fromRawValue(type),
     rawType = type,
     status = status,
     author = author.toModel(),
@@ -1065,13 +1065,13 @@ private fun CollectionFileInfoPb.toModel(): CollectionFileInfo = CollectionFileI
 
 private fun CollectionSummaryPb.toModel(): CollectionSummary = CollectionSummary(
     text = textSummary?.let {
-        CollectionTextSummary(
+        CollectionSummary.Text(
             brief = it.brief,
             hasEmoji = it.hasEmoji,
         )
     },
     link = linkSummary?.let {
-        CollectionLinkSummary(
+        CollectionSummary.Link(
             url = it.url,
             title = it.title,
             publisher = it.publisher,
@@ -1082,20 +1082,20 @@ private fun CollectionSummaryPb.toModel(): CollectionSummary = CollectionSummary
         )
     },
     gallery = gallerySummary?.let {
-        CollectionGallerySummary(
+        CollectionSummary.Gallery(
             picList = it.picList.map { pic -> pic.toModel() },
             notes = it.notes,
         )
     },
     audio = audioSummary?.let {
-        CollectionAudioSummary(
+        CollectionSummary.Audio(
             duration = it.duration,
             stt = it.stt,
             note = it.note,
         )
     },
     video = videoSummary?.let {
-        CollectionVideoSummary(
+        CollectionSummary.Video(
             title = it.title,
             duration = it.duration,
             format = it.format,
@@ -1107,13 +1107,13 @@ private fun CollectionSummaryPb.toModel(): CollectionSummary = CollectionSummary
         )
     },
     file = fileSummary?.let {
-        CollectionFileSummary(
+        CollectionSummary.File(
             fileInfo = it.fileInfo?.toModel(),
             srcFileInfo = it.srcFileInfo?.toModel(),
         )
     },
     location = locationSummary?.let {
-        CollectionLocationSummary(
+        CollectionSummary.Location(
             name = it.name,
             latitude = it.latitude,
             longitude = it.longitude,
@@ -1123,7 +1123,7 @@ private fun CollectionSummaryPb.toModel(): CollectionSummary = CollectionSummary
         )
     },
     richMedia = richMediaSummary?.let {
-        CollectionRichMediaSummary(
+        CollectionSummary.RichMedia(
             title = it.title,
             subTitle = it.subTitle,
             brief = it.brief,
@@ -1138,26 +1138,26 @@ private fun CollectionSummaryPb.toModel(): CollectionSummary = CollectionSummary
 
 private fun CollectionContentPb.toModel(): CollectionContent = CollectionContent(
     text = textContent?.let {
-        CollectionTextContent(
+        CollectionContent.Text(
             data = it.data,
             hasEmoji = it.hasEmoji,
         )
     },
     audio = audioContent?.let {
-        CollectionAudioContent(data = it.data)
+        CollectionContent.Audio(data = it.data)
     },
     richMedia = richMediaContent?.let { content ->
-        CollectionRichMediaContent(
+        CollectionContent.RichMedia(
             sections = content.richMedia?.sections?.map { section ->
-                CollectionRichMediaSection(
+                CollectionContent.RichMedia.Section(
                     items = section.items.map { item ->
-                        CollectionRichMediaItem(
+                        CollectionContent.RichMedia.Item(
                             type = item.type,
                             paragraph = item.paragraph?.let { p ->
-                                CollectionParagraph(
+                                CollectionContent.RichMedia.Paragraph(
                                     text = p.text,
                                     style = p.style?.let { s ->
-                                        CollectionRichMediaStyle(
+                                        CollectionContent.RichMedia.Style(
                                             style1 = s.color,
                                             style2 = s.fontFamily,
                                             style3 = s.fontWeight,
@@ -1167,7 +1167,7 @@ private fun CollectionContentPb.toModel(): CollectionContent = CollectionContent
                                 )
                             },
                             anchor = item.anchor?.let { a ->
-                                CollectionAnchor(
+                                CollectionContent.RichMedia.Anchor(
                                     text = a.desc,
                                     url = a.url,
                                 )

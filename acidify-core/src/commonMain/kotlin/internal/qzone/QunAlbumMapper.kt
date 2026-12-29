@@ -4,7 +4,7 @@ import org.ntqqrev.acidify.internal.proto.qzone.*
 import org.ntqqrev.acidify.model.album.*
 
 internal fun QunRight.toModel(): GroupAlbumRights = GroupAlbumRights(
-    rights = rights.map { GroupAlbumRight.fromRawValue(it) },
+    rights = rights.map { GroupAlbumRights.Right.fromRawValue(it) },
     normalUpload = normalUpload != 0L,
 )
 
@@ -22,34 +22,34 @@ internal fun QunLbs.toModel(): GroupAlbumLbs = GroupAlbumLbs(
     longitude = gps?.lon ?: 0L,
 )
 
-internal fun QunLike.toModel(): GroupAlbumLikeInfo = GroupAlbumLikeInfo(
+internal fun QunLike.toModel(): GroupAlbumMedia.LikeInfo = GroupAlbumMedia.LikeInfo(
     key = key,
     count = count,
     liked = liked,
 )
 
-internal fun QunSpecUrl.toModel(): GroupAlbumPicUrl? {
+internal fun QunSpecUrl.toModel(): GroupAlbumMedia.PicUrl? {
     val pic = url ?: return null
     if (pic.url.isBlank()) return null
-    return GroupAlbumPicUrl(
-        spec = GroupAlbumPhotoSpec.fromRawValue(spec),
+    return GroupAlbumMedia.PicUrl(
+        spec = GroupAlbumMedia.PhotoSpec.fromRawValue(spec),
         url = pic.url,
         width = pic.width,
         height = pic.height,
     )
 }
 
-internal fun PicUrl.toDefaultModel(): GroupAlbumPicUrl? {
+internal fun PicUrl.toDefaultModel(): GroupAlbumMedia.PicUrl? {
     if (url.isBlank()) return null
-    return GroupAlbumPicUrl(
-        spec = GroupAlbumPhotoSpec.CURRENT,
+    return GroupAlbumMedia.PicUrl(
+        spec = GroupAlbumMedia.PhotoSpec.CURRENT,
         url = url,
         width = width,
         height = height,
     )
 }
 
-internal fun QunImage.toModel(): GroupAlbumImage = GroupAlbumImage(
+internal fun QunImage.toModel(): GroupAlbumMedia.Image = GroupAlbumMedia.Image(
     name = name,
     sloc = sloc,
     lloc = lloc,
@@ -59,7 +59,7 @@ internal fun QunImage.toModel(): GroupAlbumImage = GroupAlbumImage(
     hasRaw = hasRaw,
 )
 
-internal fun QunVideo.toModel(): GroupAlbumVideo = GroupAlbumVideo(
+internal fun QunVideo.toModel(): GroupAlbumMedia.Video = GroupAlbumMedia.Video(
     id = id,
     url = url,
     cover = cover?.toModel(),
@@ -70,7 +70,7 @@ internal fun QunVideo.toModel(): GroupAlbumVideo = GroupAlbumVideo(
 )
 
 internal fun QunMedia.toModel(): GroupAlbumMedia = GroupAlbumMedia(
-    type = GroupAlbumMediaType.fromRawValue(type),
+    type = GroupAlbumMedia.Type.fromRawValue(type),
     image = image?.toModel(),
     video = video?.toModel(),
     desc = desc,
@@ -104,7 +104,7 @@ internal fun QunAlbumInfo.toModel(): GroupAlbum = GroupAlbum(
     sortType = sortType,
 )
 
-internal fun QunBatchInfo.toModel(): GroupAlbumBatch = GroupAlbumBatch(
+internal fun QunBatchInfo.toModel(): GroupAlbumMediaPage.Batch = GroupAlbumMediaPage.Batch(
     batchId = batchId,
     desc = desc,
     showTime = showTime,
@@ -117,7 +117,7 @@ internal fun QunBatchInfo.toModel(): GroupAlbumBatch = GroupAlbumBatch(
     dayTime = dayTime,
 )
 
-internal fun QunAlbumSummaryProto.toModel(): GroupAlbumSummary = GroupAlbumSummary(
+internal fun QunAlbumSummaryProto.toModel(): AllGroupAlbumPage.Summary = AllGroupAlbumPage.Summary(
     groupUin = qunId.toLongOrNull() ?: 0L,
     groupName = qunName,
     groupIconUrl = qunIconUrl,

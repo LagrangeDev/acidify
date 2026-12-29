@@ -11,7 +11,7 @@ import kotlin.uuid.Uuid
 
 /** Pass the previous page's nextCursor to continue the same timeline. */
 public class QzoneApi internal constructor(private val client: AcidifyClient<*>) {
-    public suspend fun fetchFriendFeeds(cursor: QzoneFeedCursor? = null): QzoneFeedPage {
+    public suspend fun fetchFriendFeeds(cursor: QzoneFeedPage.Cursor? = null): QzoneFeedPage {
         val refreshId = cursor?.refreshId?.ifEmpty { null } ?: Uuid.random().toString()
         val resp = client.callService(
             FetchQzoneFeeds.Friends,
@@ -24,11 +24,11 @@ public class QzoneApi internal constructor(private val client: AcidifyClient<*>)
             feeds = resp.feeds,
             nextCursor = resp.nextAttachInfo
                 ?.takeIf { it != cursor?.attachInfo }
-                ?.let { QzoneFeedCursor(it, refreshId) },
+                ?.let { QzoneFeedPage.Cursor(it, refreshId) },
         )
     }
 
-    public suspend fun fetchMainPageFeeds(hostUin: Long, cursor: QzoneFeedCursor? = null): QzoneFeedPage {
+    public suspend fun fetchMainPageFeeds(hostUin: Long, cursor: QzoneFeedPage.Cursor? = null): QzoneFeedPage {
         val resp = client.callService(
             FetchQzoneFeeds.MainPage,
             FetchQzoneFeeds.MainPage.Req(
@@ -40,11 +40,11 @@ public class QzoneApi internal constructor(private val client: AcidifyClient<*>)
             feeds = resp.feeds,
             nextCursor = resp.nextAttachInfo
                 ?.takeIf { it != cursor?.attachInfo }
-                ?.let { QzoneFeedCursor(it) },
+                ?.let { QzoneFeedPage.Cursor(it) },
         )
     }
 
-    public suspend fun fetchPublicRecomFeeds(cursor: QzoneFeedCursor? = null): QzoneFeedPage {
+    public suspend fun fetchPublicRecomFeeds(cursor: QzoneFeedPage.Cursor? = null): QzoneFeedPage {
         val refreshId = cursor?.refreshId?.ifEmpty { null }
             ?: "${client.uin}_${Clock.System.now().toEpochMilliseconds()}"
         val resp = client.callService(
@@ -58,12 +58,12 @@ public class QzoneApi internal constructor(private val client: AcidifyClient<*>)
             feeds = resp.feeds,
             nextCursor = resp.nextAttachInfo
                 ?.takeIf { it != cursor?.attachInfo }
-                ?.let { QzoneFeedCursor(it, refreshId) },
+                ?.let { QzoneFeedPage.Cursor(it, refreshId) },
         )
     }
 
     public suspend fun fetchFeedDetail(
-        feed: QzoneFeedRef? = null,
+        feed: QzoneFeed.Ref? = null,
         clientKey: String? = null,
         shareKey: String? = null,
         entryUrlSchema: String? = null,
@@ -86,7 +86,7 @@ public class QzoneApi internal constructor(private val client: AcidifyClient<*>)
     }
 
     public suspend fun fetchComments(
-        feed: QzoneFeedRef,
+        feed: QzoneFeed.Ref,
         attachInfo: String? = null,
     ): QzoneCommentPage {
         val resp = client.callService(
@@ -104,8 +104,8 @@ public class QzoneApi internal constructor(private val client: AcidifyClient<*>)
     }
 
     public suspend fun fetchReplies(
-        feed: QzoneFeedRef,
-        comment: QzoneCommentRef,
+        feed: QzoneFeed.Ref,
+        comment: QzoneComment.Ref,
         attachInfo: String? = null,
         commentAttachInfo: String? = null,
     ): QzoneReplyPage {

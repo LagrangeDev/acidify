@@ -1,41 +1,6 @@
 package org.ntqqrev.acidify.model
 
 /**
- * Wait status in group invitation extension info.
- */
-public enum class GroupInvitationWaitStatus(public val value: Int) {
-    /** Initial / default state. */
-    INIT(0),
-
-    /** Waiting for administrator approval. */
-    WAIT_TO_APPROVE(1),
-
-    /** Joined the group. */
-    JOINED(2),
-
-    /** Refused by administrator. */
-    REFUSED_BY_ADMIN(3),
-
-    /** Automatically joined the group. */
-    AUTO_JOINED(4),
-    ;
-
-    public companion object {
-        public fun from(value: Int): GroupInvitationWaitStatus =
-            entries.firstOrNull { it.value == value } ?: INIT
-    }
-}
-
-/**
- * Extension metadata attached to group invitation notifications.
- */
-public data class GroupInvitationExt(
-    public val srcType: Int,
-    public val groupUin: Long,
-    public val waitStatus: GroupInvitationWaitStatus,
-)
-
-/**
  * Group notification entry.
  */
 public sealed interface GroupNotification {
@@ -81,7 +46,7 @@ public sealed interface GroupNotification {
         public override val time: Long = 0L,
         public override val isFiltered: Boolean = false,
         public override val warningTips: String = "",
-        public val invitationExt: GroupInvitationExt? = null,
+        public val invitationExt: InvitationExt? = null,
     ) : GroupNotification
 
     /**
@@ -179,7 +144,7 @@ public sealed interface GroupNotification {
         public override val time: Long = 0L,
         public override val isFiltered: Boolean = false,
         public override val warningTips: String = "",
-        public val invitationExt: GroupInvitationExt? = null,
+        public val invitationExt: InvitationExt? = null,
         public val suspiciousCode: Long = 0L,
     ) : GroupNotification
 
@@ -198,7 +163,7 @@ public sealed interface GroupNotification {
         public override val time: Long = 0L,
         public override val isFiltered: Boolean = false,
         public override val warningTips: String = "",
-        public val invitationExt: GroupInvitationExt? = null,
+        public val invitationExt: InvitationExt? = null,
     ) : GroupNotification
 
     /**
@@ -216,7 +181,7 @@ public sealed interface GroupNotification {
         public override val time: Long = 0L,
         public override val isFiltered: Boolean = false,
         public override val warningTips: String = "",
-        public val invitationExt: GroupInvitationExt? = null,
+        public val invitationExt: InvitationExt? = null,
     ) : GroupNotification
 
     /**
@@ -237,6 +202,41 @@ public sealed interface GroupNotification {
         public override val time: Long = 0L,
         public override val isFiltered: Boolean = false,
         public override val warningTips: String = "",
-        public val invitationExt: GroupInvitationExt? = null,
+        public val invitationExt: InvitationExt? = null,
     ) : GroupNotification
+
+    /**
+     * Extension metadata attached to group invitation notifications.
+     */
+    public data class InvitationExt(
+        public val srcType: Int,
+        public val groupUin: Long,
+        public val waitStatus: WaitStatus,
+    ) {
+        /**
+         * Wait status in group invitation extension info.
+         */
+        public enum class WaitStatus(public val value: Int) {
+            /** Initial / default state. */
+            INIT(0),
+
+            /** Waiting for administrator approval. */
+            WAIT_TO_APPROVE(1),
+
+            /** Joined the group. */
+            JOINED(2),
+
+            /** Refused by administrator. */
+            REFUSED_BY_ADMIN(3),
+
+            /** Automatically joined the group. */
+            AUTO_JOINED(4),
+            ;
+
+            public companion object {
+                public fun from(value: Int): WaitStatus =
+                    entries.firstOrNull { it.value == value } ?: INIT
+            }
+        }
+    }
 }

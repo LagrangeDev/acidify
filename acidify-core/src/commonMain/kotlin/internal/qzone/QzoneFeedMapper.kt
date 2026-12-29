@@ -15,7 +15,7 @@ internal fun QzoneUser.toProto(): User = User(
     uin = uin.takeIf { it != 0L }?.toString().orEmpty(),
 )
 
-internal fun QzoneFeedRef.unionIdBytes(): ByteArray? = when {
+internal fun QzoneFeed.Ref.unionIdBytes(): ByteArray? = when {
     !rawUnionId.isNullOrEmpty() -> rawUnionId.hexToByteArray()
     ufKey.isNotEmpty() || ugcId.isNotEmpty() || feedId.isNotEmpty() -> FeedUnionId(
         ufKey = ufKey,
@@ -26,10 +26,10 @@ internal fun QzoneFeedRef.unionIdBytes(): ByteArray? = when {
     else -> null
 }
 
-internal fun QzoneFeedRef.transferBytes(): ByteArray? =
+internal fun QzoneFeed.Ref.transferBytes(): ByteArray? =
     cellFeedTransfer?.takeIf { it.isNotEmpty() }?.hexToByteArray()
 
-internal fun QzoneCommentRef.toProto(): Comment = Comment(
+internal fun QzoneComment.Ref.toProto(): Comment = Comment(
     id = id,
     user = author?.toProto(),
     time = time,
@@ -78,7 +78,7 @@ internal fun Comment.toModel(): QzoneComment {
 internal fun Feed.toModel(): QzoneFeed {
     val unionId = base.decodeUnionId()
     val resolvedFeedId = unionId.feedId.ifEmpty { base.feedId }
-    val ref = QzoneFeedRef(
+    val ref = QzoneFeed.Ref(
         feedId = resolvedFeedId,
         ugcId = unionId.ugcId,
         ufKey = unionId.ufKey,
@@ -106,7 +106,7 @@ internal fun Feed.toModel(): QzoneFeed {
                     .filter { it.url.isNotBlank() }
                     .distinctBy { it.url }
                     .map {
-                        QzoneImage(
+                        QzoneFeed.Media.Image(
                             url = it.url,
                             width = it.width,
                             height = it.height,
@@ -115,7 +115,7 @@ internal fun Feed.toModel(): QzoneFeed {
                 val videoUrl = it.video?.url.orEmpty().ifEmpty {
                     it.video?.urls?.firstOrNull()?.url?.url.orEmpty()
                 }
-                QzoneMedia(
+                QzoneFeed.Media(
                     images = images,
                     isVideo = it.video != null,
                     videoUrl = videoUrl,

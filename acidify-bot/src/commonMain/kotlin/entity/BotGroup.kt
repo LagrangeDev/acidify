@@ -52,6 +52,9 @@ public class BotGroup internal constructor(
         memberCache.update()
     }
 
+    public suspend fun fetchMemberLevelInfo(): GroupMemberLevelInfo =
+        bot.client.groups.fetchMemberLevelInfo(uin)
+
     public suspend fun sendMessage(
         options: SendMessageOptions = SendMessageOptions(),
         block: OutgoingMessageBuilder.() -> Unit,

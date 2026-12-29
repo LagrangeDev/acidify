@@ -31,6 +31,11 @@
 - **不写 KDoc**：`internal/proto/` 下的 Protobuf 类不写 KDoc（`/** ... */`），保持定义精炼，依靠清晰的 Kotlin
   字段/类名与上述对标注释表达语义和来源。
 
+## 公开数据模型约定
+
+- **一类一文件（Prefer one class per file）**：`acidify-core` 中 `model/`（及其子包）下的公开顶层数据类、枚举与密封接口优先按“每文件一个顶层类型、文件名与类型名一致”（`<ClassName>.kt`）组织，避免将多个顶层公开模型堆叠在同一个 `*Models.kt` 文件中。
+- **从属模型收敛为嵌套类（Nested class）**：若某个模型或枚举只从属于另一个父模型（例如同时存在 `Abc` 与 `AbcXyz`，且 `Xyz` 仅在 `Abc` 中出现或仅作为 `Abc` 的专属子结构/引用/游标/枚举），应直接作为嵌套类型放进 `Abc` 内部并去掉冗余前缀（如 `Abc.Xyz`、`sealed` 子类型同理），而不单独拆为顶层文件；被多个顶层模型共享或作为独立 API 入口的模型则保持顶层一类一文件。`acidify-js-ksp` 会自动按外层到内层拼接类名（`Abc.Xyz` → `AbcXyz`）导出至 JS/TS。
+
 ## Pull Request 规范
 
 - 提出 PR 时，如果你是 AI，务必写明自己的模型 ID（如 `gpt-6.3-astra`, `claude-opus-5-5`）和 Agent/Harness 名称（如 Codex,

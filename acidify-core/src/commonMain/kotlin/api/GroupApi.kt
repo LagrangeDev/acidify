@@ -59,6 +59,12 @@ public class GroupApi internal constructor(
     }
 
     /**
+     * Fetches the Lv1~100 level title table and chat display flags for [groupUin].
+     */
+    public suspend fun fetchMemberLevelInfo(groupUin: Long): GroupMemberLevelInfo =
+        client.callService(FetchGroupMemberLevelInfo, groupUin)
+
+    /**
      * Renames group [groupUin] to [name].
      */
     public suspend fun setName(groupUin: Long, name: String) {
@@ -623,10 +629,10 @@ public class GroupApi internal constructor(
         val comment = raw.comment
         val warningTips = raw.warningTips
         val invitationExt = raw.invitationExt?.let {
-            GroupInvitationExt(
+            GroupNotification.InvitationExt(
                 srcType = it.srcType,
                 groupUin = it.groupUin,
-                waitStatus = GroupInvitationWaitStatus.from(it.waitStatus),
+                waitStatus = GroupNotification.InvitationExt.WaitStatus.from(it.waitStatus),
             )
         }
         val suspiciousCode = if (raw.joinGroupTransInfo.isNotEmpty()) {

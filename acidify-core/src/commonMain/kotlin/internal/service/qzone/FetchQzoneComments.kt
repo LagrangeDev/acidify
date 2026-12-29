@@ -9,13 +9,13 @@ import org.ntqqrev.acidify.internal.service.ServiceContext
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.pbEncode
 import org.ntqqrev.acidify.model.qzone.QzoneComment
-import org.ntqqrev.acidify.model.qzone.QzoneFeedRef
+import org.ntqqrev.acidify.model.qzone.QzoneFeed
 
 internal object FetchQzoneComments : QzoneQWebService<FetchQzoneComments.Req, FetchQzoneComments.Resp>(
     "QzoneV4Service.trpc.qzone.feeds_reader.FeedsReader.GetComment",
 ) {
     class Req(
-        val feed: QzoneFeedRef,
+        val feed: QzoneFeed.Ref,
         val attachInfo: String?,
     )
 
