@@ -7,9 +7,9 @@ import kotlinx.io.readByteArray
 import org.ntqqrev.acidify.internal.crypto.tea.TEA
 import org.ntqqrev.acidify.internal.proto.system.SsoReservedFields
 import org.ntqqrev.acidify.internal.proto.system.SsoSecureInfo
-import org.ntqqrev.acidify.internal.service.EncryptType
-import org.ntqqrev.acidify.internal.service.RequestType
 import org.ntqqrev.acidify.internal.util.*
+import org.ntqqrev.acidify.model.SsoEncryptType
+import org.ntqqrev.acidify.model.SsoRequestType
 import org.ntqqrev.acidify.model.SsoResponse
 
 internal data class PacketParameters(
@@ -29,8 +29,8 @@ internal data class PacketRequest(
     val sequence: Int,
     val payload: ByteArray,
     val ssoReservedMsgType: Int,
-    val requestType: RequestType,
-    val encryptType: EncryptType,
+    val requestType: SsoRequestType,
+    val encryptType: SsoEncryptType,
     val ssoSecureInfo: SsoSecureInfo?,
 )
 
@@ -42,8 +42,8 @@ internal object SsoCodec {
     )
 
     fun encode(parameters: PacketParameters, request: PacketRequest): Buffer = when (request.requestType) {
-        RequestType.D2Auth -> parameters.buildProtocol12(request)
-        RequestType.Simple -> parameters.buildProtocol13(request)
+        SsoRequestType.D2Auth -> parameters.buildProtocol12(request)
+        SsoRequestType.Simple -> parameters.buildProtocol13(request)
     }
 
     fun decode(packet: ByteArray, d2Key: ByteArray): SsoResponse {
@@ -57,9 +57,9 @@ internal object SsoCodec {
         }
         val encrypted = rawReader.readByteArray()
         val decrypted = when (authFlag) {
-            EncryptType.None.underlying -> encrypted
-            EncryptType.WithD2Key.underlying -> TEA.decrypt(encrypted, d2Key)
-            EncryptType.WithEmptyKey.underlying -> TEA.decrypt(encrypted, ByteArray(16))
+            SsoEncryptType.None.underlying -> encrypted
+            SsoEncryptType.WithD2Key.underlying -> TEA.decrypt(encrypted, d2Key)
+            SsoEncryptType.WithEmptyKey.underlying -> TEA.decrypt(encrypted, ByteArray(16))
             else -> throw IllegalStateException("Unrecognized SSO auth flag: $authFlag")
         }
 
@@ -102,7 +102,7 @@ internal object SsoCodec {
             writeByte(request.encryptType.underlying)
             writeBytes(
                 when (request.encryptType) {
-                    EncryptType.WithD2Key -> d2
+                    SsoEncryptType.WithD2Key -> d2
                     else -> ByteArray(0)
                 },
                 Prefix.UINT_32 or Prefix.INCLUDE_PREFIX,
@@ -154,11 +154,11 @@ internal object SsoCodec {
         }
     }
 
-    private fun Sink.writeEncrypted(sso: Buffer, encryptType: EncryptType, d2Key: ByteArray) {
+    private fun Sink.writeEncrypted(sso: Buffer, encryptType: SsoEncryptType, d2Key: ByteArray) {
         when (encryptType) {
-            EncryptType.None -> transferFrom(sso)
-            EncryptType.WithD2Key -> writeBytes(TEA.encrypt(sso.readByteArray(), d2Key))
-            EncryptType.WithEmptyKey -> writeBytes(TEA.encrypt(sso.readByteArray(), ByteArray(16)))
+            SsoEncryptType.None -> transferFrom(sso)
+            SsoEncryptType.WithD2Key -> writeBytes(TEA.encrypt(sso.readByteArray(), d2Key))
+            SsoEncryptType.WithEmptyKey -> writeBytes(TEA.encrypt(sso.readByteArray(), ByteArray(16)))
         }
     }
 }

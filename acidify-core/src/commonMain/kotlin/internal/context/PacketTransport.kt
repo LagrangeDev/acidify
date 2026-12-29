@@ -15,13 +15,9 @@ import kotlinx.io.IOException
 import org.ntqqrev.acidify.TransportConfig
 import org.ntqqrev.acidify.UnsafeAcidifyApi
 import org.ntqqrev.acidify.internal.proto.system.SsoSecureInfo
-import org.ntqqrev.acidify.internal.service.EncryptType
-import org.ntqqrev.acidify.internal.service.RequestType
 import org.ntqqrev.acidify.internal.util.readUInt32BE
 import org.ntqqrev.acidify.logging.Logger
-import org.ntqqrev.acidify.model.KickInfo
-import org.ntqqrev.acidify.model.RawSsoPacket
-import org.ntqqrev.acidify.model.SsoResponse
+import org.ntqqrev.acidify.model.*
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
@@ -226,8 +222,8 @@ internal class PacketTransport(
         sequence: Int = nextSequence(),
         ssoReservedMsgType: Int = driver.defaultSsoReservedMsgType,
         timeoutMillis: Long = 10_000L,
-        requestType: RequestType = RequestType.D2Auth,
-        encryptType: EncryptType = EncryptType.WithD2Key,
+        requestType: SsoRequestType = SsoRequestType.D2Auth,
+        encryptType: SsoEncryptType = SsoEncryptType.WithD2Key,
         ssoSecureInfo: SsoSecureInfo? = null,
         authenticating: Boolean = false,
         disconnectOnTimeout: Boolean = false,

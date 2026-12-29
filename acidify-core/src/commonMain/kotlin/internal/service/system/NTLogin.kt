@@ -2,15 +2,15 @@ package org.ntqqrev.acidify.internal.service.system
 
 import org.ntqqrev.acidify.internal.crypto.aes.AesGcmProvider
 import org.ntqqrev.acidify.internal.proto.login.*
-import org.ntqqrev.acidify.internal.service.EncryptType
 import org.ntqqrev.acidify.internal.service.Service
 import org.ntqqrev.acidify.internal.service.ServiceContext
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.pbEncode
 import org.ntqqrev.acidify.model.PcSessionStore
+import org.ntqqrev.acidify.model.SsoEncryptType
 
 internal abstract class NTLogin<T, R>(cmd: String) : Service<T, R>(cmd) {
-    override val ssoEncryptType: EncryptType = EncryptType.WithEmptyKey
+    override val ssoEncryptType: SsoEncryptType = SsoEncryptType.WithEmptyKey
 
     final override fun build(ctx: ServiceContext, payload: T): ByteArray {
         val driver = ctx.driver

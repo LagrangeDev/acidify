@@ -3,19 +3,12 @@ package org.ntqqrev.acidify.js
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.promise
-import org.ntqqrev.acidify.AcidifyClient
-import org.ntqqrev.acidify.AndroidClient
-import org.ntqqrev.acidify.ClientConfig
-import org.ntqqrev.acidify.PcClient
-import org.ntqqrev.acidify.UnsafeAcidifyApi
+import org.ntqqrev.acidify.*
 import org.ntqqrev.acidify.js.generated.*
 import org.ntqqrev.acidify.js.spi.asKotlin
 import org.ntqqrev.acidify.logging.LogHandler
 import org.ntqqrev.acidify.logging.LogLevel
-import org.ntqqrev.acidify.model.AndroidAppInfo
-import org.ntqqrev.acidify.model.AndroidSessionStore
-import org.ntqqrev.acidify.model.PcAppInfo
-import org.ntqqrev.acidify.model.PcSessionStore
+import org.ntqqrev.acidify.model.*
 import kotlin.js.Promise
 
 @JsExport
@@ -100,12 +93,19 @@ public class JsAcidifyClient private constructor(
     public fun sendPacket(
         cmd: String,
         payload: ByteArray,
-        timeoutMillis: Long = 10_000L,
+        options: JsSendPacketOptions? = null,
     ): Promise<JsSsoResponse> = client.scope.promise {
+        val defaults = SendPacketOptions()
         client.sendPacket(
             cmd = cmd,
             payload = payload,
-            timeoutMillis = timeoutMillis,
+            options = SendPacketOptions(
+                timeoutMillis = options?.timeoutMillis?.toLong() ?: defaults.timeoutMillis,
+                requestType = options?.requestType?.toKotlin() ?: defaults.requestType,
+                encryptType = options?.encryptType?.toKotlin() ?: defaults.encryptType,
+                authenticating = options?.authenticating ?: defaults.authenticating,
+                ssoReservedMsgType = options?.ssoReservedMsgType ?: defaults.ssoReservedMsgType,
+            ),
         ).toJs()
     }
 

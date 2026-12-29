@@ -242,7 +242,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
     public suspend fun sendPacket(
         cmd: String,
         payload: ByteArray,
-        timeoutMillis: Long = 10_000L,
+        options: SendPacketOptions = SendPacketOptions(),
     ): SsoResponse {
         val sequence = transport.nextSequence()
         val secureInfo = signPacket(cmd, sequence, payload)
@@ -250,9 +250,12 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
             command = cmd,
             payload = payload,
             sequence = sequence,
-            ssoReservedMsgType = 0,
-            timeoutMillis = timeoutMillis,
+            ssoReservedMsgType = options.ssoReservedMsgType ?: driver.defaultSsoReservedMsgType,
+            timeoutMillis = options.timeoutMillis,
+            requestType = options.requestType,
+            encryptType = options.encryptType,
             ssoSecureInfo = secureInfo,
+            authenticating = options.authenticating,
         )
     }
 

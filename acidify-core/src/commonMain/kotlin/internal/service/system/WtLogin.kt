@@ -9,17 +9,13 @@ import org.ntqqrev.acidify.internal.crypto.pow.POW
 import org.ntqqrev.acidify.internal.crypto.tea.TEA
 import org.ntqqrev.acidify.internal.proto.login.TlvBody543
 import org.ntqqrev.acidify.internal.proto.login.TlvQRCodeBodyD1Resp
-import org.ntqqrev.acidify.internal.service.EncryptType
 import org.ntqqrev.acidify.internal.service.Service
 import org.ntqqrev.acidify.internal.service.ServiceContext
 import org.ntqqrev.acidify.internal.tlv.buildAndroidTlv
 import org.ntqqrev.acidify.internal.tlv.buildPcQrCodeTlv
 import org.ntqqrev.acidify.internal.tlv.buildPcTlv
 import org.ntqqrev.acidify.internal.util.*
-import org.ntqqrev.acidify.model.AndroidAppInfo
-import org.ntqqrev.acidify.model.AndroidSessionStore
-import org.ntqqrev.acidify.model.PcAppInfo
-import org.ntqqrev.acidify.model.PcSessionStore
+import org.ntqqrev.acidify.model.*
 import kotlin.random.Random
 import kotlin.time.Clock
 
@@ -32,7 +28,7 @@ internal abstract class WtLogin<T, R>(
     private val secp192k1 = Ecdh.generateKeyPair(Ecdh.Secp192K1)
     private val shareKey = Ecdh.keyExchange(secp192k1, secp192k1BobPublicKey, true)
 
-    override val ssoEncryptType: EncryptType = EncryptType.WithEmptyKey
+    override val ssoEncryptType: SsoEncryptType = SsoEncryptType.WithEmptyKey
 
     override fun build(ctx: ServiceContext, payload: T): ByteArray {
         val encrypted = TEA.encrypt(buildWtLoginPayload(ctx, payload), shareKey)

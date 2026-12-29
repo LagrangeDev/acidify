@@ -11,6 +11,8 @@ import org.ntqqrev.acidify.api.AuthApi
 import org.ntqqrev.acidify.api.PcAuthApi
 import org.ntqqrev.acidify.event.ProtocolEvent
 import org.ntqqrev.acidify.model.RawSsoPacket
+import org.ntqqrev.acidify.model.SsoEncryptType
+import org.ntqqrev.acidify.model.SsoRequestType
 import org.ntqqrev.acidify.model.SsoResponse
 import org.ntqqrev.acidify.model.face.FaceDetail
 import kotlin.reflect.KClass
@@ -40,6 +42,8 @@ internal annotation class GenerateJsBindings(
     ],
     extraInputTypes = [
         FaceDetail::class,
+        SsoRequestType::class,
+        SsoEncryptType::class,
     ],
 )
 internal object JsBindingsSpec

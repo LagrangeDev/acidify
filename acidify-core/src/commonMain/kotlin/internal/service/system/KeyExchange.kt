@@ -10,12 +10,12 @@ import org.ntqqrev.acidify.internal.proto.login.KeyExchangeRequest
 import org.ntqqrev.acidify.internal.proto.login.KeyExchangeRequestBuf
 import org.ntqqrev.acidify.internal.proto.login.KeyExchangeResponse
 import org.ntqqrev.acidify.internal.proto.login.KeyExchangeResponseSecret
-import org.ntqqrev.acidify.internal.service.EncryptType
 import org.ntqqrev.acidify.internal.service.NoInputService
 import org.ntqqrev.acidify.internal.service.ServiceContext
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.pbEncode
 import org.ntqqrev.acidify.internal.util.writeBytes
+import org.ntqqrev.acidify.model.SsoEncryptType
 import kotlin.time.Clock
 
 internal object KeyExchange : NoInputService<KeyExchange.Result>(
@@ -27,7 +27,7 @@ internal object KeyExchange : NoInputService<KeyExchange.Result>(
         "049d1423332735980edabe7e9ea451b3395b6f35250db8fc56f25889f628cbae3e8e73077914071eeebc108f4e0170057792bb17aa303af652313d17c1ac815e79".hexToByteArray()
     private val prime256V1 = Ecdh.generateKeyPair(Ecdh.Prime256V1)
 
-    override val ssoEncryptType: EncryptType = EncryptType.WithEmptyKey
+    override val ssoEncryptType: SsoEncryptType = SsoEncryptType.WithEmptyKey
 
     class Result(
         val sessionTicket: ByteArray,
