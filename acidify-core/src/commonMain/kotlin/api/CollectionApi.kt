@@ -31,14 +31,14 @@ public class CollectionApi internal constructor(
         orderType: CollectionOrderType = CollectionOrderType.DESCENDING,
         type: Int = 0,
         category: Int = 0,
-        reqSource: Int? = null,
+        syncPolicy: Int? = null,
     ): CollectionPage {
         require(count > 0) { "count must be positive" }
         val effectiveStartTime = startTime ?: when (orderType) {
             CollectionOrderType.DESCENDING -> -1L
             CollectionOrderType.ASCENDING -> 0L
         }
-        val effectiveReqSource = reqSource ?: when (orderType) {
+        val effectiveSyncPolicy = syncPolicy ?: when (orderType) {
             CollectionOrderType.DESCENDING -> 1
             CollectionOrderType.ASCENDING -> 0
         }
@@ -53,8 +53,8 @@ public class CollectionApi internal constructor(
                     orderType = orderType.rawValue,
                     startPos = 0L,
                     count = count,
-                    syncPolicy = 0,
-                    reqSource = effectiveReqSource,
+                    syncPolicy = effectiveSyncPolicy,
+                    reqSource = 0,
                 ),
             ),
         )
