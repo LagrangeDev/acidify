@@ -20,6 +20,7 @@ import org.ntqqrev.acidify.internal.proto.message.extra.*
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.model.Peer
 import org.ntqqrev.acidify.model.RawSsoPacket
+import org.ntqqrev.acidify.model.mail.MailNotification
 import org.ntqqrev.acidify.model.message.IncomingSegment
 
 /**
@@ -100,6 +101,7 @@ internal object ProtocolEventDecoder {
                 290 -> parseFriendNudge(client, routingHead, msgContent)
                 138, 139 -> parseFriendRecall(client, contentHead.subType, msgContent)
                 39 -> parseExtSnsFlagChange(client, msgContent)
+                0x172 -> parseQQMailNotify(msgContent)
                 else -> emptyList()
             }
 
@@ -648,6 +650,34 @@ internal object ProtocolEventDecoder {
         }
 
         return events
+    }
+
+    private fun parseQQMailNotify(msgContent: ByteArray): List<ProtocolEvent> {
+        val notify = msgContent.pbDecode<QQMailNotify>()
+        return listOf(
+            ProtocolEvent.MailNotificationReceived(
+                MailNotification(
+                    uin = notify.uin,
+                    id = notify.id,
+                    type = notify.type,
+                    mailboxId = notify.mailboxId,
+                    senderInfo = notify.senderInfo,
+                    senderName = notify.senderName,
+                    senderEmail = notify.senderEmail,
+                    senderTime = notify.senderTime,
+                    senderZone = notify.senderZone,
+                    receiverEmail = notify.receiverEmail,
+                    receiverName = notify.receiverName,
+                    size = notify.size,
+                    status = notify.status,
+                    title = notify.title,
+                    brief = notify.brief,
+                    readUrl = notify.readUrl,
+                    senderLogo = notify.senderLogo,
+                    readUrlByCode = notify.readUrlByCode,
+                ),
+            ),
+        )
     }
 
     private fun decodeSpecialCareRingId(raw: ByteArray): String {

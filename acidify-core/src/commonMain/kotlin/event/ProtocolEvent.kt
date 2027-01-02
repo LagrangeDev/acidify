@@ -5,6 +5,7 @@ import org.ntqqrev.acidify.model.KickInfo
 import org.ntqqrev.acidify.model.Peer
 import org.ntqqrev.acidify.model.SessionStore
 import org.ntqqrev.acidify.model.dataline.DatalineMessage
+import org.ntqqrev.acidify.model.mail.MailNotification
 import org.ntqqrev.acidify.model.message.IncomingMessage
 
 /**
@@ -40,6 +41,13 @@ public sealed interface ProtocolEvent {
      */
     public data class DatalineMessageReceived(
         public val message: DatalineMessage,
+    ) : ProtocolEvent
+
+    /**
+     * Real-time QQ Mail notification push (`0x210_0x172`).
+     */
+    public data class MailNotificationReceived(
+        public val notification: MailNotification,
     ) : ProtocolEvent
 
     public data class VoiceTranscribed(

@@ -168,6 +168,13 @@ fun Application.configureEventLogging() = launch {
                 logger.d { "[${brightCyan(deviceLabel)}] $content" }
             }
 
+            is BotEvent.MailNotificationReceive -> {
+                val mail = event.notification
+                val sender = mail.senderName.ifBlank { mail.senderEmail }.joinToSingleLine()
+                val title = mail.title.joinToSingleLine().shorten(50)
+                logger.d { "[${brightCyan("QQ邮箱")}] $sender: $title" }
+            }
+
             is BotEvent.VoiceTranscribed -> {
                 val text = event.text.joinToSingleLine().shorten(50)
                 logger.d { "语音转文字完成 (requestId=${event.requestId}, sender=${event.senderUin}, fileId=${event.fileId}): $text" }

@@ -2,6 +2,7 @@ package org.ntqqrev.acidify.bot.event
 
 import org.ntqqrev.acidify.model.*
 import org.ntqqrev.acidify.model.dataline.DatalineMessage
+import org.ntqqrev.acidify.model.mail.MailNotification
 import org.ntqqrev.acidify.model.message.IncomingMessage
 
 /**
@@ -39,6 +40,13 @@ public sealed interface BotEvent {
      */
     public data class DatalineMessageReceive(
         public val message: DatalineMessage,
+    ) : BotEvent
+
+    /**
+     * Real-time QQ Mail notification push (`0x210_0x172`).
+     */
+    public data class MailNotificationReceive(
+        public val notification: MailNotification,
     ) : BotEvent
 
     public data class VoiceTranscribed(

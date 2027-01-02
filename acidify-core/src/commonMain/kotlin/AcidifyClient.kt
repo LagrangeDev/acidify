@@ -188,6 +188,7 @@ public class AcidifyClient<out A : AuthApi> internal constructor(
     public val media: MediaApi = MediaApi(this)
     public val faces: FaceApi = FaceApi(this)
     public val web: WebApi = WebApi(this)
+    public val mail: MailApi = MailApi(this)
     public val qzone: QzoneApi = QzoneApi(this)
     public val groupAlbum: GroupAlbumApi = GroupAlbumApi(this)
     public val collections: CollectionApi = CollectionApi(this)
