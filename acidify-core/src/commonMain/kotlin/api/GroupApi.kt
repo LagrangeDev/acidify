@@ -300,13 +300,14 @@ public class GroupApi internal constructor(
         val visitedCursors = mutableSetOf<Int>()
         var startIndex = -1
 
+        val [cookie, bkn] = fetchAnnouncementAuth()
         while (visitedCursors.add(startIndex)) {
             val response = client.httpClient.post("https://web.qun.qq.com/cgi-bin/announce/list_announce") {
-                withBkn()
-                withCookies("qun.qq.com")
+                header(HttpHeaders.Cookie, cookie)
                 setBody(
                     FormDataContent(
                         Parameters.build {
+                            append("bkn", bkn.toString())
                             append("qid", groupUin.toString())
                             append("ft", "23")
                             append("s", startIndex.toString())
@@ -376,26 +377,23 @@ public class GroupApi internal constructor(
         confirmRequired: Boolean = true,
         isPinned: Boolean = false,
     ): String {
+        val (cookie, bkn) = fetchAnnouncementAuth()
         val announceImage = if (image != null) {
             val imageData = image.readByteArrayAsync()
             val resolvedFormat = imageFormat ?: detectImageFormat(imageData)
             ?: throw IllegalArgumentException("imageFormat is required when image format cannot be detected")
-            uploadGroupAnnouncementImage(groupUin, imageData, resolvedFormat)
+            uploadGroupAnnouncementImage(groupUin, imageData, resolvedFormat, cookie, bkn)
         } else {
             null
         }
 
-        val bkn = client.ticket.getCsrfToken()
         val response = client.httpClient.post("https://web.qun.qq.com/cgi-bin/announce/add_qun_notice") {
-            parameter("bkn", bkn)
-            withCookies("qun.qq.com")
-            userAgent("Dalvik/2.1.0 (Linux; U; Android 7.1.2; PCRT00 Build/N2G48H)")
-            contentType(ContentType.Application.FormUrlEncoded)
+            header(HttpHeaders.Cookie, cookie)
             setBody(
                 FormDataContent(
                     Parameters.build {
-                        append("qid", groupUin.toString())
                         append("bkn", bkn.toString())
+                        append("qid", groupUin.toString())
                         append("text", content)
                         append("pinned", if (isPinned) "1" else "0")
                         append("type", "1")
@@ -459,13 +457,20 @@ public class GroupApi internal constructor(
      * Deletes group announcement [announcementId] in [groupUin].
      */
     public suspend fun deleteAnnouncement(groupUin: Long, announcementId: String) {
-        val response = client.httpClient.get("https://web.qun.qq.com/cgi-bin/announce/del_feed") {
-            withBkn()
-            parameter("fid", announcementId)
-            parameter("qid", groupUin)
-            parameter("ft", 23)
-            parameter("op", 1)
-            withCookies("qun.qq.com")
+        val [cookie, bkn] = fetchAnnouncementAuth()
+        val response = client.httpClient.post("https://web.qun.qq.com/cgi-bin/announce/del_feed") {
+            header(HttpHeaders.Cookie, cookie)
+            setBody(
+                FormDataContent(
+                    Parameters.build {
+                        append("bkn", bkn.toString())
+                        append("qid", groupUin.toString())
+                        append("fid", announcementId)
+                        append("op", "1")
+                        append("ft", "23")
+                    },
+                ),
+            )
         }
         if (!response.status.isSuccess()) {
             throw WebApiException("Failed to delete group announcement", response.status.value)
@@ -584,21 +589,36 @@ public class GroupApi internal constructor(
             ?: throw NoSuchElementException("Unable to resolve uid for member $memberUin in group $groupUin")
     }
 
+    private suspend fun fetchAnnouncementAuth(): Pair<String, Int> {
+        val psKey = client.ticket.getPSKey("qun.qq.com")
+        val cookie = "uin=o${client.uin}; p_skey=$psKey; p_uin=o${client.uin}"
+        val bkn = computeAnnouncementBkn(psKey)
+        return cookie to bkn
+    }
+
+    private fun computeAnnouncementBkn(psKey: String): Int {
+        var hash = 5381
+        for (element in psKey.take(10)) {
+            hash += (hash shl 5) + element.code
+        }
+        return hash and 0x7fffffff
+    }
+
     private suspend fun uploadGroupAnnouncementImage(
         groupUin: Long,
         imageData: ByteArray,
         imageFormat: ImageFormat,
+        cookie: String,
+        bkn: Int,
     ): GroupAnnounceFeed.Message.Image {
-        val bkn = client.ticket.getCsrfToken()
         val response = client.httpClient.post("https://web.qun.qq.com/cgi-bin/announce/upload_img") {
-            parameter("bkn", bkn)
-            withCookies("qun.qq.com")
+            header(HttpHeaders.Cookie, cookie)
             setBody(
                 MultiPartFormDataContent(
                     formData {
                         append("bkn", bkn.toString())
-                        append("source", "troopNotice")
                         append("m", "0")
+                        append("source", "troopNotice")
                         append("qid", groupUin.toString())
                         append(
                             "pic_up",

@@ -73,5 +73,5 @@ internal class AndroidProtocolDriver(
     }
 
     override fun fallbackSKey(): String? =
-        session.wloginSigs.sKey.takeIf { it.isNotEmpty() }?.toHexString()
+        session.wloginSigs.sKey.takeIf { it.isNotEmpty() }?.decodeToString()
 }

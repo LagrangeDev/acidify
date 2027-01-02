@@ -1,6 +1,7 @@
 package org.ntqqrev.acidify.api
 
 import org.ntqqrev.acidify.AcidifyClient
+import org.ntqqrev.acidify.internal.service.system.FetchPSKey
 import org.ntqqrev.acidify.model.ClientKeyInfo
 import org.ntqqrev.acidify.model.PtloginCipher
 
@@ -35,6 +36,13 @@ public class WebApi internal constructor(
      * Returns the cached or refreshed `p_skey` for the given [domain].
      */
     public suspend fun getPSKey(domain: String): String = client.ticket.getPSKey(domain)
+
+    /**
+     * Fetches the reserved `p_skey` for the given [domain].
+     */
+    public suspend fun fetchPSKeyReserved(domain: String): String =
+        client.callService(FetchPSKey.Reserved, listOf(domain))[domain]
+            ?: throw IllegalStateException("Failed to fetch reserved PSKey for domain: $domain")
 
     /**
      * Composes web cookies (`p_uin`, `p_skey`, `skey`, `uin`) for the given [domain].

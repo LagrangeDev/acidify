@@ -123,7 +123,7 @@ internal class TicketContext(private val client: AcidifyClient<*>) {
                 }
             }
         }
-        val newKeys = client.callService(FetchPSKey, listOf(domain))
+        val newKeys = client.callService(FetchPSKey.Normal, listOf(domain))
         val newKey = newKeys[domain]
             ?: throw IllegalStateException("Failed to fetch PSKey for domain: $domain")
         psKeyQueryMutex.withLock {
@@ -140,7 +140,7 @@ internal class TicketContext(private val client: AcidifyClient<*>) {
         "p_uin" to "o${client.uin}",
         "p_skey" to getPSKey(domain),
         "skey" to getSKey(),
-        "uin" to client.uin.toString(),
+        "uin" to "o${client.uin}",
     )
 
     private fun computeCsrfToken(key: String): Int {
