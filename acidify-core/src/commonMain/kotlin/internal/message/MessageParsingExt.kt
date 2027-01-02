@@ -13,6 +13,7 @@ import org.ntqqrev.acidify.internal.proto.message.extra.PrivateFileExtra
 import org.ntqqrev.acidify.internal.proto.message.media.FileInfo
 import org.ntqqrev.acidify.internal.proto.message.media.FileType
 import org.ntqqrev.acidify.internal.service.message.RecvLongMsg
+import org.ntqqrev.acidify.internal.util.decodePttWaveformOrEmpty
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.model.GroupMemberRole
 import org.ntqqrev.acidify.model.Peer
@@ -68,7 +69,9 @@ internal suspend fun parseIncomingMessage(
                 peerUid = peerUid,
             ) ?: parsedSegments
             val segments = if (resolvedSegments.none { it is IncomingSegment.Record }) {
-                val legacyRecord = raw.messageBody.richText.ptt?.let { parseLegacyPttSegment(it, draftMsg.scene) }
+                val legacyRecord = raw.messageBody.richText.ptt?.let {
+                    parseLegacyPttSegment(it, draftMsg.scene, elems)
+                }
                 if (legacyRecord != null) resolvedSegments + legacyRecord else resolvedSegments
             } else {
                 resolvedSegments
@@ -453,6 +456,7 @@ internal suspend fun parseForwardedMessage(
 private fun parseLegacyPttSegment(
     ptt: Ptt,
     scene: MessageScene,
+    elems: List<Elem>,
 ): IncomingSegment.Record? {
     val fileId = when (scene) {
         MessageScene.GROUP -> ptt.groupFileKey.decodeToString()
@@ -466,9 +470,16 @@ private fun parseLegacyPttSegment(
     if (fileId.isBlank() && md5.isEmpty()) {
         return null
     }
+    val waveform = elems.firstNotNullOfOrNull { elem ->
+        elem.generalFlags?.pbReserve?.pttWaveform
+            ?.takeIf { it.isNotEmpty() }
+            ?.let(::decodePttWaveformOrEmpty)
+            ?.takeIf { it.isNotEmpty() }
+    }.orEmpty()
     return IncomingSegment.Record(
         fileId = fileId,
         duration = ptt.time,
+        waveform = waveform,
     ).apply {
         fileInfo = FileInfo(
             fileSize = ptt.fileSize,

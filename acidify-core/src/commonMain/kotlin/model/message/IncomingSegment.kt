@@ -76,10 +76,14 @@ public sealed interface IncomingSegment {
 
     /**
      * Voice record segment.
+     *
+     * @property waveform Unsigned amplitude samples (`0..255`) carried by the voice message,
+     *   or empty if the sender omitted waveform data.
      */
     public data class Record(
         public val fileId: String,
         public val duration: Int,
+        public val waveform: List<Int> = emptyList(),
     ) : IncomingSegment {
         internal var fileInfo: FileInfo? = null
 

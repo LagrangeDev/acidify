@@ -1,8 +1,10 @@
 package org.ntqqrev.acidify.internal.service.message
 
+import org.ntqqrev.acidify.internal.proto.message.elem.GeneralFlags
 import org.ntqqrev.acidify.internal.proto.message.media.*
 import org.ntqqrev.acidify.internal.service.OidbService
 import org.ntqqrev.acidify.internal.service.ServiceContext
+import org.ntqqrev.acidify.internal.util.encodePttWaveform
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.internal.util.pbEncode
 import org.ntqqrev.acidify.model.message.MessageScene
@@ -34,6 +36,7 @@ internal abstract class RichMediaUpload<T>(
         val audioMd5: String,
         val audioSha1: String,
         val audioDuration: Int,
+        val waveform: List<Int>? = null,
         val groupUin: Long? = null,
     )
 
@@ -159,53 +162,73 @@ internal abstract class RichMediaUpload<T>(
             subFileType = 0,
         )
 
-    protected fun buildPrivateRecordExtBizInfo(): ExtBizInfo =
-        ExtBizInfo(
+    protected fun buildPrivateRecordExtBizInfo(waveform: List<Int>? = null): ExtBizInfo {
+        val encodedWaveform = waveform?.takeIf { it.isNotEmpty() }?.let(::encodePttWaveform) ?: byteArrayOf()
+        val generalFlags = if (encodedWaveform.isNotEmpty()) {
+            GeneralFlags(
+                pbReserve = GeneralFlags.ResvAttr(pttWaveform = encodedWaveform),
+            ).pbEncode()
+        } else {
+            byteArrayOf(
+                0x9a.toByte(),
+                0x01,
+                0x0b,
+                0xaa.toByte(),
+                0x03,
+                0x08,
+                0x08,
+                0x04,
+                0x12,
+                0x04,
+                0x00,
+                0x00,
+                0x00,
+                0x00,
+            )
+        }
+        return ExtBizInfo(
             pic = PicExtBizInfo(textSummary = ""),
             video = VideoExtBizInfo(bytesPbReserve = ByteArray(0)),
             ptt = PttExtBizInfo(
+                waveform = encodedWaveform,
                 bytesReserve = byteArrayOf(0x08, 0x00, 0x38, 0x00),
                 bytesPbReserve = ByteArray(0),
-                bytesGeneralFlags = byteArrayOf(
-                    0x9a.toByte(),
-                    0x01,
-                    0x0b,
-                    0xaa.toByte(),
-                    0x03,
-                    0x08,
-                    0x08,
-                    0x04,
-                    0x12,
-                    0x04,
-                    0x00,
-                    0x00,
-                    0x00,
-                    0x00,
-                ),
+                bytesGeneralFlags = generalFlags,
             ),
         )
+    }
 
-    protected fun buildGroupRecordExtBizInfo(): ExtBizInfo =
-        ExtBizInfo(
+    protected fun buildGroupRecordExtBizInfo(waveform: List<Int>? = null): ExtBizInfo {
+        val encodedWaveform = waveform?.takeIf { it.isNotEmpty() }?.let(::encodePttWaveform) ?: byteArrayOf()
+        val generalFlags = if (encodedWaveform.isNotEmpty()) {
+            GeneralFlags(
+                pbReserve = GeneralFlags.ResvAttr(pttWaveform = encodedWaveform),
+            ).pbEncode()
+        } else {
+            byteArrayOf(
+                0x9a.toByte(),
+                0x01,
+                0x07,
+                0xaa.toByte(),
+                0x03,
+                0x04,
+                0x08,
+                0x08,
+                0x12,
+                0x00,
+            )
+        }
+        return ExtBizInfo(
             pic = PicExtBizInfo(textSummary = ""),
             video = VideoExtBizInfo(bytesPbReserve = ByteArray(0)),
             ptt = PttExtBizInfo(
+                waveform = encodedWaveform,
                 bytesReserve = ByteArray(0),
                 bytesPbReserve = byteArrayOf(0x08, 0x00, 0x38, 0x00),
-                bytesGeneralFlags = byteArrayOf(
-                    0x9a.toByte(),
-                    0x01,
-                    0x07,
-                    0xaa.toByte(),
-                    0x03,
-                    0x04,
-                    0x08,
-                    0x08,
-                    0x12,
-                    0x00,
-                ),
+                bytesGeneralFlags = generalFlags,
             ),
         )
+    }
 
     protected fun buildVideoUploadInfoList(payload: VideoUploadRequest): List<UploadInfo> = listOf(
         UploadInfo(
@@ -310,7 +333,7 @@ internal abstract class RichMediaUpload<T>(
     ) {
         override fun buildOidb(ctx: ServiceContext, payload: RecordUploadRequest): ByteArray {
             val uploadInfoList = listOf(buildRecordUploadInfo(payload))
-            val extBizInfo = buildPrivateRecordExtBizInfo()
+            val extBizInfo = buildPrivateRecordExtBizInfo(payload.waveform)
             return buildBaseUploadReq(ctx, uploadInfoList, 1, extBizInfo)
         }
 
@@ -328,7 +351,7 @@ internal abstract class RichMediaUpload<T>(
     ) {
         override fun buildOidb(ctx: ServiceContext, payload: RecordUploadRequest): ByteArray {
             val uploadInfoList = listOf(buildRecordUploadInfo(payload))
-            val extBizInfo = buildGroupRecordExtBizInfo()
+            val extBizInfo = buildGroupRecordExtBizInfo(payload.waveform)
             return buildBaseUploadReq(ctx, uploadInfoList, 2, extBizInfo, payload.groupUin)
         }
 

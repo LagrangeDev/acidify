@@ -597,6 +597,7 @@ internal class MessageBuildingContext(
                         audioMd5 = recordMd5,
                         audioSha1 = recordSha1,
                         audioDuration = duration.toInt(),
+                        waveform = waveform,
                     ),
                 )
 
@@ -607,6 +608,7 @@ internal class MessageBuildingContext(
                         audioMd5 = recordMd5,
                         audioSha1 = recordSha1,
                         audioDuration = duration.toInt(),
+                        waveform = waveform,
                         groupUin = peerUin,
                     ),
                 )

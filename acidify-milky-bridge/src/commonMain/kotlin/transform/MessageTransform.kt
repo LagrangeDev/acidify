@@ -15,6 +15,9 @@ import org.ntqqrev.acidify.model.message.ImageSubType
 import org.ntqqrev.acidify.model.message.MessageScene
 import org.ntqqrev.acidify.spi.MediaSource.Companion.toMediaSource
 import org.ntqqrev.milky.*
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -285,10 +288,12 @@ internal suspend fun MilkyContext.transformOutgoingSegment(
             }
             val silkData = codec.silkEncode(pcmData)
             val duration = codec.calculatePcmDuration(pcmData)
+            val waveform = pcmData.calculatePcmWaveform()
             logger.d { "语音 ${segment.data.uri} 编码完成，时长 ${duration.inWholeSeconds} 秒" }
             BotOutgoingSegment.Record(
                 rawSilk = silkData,
                 duration = duration.inWholeSeconds,
+                waveform = waveform,
             )
         }
 
@@ -377,6 +382,43 @@ private fun ByteArray.matchesSilkHeader(offset: Int): Boolean {
 
 private val SILK_HEADER = "#!SILK_V3".encodeToByteArray()
 private const val SILK_FRAME_DURATION_MS = 20
+private const val PCM_WAVEFORM_SAMPLE_COUNT = 50
+private const val PCM_WAVEFORM_MIN_REFERENCE = 4096.0
+private const val PCM_WAVEFORM_TARGET_PEAK = 135.0
+
+/**
+ * Computes QQ voice waveform amplitudes (`0..255`) from 16-bit signed little-endian mono PCM.
+ *
+ * Uses [PCM_WAVEFORM_SAMPLE_COUNT] buckets (matching QQ desktop's `DEFAULT_WAVELINE_MAX = 50` so
+ * clients never under-fill the bar count) and scales peak RMS to [PCM_WAVEFORM_TARGET_PEAK] (`135`,
+ * mapping to ~89.8% under QQ's cubic ease-out curve `1 - (1 - v/255)^3`, just below the `>0.9`
+ * synthetic sine-jitter threshold).
+ */
+internal fun ByteArray.calculatePcmWaveform(sampleCount: Int = PCM_WAVEFORM_SAMPLE_COUNT): List<Int>? {
+    val totalSamples = size / 2
+    if (totalSamples <= 0 || sampleCount <= 0) return null
+    val bucketCount = minOf(sampleCount, totalSamples)
+    val rmsValues = DoubleArray(bucketCount)
+    var maxRms = 0.0
+    for (bucket in 0 until bucketCount) {
+        val start = (bucket.toLong() * totalSamples / bucketCount).toInt()
+        val end = ((bucket + 1L) * totalSamples / bucketCount).toInt().coerceAtLeast(start + 1)
+        var sumSquares = 0.0
+        for (i in start until end) {
+            val byteIndex = i * 2
+            val sample = (this[byteIndex].toInt() and 0xFF) or (this[byteIndex + 1].toInt() shl 8)
+            val value = sample.toDouble()
+            sumSquares += value * value
+        }
+        val rms = sqrt(sumSquares / (end - start))
+        rmsValues[bucket] = rms
+        if (rms > maxRms) maxRms = rms
+    }
+    val reference = max(maxRms, PCM_WAVEFORM_MIN_REFERENCE)
+    return List(bucketCount) { i ->
+        (rmsValues[i] / reference * PCM_WAVEFORM_TARGET_PEAK).roundToInt().coerceIn(0, 255)
+    }
+}
 
 context(scope: MediaSourceScope)
 internal suspend fun MilkyContext.transformEssenceMessage(msg: BotEssenceMessage): GroupEssenceMessage {

@@ -93,23 +93,40 @@ public class OutgoingMessageBuilder {
         )
     }
 
-    public fun record(source: MediaSource, durationSeconds: Int) {
-        record(source, durationSeconds.toLong())
+    public fun record(
+        source: MediaSource,
+        durationSeconds: Int,
+        waveform: List<Int>? = null,
+    ) {
+        record(source, durationSeconds.toLong(), waveform)
     }
 
-    public fun record(source: MediaSource, durationSeconds: Long) {
+    public fun record(
+        source: MediaSource,
+        durationSeconds: Long,
+        waveform: List<Int>? = null,
+    ) {
         segmentsMut += OutgoingSegment.Record(
             rawSilk = source,
             duration = durationSeconds,
+            waveform = waveform,
         )
     }
 
-    public fun record(data: ByteArray, durationSeconds: Int) {
-        record(data.toMediaSource(), durationSeconds.toLong())
+    public fun record(
+        data: ByteArray,
+        durationSeconds: Int,
+        waveform: List<Int>? = null,
+    ) {
+        record(data.toMediaSource(), durationSeconds.toLong(), waveform)
     }
 
-    public fun record(data: ByteArray, durationSeconds: Long) {
-        record(data.toMediaSource(), durationSeconds)
+    public fun record(
+        data: ByteArray,
+        durationSeconds: Long,
+        waveform: List<Int>? = null,
+    ) {
+        record(data.toMediaSource(), durationSeconds, waveform)
     }
 
     public fun video(

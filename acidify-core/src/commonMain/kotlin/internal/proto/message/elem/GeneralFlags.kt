@@ -32,9 +32,10 @@ internal class GeneralFlags(
     @Serializable
     internal class ResvAttr(
         @ProtoNumber(5) val robotMsgFlag: Int = 0,
+        @ProtoNumber(53) val pttWaveform: ByteArray = byteArrayOf(),
         @ProtoNumber(57) val autoReply: Int = 0,
         // Corresponds to PB bytes_hudong_mark
-        @ProtoNumber(65) val levelInfo: LevelInfo = LevelInfo(),
+        @ProtoNumber(65) val levelInfo: LevelInfo? = null,
         @ProtoNumber(76) val deviceType: Int = 0,
         @ProtoNumber(88) val longmsgFlag: Long = 0L,
         @ProtoNumber(89) val botMetaData: BotMetaData? = null,

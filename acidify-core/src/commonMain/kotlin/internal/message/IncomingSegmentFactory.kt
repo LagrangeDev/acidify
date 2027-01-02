@@ -18,6 +18,7 @@ import org.ntqqrev.acidify.internal.service.message.OffPicDown
 import org.ntqqrev.acidify.internal.service.message.RecvLongMsg
 import org.ntqqrev.acidify.internal.util.BinaryReader
 import org.ntqqrev.acidify.internal.util.decodeFileIdOrNull
+import org.ntqqrev.acidify.internal.util.decodePttWaveformOrEmpty
 import org.ntqqrev.acidify.internal.util.pbDecode
 import org.ntqqrev.acidify.model.message.ImageSubType
 import org.ntqqrev.acidify.model.message.IncomingSegment
@@ -472,9 +473,16 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
             val msgInfo = common.pbElem.pbDecode<MsgInfo>()
             val index = msgInfo.msgInfoBody.firstOrNull()?.index ?: return null
             val info = index.info
+            val waveform = decodePttWaveformOrEmpty(msgInfo.extBizInfo.ptt.waveform)
+                .ifEmpty {
+                    ctx.generalFlags?.pbReserve?.pttWaveform
+                        ?.let(::decodePttWaveformOrEmpty)
+                        .orEmpty()
+                }
             return IncomingSegment.Record(
                 fileId = index.fileUuid,
                 duration = info.time,
+                waveform = waveform,
             ).apply { fileInfo = info }
         }
     }

@@ -127,3 +127,9 @@ internal class PttExtBizInfo(
     @ProtoNumber(12) val bytesPbReserve: ByteArray = byteArrayOf(),
     @ProtoNumber(13) val bytesGeneralFlags: ByteArray = byteArrayOf(),
 )
+
+@Serializable
+internal class PttWaveform(
+    @ProtoNumber(1) val waveCnt: Int = 0,
+    @ProtoNumber(2) val waveAmplitudes: ByteArray = byteArrayOf(),
+)

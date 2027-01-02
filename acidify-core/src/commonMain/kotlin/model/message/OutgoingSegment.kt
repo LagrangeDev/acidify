@@ -94,17 +94,23 @@ public sealed interface OutgoingSegment {
 
     /**
      * SILK voice record segment.
+     *
+     * @property waveform Optional custom waveform amplitude samples (unsigned `0..255` per sample;
+     *   out-of-range values are clamped). When `null` or empty, the default protocol waveform behavior is used.
      */
     public data class Record(
         public val rawSilk: MediaSource,
         public val duration: Long,
+        public val waveform: List<Int>? = null,
     ) : OutgoingSegment {
         public constructor(
             rawSilk: ByteArray,
             duration: Long,
+            waveform: List<Int>? = null,
         ) : this(
             rawSilk = rawSilk.toMediaSource(),
             duration = duration,
+            waveform = waveform,
         )
 
         override fun toString(): String = "[语音 ${duration}s]"
