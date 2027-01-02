@@ -45,11 +45,20 @@ internal class GroupAnnounceResponse(
 
 @Serializable
 internal class GroupAnnounceSendResponse(
+    @SerialName("ec") val errorCode: Int = 0,
+    @SerialName("em") val errorMessage: String = "",
     @SerialName("new_fid") val noticeId: String = "",
+)
+
+@Serializable
+internal class GroupAnnounceDeleteResponse(
+    @SerialName("ec") val errorCode: Int = 0,
+    @SerialName("em") val errorMessage: String = "",
 )
 
 @Serializable
 internal class GroupAnnounceUploadResponse(
     @SerialName("ec") val errorCode: Int = -1,
+    @SerialName("em") val errorMessage: String = "",
     @SerialName("id") val imageInfo: String = "",
 )

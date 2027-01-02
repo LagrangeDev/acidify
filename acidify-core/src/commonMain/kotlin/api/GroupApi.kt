@@ -3,6 +3,7 @@ package org.ntqqrev.acidify.api
 import io.ktor.client.call.*
 import io.ktor.client.request.*
 import io.ktor.client.request.forms.*
+import io.ktor.client.statement.*
 import io.ktor.http.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -319,10 +320,10 @@ public class GroupApi internal constructor(
             if (!response.status.isSuccess()) {
                 throw WebApiException("Failed to fetch group announcements", response.status.value)
             }
-            val announceResp = response.body<GroupAnnounceResponse>()
+            val announceResp = announcementJson.decodeFromString<GroupAnnounceResponse>(response.bodyAsText())
             if (announceResp.errorCode != 0) {
                 throw WebApiException(
-                    announceResp.errorMessage.ifEmpty { "Failed to fetch group announcements" },
+                    announceResp.errorMessage.unescapeHttp().ifEmpty { "Failed to fetch group announcements" },
                     announceResp.errorCode,
                 )
             }
@@ -379,7 +380,7 @@ public class GroupApi internal constructor(
             val imageData = image.readByteArrayAsync()
             val resolvedFormat = imageFormat ?: detectImageFormat(imageData)
             ?: throw IllegalArgumentException("imageFormat is required when image format cannot be detected")
-            uploadGroupAnnouncementImage(imageData, resolvedFormat)
+            uploadGroupAnnouncementImage(groupUin, imageData, resolvedFormat)
         } else {
             null
         }
@@ -421,7 +422,14 @@ public class GroupApi internal constructor(
         if (!response.status.isSuccess()) {
             throw WebApiException("Failed to send group announcement", response.status.value)
         }
-        return response.body<GroupAnnounceSendResponse>().noticeId
+        val sendResp = announcementJson.decodeFromString<GroupAnnounceSendResponse>(response.bodyAsText())
+        if (sendResp.errorCode != 0) {
+            throw WebApiException(
+                sendResp.errorMessage.unescapeHttp().ifEmpty { "Failed to send group announcement" },
+                sendResp.errorCode,
+            )
+        }
+        return sendResp.noticeId
     }
 
     /**
@@ -461,6 +469,13 @@ public class GroupApi internal constructor(
         }
         if (!response.status.isSuccess()) {
             throw WebApiException("Failed to delete group announcement", response.status.value)
+        }
+        val deleteResp = announcementJson.decodeFromString<GroupAnnounceDeleteResponse>(response.bodyAsText())
+        if (deleteResp.errorCode != 0) {
+            throw WebApiException(
+                deleteResp.errorMessage.unescapeHttp().ifEmpty { "Failed to delete group announcement" },
+                deleteResp.errorCode,
+            )
         }
     }
 
@@ -570,6 +585,7 @@ public class GroupApi internal constructor(
     }
 
     private suspend fun uploadGroupAnnouncementImage(
+        groupUin: Long,
         imageData: ByteArray,
         imageFormat: ImageFormat,
     ): GroupAnnounceFeed.Message.Image {
@@ -583,6 +599,7 @@ public class GroupApi internal constructor(
                         append("bkn", bkn.toString())
                         append("source", "troopNotice")
                         append("m", "0")
+                        append("qid", groupUin.toString())
                         append(
                             "pic_up",
                             imageData,
@@ -601,9 +618,15 @@ public class GroupApi internal constructor(
         if (!response.status.isSuccess()) {
             throw WebApiException("Failed to upload group announcement image", response.status.value)
         }
-        val uploadResp = response.body<GroupAnnounceUploadResponse>()
+        val uploadResp = announcementJson.decodeFromString<GroupAnnounceUploadResponse>(response.bodyAsText())
         if (uploadResp.errorCode != 0) {
-            throw WebApiException("Failed to upload group announcement image", uploadResp.errorCode)
+            throw WebApiException(
+                uploadResp.errorMessage.unescapeHttp().ifEmpty { "Failed to upload group announcement image" },
+                uploadResp.errorCode,
+            )
+        }
+        if (uploadResp.imageInfo.isEmpty()) {
+            throw WebApiException("Failed to upload group announcement image: empty image info", uploadResp.errorCode)
         }
         return announcementJson.decodeFromString(uploadResp.imageInfo.unescapeHttp())
     }
@@ -981,7 +1004,7 @@ private fun ImageFormat.toContentType(): ContentType = when (this) {
     ImageFormat.PNG -> ContentType.Image.PNG
     ImageFormat.GIF -> ContentType.Image.GIF
     ImageFormat.JPEG -> ContentType.Image.JPEG
-    ImageFormat.BMP -> ContentType.Image.Any
+    ImageFormat.BMP -> ContentType.parse("image/bmp")
     ImageFormat.WEBP -> ContentType.parse("image/webp")
     ImageFormat.TIFF -> ContentType.parse("image/tiff")
 }
