@@ -44,7 +44,7 @@ internal object SendLongMsg :
                 groupUin = if (payload.scene == MessageScene.GROUP) payload.peerUin else null,
                 payload = compressedContent,
             ),
-            attr = LongMsgAttr.fromContext(ctx, subCmd = 4),
+            attr = buildLongMsgAttr(ctx, subCmd = 4),
         )
 
         return longMsg.pbEncode()

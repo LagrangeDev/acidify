@@ -9,9 +9,4 @@ import kotlinx.serialization.protobuf.ProtoNumber
 internal class AioGrayTipsInfo(
     @ProtoNumber(2) val content: String = "",
     @ProtoNumber(5) val uin: Long = 0L,
-) {
-    internal companion object {
-        // A flat JSON object inside <...>; quoted names and titles may themselves contain }>.
-        internal val noticeTag = Regex("""<(\{(?:[^{}"\\]|"(?:\\.|[^"\\])*")*\})>""")
-    }
-}
+)

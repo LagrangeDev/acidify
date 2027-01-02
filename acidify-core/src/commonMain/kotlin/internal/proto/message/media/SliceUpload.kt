@@ -36,14 +36,12 @@ internal class SliceUploadResp(
     @ProtoNumber(3) val clientType: Long = 0L,
     @ProtoNumber(4) val retCode: Int = 0,
     @ProtoNumber(5) val retMsg: String = "",
+    // Non-zero means retryable; decoded as Long because server may emit non-0/1 varints
     @ProtoNumber(6) val retryable: Long = 0L,
     @ProtoNumber(7) val retryType: Int = 0,
     @ProtoNumber(8) val retryGapMs: Long = 0L,
     @ProtoNumber(107) val body: SliceUploadRespBody = SliceUploadRespBody(),
-) {
-    val isRetryable: Boolean
-        get() = retryable != 0L
-}
+)
 
 @Serializable
 internal class SliceUploadRespBody(

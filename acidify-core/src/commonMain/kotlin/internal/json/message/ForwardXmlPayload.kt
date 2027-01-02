@@ -2,8 +2,6 @@ package org.ntqqrev.acidify.internal.json.message
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import nl.adaptivity.xmlutil.ExperimentalXmlUtilApi
-import nl.adaptivity.xmlutil.serialization.XML
 import nl.adaptivity.xmlutil.serialization.XmlValue
 
 @Serializable
@@ -38,13 +36,4 @@ internal data class ForwardXmlPayload(
         val color: String = "",
         @XmlValue val text: String = "",
     )
-
-    internal companion object {
-        @OptIn(ExperimentalXmlUtilApi::class)
-        internal val xmlModule = XML.v1 {
-            policy {
-                unknownChildHandler = { _, _, _, _, _ -> emptyList() }
-            }
-        }
-    }
 }

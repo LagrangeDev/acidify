@@ -3,9 +3,10 @@ package org.ntqqrev.acidify.internal.message
 import dev.karmakrafts.kompress.Inflater
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.*
+import nl.adaptivity.xmlutil.ExperimentalXmlUtilApi
+import nl.adaptivity.xmlutil.serialization.XML
 import org.ntqqrev.acidify.internal.json.message.ForwardJsonPayload
 import org.ntqqrev.acidify.internal.json.message.ForwardXmlPayload
-import org.ntqqrev.acidify.internal.json.message.lightAppJsonModule
 import org.ntqqrev.acidify.internal.proto.message.CommonMessage
 import org.ntqqrev.acidify.internal.proto.message.Elem
 import org.ntqqrev.acidify.internal.proto.message.elem.CustomFace
@@ -24,6 +25,18 @@ import org.ntqqrev.acidify.model.message.ImageSubType
 import org.ntqqrev.acidify.model.message.IncomingSegment
 import org.ntqqrev.acidify.model.message.MessageScene
 import kotlin.io.encoding.Base64
+
+internal val lightAppJsonModule: Json = Json {
+    encodeDefaults = true
+    ignoreUnknownKeys = true
+}
+
+@OptIn(ExperimentalXmlUtilApi::class)
+private val forwardXmlModule: XML = XML.v1 {
+    policy {
+        unknownChildHandler = { _, _, _, _, _ -> emptyList() }
+    }
+}
 
 internal fun ByteArray.attr6BufMentionUin(): Long? {
     if (size < 11 || this[6].toInt() != 0) return null
@@ -634,7 +647,7 @@ internal interface IncomingSegmentFactory<T : IncomingSegment> {
                 if (bytesTemplate1.isEmpty()) return null
                 val xml = decompressLightAppPayload(bytesTemplate1) ?: return null
                 val body = runCatching {
-                    ForwardXmlPayload.xmlModule.decodeFromString<ForwardXmlPayload>(xml)
+                    forwardXmlModule.decodeFromString<ForwardXmlPayload>(xml)
                 }.getOrNull() ?: return null
                 if (body.serviceId.isNotEmpty() && body.serviceId != "35") return null
                 ctx.consume()

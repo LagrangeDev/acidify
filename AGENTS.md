@@ -18,8 +18,9 @@
     - **底层同步与传输原语**：`sync`（由调用方自行管理游标）、`connect`/`disconnect`（由 `ReconnectSupervisor` 接管）、以及
       `@UnsafeAcidifyApi` 原始包接口。
 
-## Protobuf 定义约定
+## 协议 DTO 层（`internal/proto/`、`internal/json/`）定义约定
 
+- **保持纯数据结构，禁止掺杂实用方法**：`internal/proto/` 与 `internal/json/` 下的协议 DTO 仅负责声明序列化字段与对标注释，**禁止**内置编解码函数、`companion object` 工厂/实用方法、序列化器实例（`Json` / `XML`）、解析正则、派生属性或依赖 `ServiceContext` 等业务层的逻辑；相关辅助逻辑应放到 `internal/util/`（如 `FileIdExt.kt`、`PttWaveformExt.kt`）或具体消费它的 `service` / `message` / `context` / `event` 层中。仅当底层协议封装本身带有非标准二进制头且无法直接声明为纯 Protobuf 时（如 `GroupGeneral0x2DC`），方可作为特例。
 - **时间戳类字段统一使用 `Long`**：凡表示 Unix 时间戳（秒级或毫秒级）的 Protobuf 字段，即使上游 PB 定义为 `uint32`，在 Kotlin
   中也统一使用 `Long`（默认 `0L`），避免无符号 32 位时间戳溢出或 2038 年问题（`fixed32` 固定 32 位编码字段除外，因
   `@ProtoType(ProtoIntegerType.FIXED)` 在 `Long` 上会变为 `fixed64`）。

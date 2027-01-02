@@ -17,7 +17,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.ntqqrev.acidify.AcidifyClient
 import org.ntqqrev.acidify.internal.json.message.ForwardJsonPayload
-import org.ntqqrev.acidify.internal.json.message.lightAppJsonModule
 import org.ntqqrev.acidify.internal.proto.message.*
 import org.ntqqrev.acidify.internal.proto.message.elem.*
 import org.ntqqrev.acidify.internal.proto.message.extra.QBigFaceExtra

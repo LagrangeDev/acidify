@@ -827,6 +827,8 @@ internal object ProtocolEventDecoder {
         }
     }
 
+    private val aioGrayTipsNoticeTag = Regex("""<(\{(?:[^{}"\\]|"(?:\\.|[^"\\])*")*\})>""")
+
     private fun parseGroupSpecialTitleGrant(
         wrapper: GroupGeneral0x2DC,
         body: GroupGeneral0x2DC.NotifyMsgBody,
@@ -834,7 +836,8 @@ internal object ProtocolEventDecoder {
         val grant = body.eventParam?.pbDecode<AioGrayTipsInfo>() ?: return emptyList()
         if (grant.uin <= 0) return emptyList()
 
-        val title = AioGrayTipsInfo.noticeTag.findAll(grant.content).firstNotNullOfOrNull { match ->
+        // A flat JSON object inside <...>; quoted names and titles may themselves contain }>.
+        val title = aioGrayTipsNoticeTag.findAll(grant.content).firstNotNullOfOrNull { match ->
             val tag = try {
                 Json.parseToJsonElement(match.groupValues[1]) as? JsonObject
             } catch (_: Exception) {

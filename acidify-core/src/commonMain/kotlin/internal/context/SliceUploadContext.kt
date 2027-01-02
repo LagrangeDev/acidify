@@ -532,6 +532,9 @@ internal class SliceUploadContext(
         return newlyCompleted
     }
 
+    private val SliceUploadResp.isRetryable: Boolean
+        get() = retryable != 0L
+
     private fun computeRetryDelayMs(attempt: Int, serverRetryGapMs: Long): Long {
         if (serverRetryGapMs > 0L) {
             return serverRetryGapMs.coerceAtMost(MAX_RETRY_BACKOFF_MS)

@@ -60,7 +60,7 @@ internal object RecvLongMsg :
                 resId = payload.resId,
                 msgType = if (payload.isGroup) 3 else 1,
             ),
-            attr = LongMsgAttr.fromContext(ctx, subCmd = 2),
+            attr = buildLongMsgAttr(ctx, subCmd = 2),
         ).pbEncode()
     }
 
@@ -88,3 +88,26 @@ internal object RecvLongMsg :
         }
     }
 }
+
+internal fun buildLongMsgAttr(context: ServiceContext, subCmd: Int): LongMsgAttr =
+    buildLongMsgAttr(context.appInfo.os, subCmd)
+
+internal fun buildLongMsgAttr(os: String, subCmd: Int): LongMsgAttr = LongMsgAttr(
+    subCmd = subCmd,
+    clientType = when (os) {
+        "Windows", "Linux", "Mac" -> 1
+        "AndroidPhone" -> 2
+        // 3 for iOS, 4 for iPadOS
+        "AndroidPad" -> 5
+        else -> 0
+    },
+    platform = when (os) {
+        "Windows" -> 3
+        "Linux" -> 6
+        "Mac" -> 7
+        // 8 for iOS
+        "AndroidPhone", "AndroidPad" -> 9
+        else -> 0
+    },
+    proxyType = 0,
+)
